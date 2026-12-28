@@ -1,3 +1,4 @@
+import { games } from '@src/constants/gameDirectory';
 import { randomUUID } from 'node:crypto';
 /**
  * 米游社账号服务
@@ -164,11 +165,26 @@ export async function checkCurrentRoles(userId: string) {
   if (!cookie) return { bound: false as const };
   const checks: CookieCheck[] = [];
 
-  for (const game of ['gs', 'sr', 'zzz', 'bh3'] as const) {
+  for (const { id: game } of games) {
     const uid = await getUserMainUid(userId, game);
 
     if (!uid) {
       checks.push({ game, bound: false });
+      continue;
+    }
+    // 老会话可能没有新增游戏的角色快照，走各自的在线归属校验。
+    if (game === 'bh2') {
+      const { queryBh2 } = await import('./bh2');
+      const result = await queryBh2(cookie.ck, uid);
+
+      checks.push({ game, uid, bound: 'role' in result, message: 'error' in result ? result.error : '正常' });
+      continue;
+    }
+    if (game === 'hyg') {
+      const { checkPlanetRole } = await import('./planet');
+      const error = await checkPlanetRole(uid, cookie.ck, !!cookie.uids?.hyg?.includes(uid));
+
+      checks.push({ game, uid, bound: !error, message: error ?? '正常' });
       continue;
     }
     if (!cookie.uids?.[game]?.includes(uid)) {
@@ -200,19 +216,18 @@ export async function checkCurrentRoles(userId: string) {
     checks.push({ game, uid, bound: true, ...(code === undefined ? {} : { retcode: code }), message });
   }
 
-  const uid = await getUserMainUid(userId, 'bh2');
-
-  if (uid) {
-    const { queryBh2 } = await import('./bh2');
-    const result = await queryBh2(cookie.ck, uid);
-
-    checks.push({ game: 'bh2', uid, bound: 'role' in result, message: 'error' in result ? result.error : '正常' });
-  }
-
   return { bound: true as const, checks };
 }
 
 // ─── 绑定流程 ────────────────────────────────────────
+
+export async function syncAccountUids(userId: string, gameUids: AccountUids) {
+  for (const { id: game } of games) {
+    for (const uid of gameUids[game] ?? []) {
+      await addUserUid(userId, game, uid);
+    }
+  }
+}
 
 export interface BindCookieResult {
   success: boolean;
@@ -284,11 +299,7 @@ export const bindUserCookie = async (userId: string, rawCookie: string): Promise
   await saveUserCookie(userId, storeData);
 
   // 6. 同步 UID 到用户绑定列表
-  for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
-    for (const uid of gameUids[game] ?? []) {
-      await addUserUid(userId, game, uid);
-    }
-  }
+  await syncAccountUids(userId, gameUids);
 
   return {
     success: true,

@@ -1,4 +1,5 @@
-import { pollLogin } from '../lib/model/mihoyo/exposeLogin.js';
+import { updatePayLog, readPayLog } from '../lib/model/mihoyo/payLog.js';
+import { pollLogin, cancelLogin } from '../lib/model/mihoyo/exposeLogin.js';
 import { replaceQrSession, getQrSession } from '../lib/model/mihoyo/stoken.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,7 +60,7 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
   assert.equal(await clients[0].exists(key), 0);
 
   const qrKey = mihoyoKeys.qrLoginLock('user');
-  const session = { device: 'first', ticket: 'fixture', qrDataUrl: 'offline' };
+  const session = { device: 'first', cancelId: '1122334455667788', ticket: 'fixture', qrDataUrl: 'offline' };
   const scanned = { ...session, phase: 'scanned', qrDataUrl: '' };
   assert.equal(await replaceQrSession('user', null, session), true);
   await clients[0].pexpire(qrKey, 30000);
@@ -70,12 +71,43 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
   const claims = await Promise.all([0, 1].map(i => run(i, () => replaceQrSession('user', scanned, confirming))));
   assert.equal(claims.filter(Boolean).length, 1);
   assert.equal(await replaceQrSession('user', confirming, null), true);
-  const fresh = { ...session, device: 'second' };
+  const fresh = { ...session, device: 'second', cancelId: '8877665544332211' };
   assert.equal(await replaceQrSession('user', null, fresh), true);
   assert.equal(await replaceQrSession('user', confirming, null), false);
+  assert.equal((await cancelLogin('user', session.cancelId)).status, 'stale');
   assert.deepEqual(await getQrSession('user'), fresh);
   assert.equal((await pollLogin('user', session)).status, 'cancelled');
   await clients[0].del(qrKey);
   assert.equal((await pollLogin('user', { ...fresh, expiresAt: Date.now() + 30000 })).status, 'cancelled');
   assert.equal((await pollLogin('user', { ...fresh, expiresAt: Date.now() - 1 })).status, 'expired');
+
+  const auth = mihoyoKeys.authKeyByUser('payer');
+  const gate = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  let delay = false;
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(input);
+    const old = url.searchParams.get('authkey') === 'first';
+    if (delay && old) {
+      started.resolve();
+      await gate.promise;
+    }
+    return Response.json({ retcode: 0, data: url.pathname.endsWith('/GetUserInfo') ? { uid: old ? '100000001' : '200000002' } : { list: [] } });
+  });
+  assert.ok((await run(0, () => updatePayLog('payer', 'first'))).data);
+  await clients[0].pexpire(auth, 30000);
+  assert.ok((await run(1, () => updatePayLog('payer'))).data);
+  const authTtl = await clients[0].pttl(auth);
+  assert.ok(authTtl > 0 && authTtl <= 30000);
+  delay = true;
+  const late = run(0, () => updatePayLog('payer'));
+  await started.promise;
+  try {
+    assert.ok((await run(1, () => updatePayLog('payer', 'second'))).data);
+  } finally {
+    gate.resolve();
+  }
+  assert.match((await late).message, /变化/);
+  assert.equal(await clients[0].get(auth), 'second');
+  assert.equal((await readPayLog('payer')).uid, '200000002');
 });

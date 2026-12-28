@@ -4,5 +4,6 @@
       "@src/*": ["./src/*"]
     }
   },
+  "include": ["*.ts", "*.tsx", "src/**/*", "test/**/*.ts", "scripts/**/*.ts"],
   "extends": "lvyjs/tsconfig.json"
 }

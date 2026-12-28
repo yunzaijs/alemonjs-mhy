@@ -2,7 +2,7 @@ import { createEvent, EventsEnum } from 'alemonjs';
 import { resolveGame } from '@src/model/mw';
 import { rulesByGame } from '@src/constants/mihoyo';
 import { getUserUids, switchUserUid, getUserCookie } from '@src/model/mihoyo/account';
-import { sendCard, gameHelp, gamePrefix, type CardButton } from './cardReply';
+import { switchButtons, sendCard, gameHelp, gamePrefix, type CardButton } from './cardReply';
 import { sendResult } from './resultReply';
 
 export default async (e: EventsEnum) => {
@@ -22,7 +22,7 @@ export default async (e: EventsEnum) => {
   const list = pick ? await getUserUids(event.UserId, game) : uids;
 
   if (pick && list[0] !== id) return sendCard(event, false, [[['账号列表', base + 'uid']]], '角色列表已更新，请重新选择。');
-  const switches: CardButton[] = list.slice(1, 5).map((uid, i) => ['切换至 ' + (i + 2), base + '切换uid ' + uid]);
+  const switches = switchButtons(base, list);
 
   if (switches.length) actions.unshift(switches);
   const lines = list.map((uid, i) => i + 1 + ' · ' + uid + (i === 0 ? ' · 当前' : !pick && uid === id ? ' · 已选序号' : ''));

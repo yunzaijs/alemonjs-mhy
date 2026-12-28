@@ -53,3 +53,28 @@ test('星布会话隔离、角色归属、并发合并、刷新与登录失效',
   assert.match((await queryPlanet('one')).error, /切换/);
   assert.equal(calls, 10);
 });
+
+test('手动、扫码与 Stoken 同步使用同一份六游戏目录，不改变用户首选 UID', async t => {
+  const { games, accountRoleLines } = await import('../lib/constants/gameDirectory.js');
+  const { syncAccountUids, getUserUids } = await import('../lib/model/mihoyo/account.js');
+  const { uidEval } = await import('./uid-store.mjs');
+  const old = globalThis.ioRedis,
+    store = new Map();
+  t.after(() => {
+    globalThis.ioRedis = old;
+  });
+  globalThis.ioRedis = { eval: uidEval(store), get: key => Promise.resolve(store.get(key) ?? null) };
+  assert.deepEqual(
+    games.map(g => g.id),
+    ['gs', 'sr', 'zzz', 'bh3', 'bh2', 'hyg']
+  );
+  const snapshot = Object.fromEntries(games.map(({ id }, i) => [id, [String(100000001 + i)]]));
+  await syncAccountUids('user', snapshot);
+  await syncAccountUids('user', { ...snapshot, hyg: ['100000007', '100000006'] });
+  for (const { id } of games) assert.deepEqual(await getUserUids('user', id), id === 'hyg' ? ['100000006', '100000007'] : snapshot[id]);
+  assert.deepEqual(
+    accountRoleLines(snapshot),
+    games.map(({ name }, i) => name + ' · ' + (100000001 + i))
+  );
+  assert.deepEqual(accountRoleLines({ gs: [], sr: [], zzz: [], hyg: ['123456'] }), ['星布谷地 · 123456']);
+});

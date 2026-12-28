@@ -4,20 +4,20 @@
  */
 import QrLoginCard, { type QrStatus } from '@src/img/views/QrLoginCard';
 import { startLogin, cancelLogin, pollLogin } from '@src/model/mihoyo/exposeLogin';
-import { getQrSession } from '@src/model/mihoyo/stoken';
+import { getQrSession, type QrSession, QR_SESSION_SECONDS } from '@src/model/mihoyo/stoken';
 import { ExposeError } from 'alemonjs';
-import { games } from '@src/constants/gameDirectory';
+import { accountRoleLines } from '@src/constants/gameDirectory';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { gameRows, sendCard, type CardEvent, type CardButton } from './cardReply';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 const POLL_INTERVAL_MS = 5000;
-const MAX_POLLS = 60;
+const MAX_POLLS = Math.ceil((QR_SESSION_SECONDS * 1000) / POLL_INTERVAL_MS);
 const watchers = new Map<string, string>();
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** 渲染扫码卡片并发送图片 */
-const sendQrCard = async (event: CardEvent, qrDataUrl: string, status: QrStatus, uidLines?: string[]) => {
+const sendQrCard = async (event: CardEvent & { UserId: string }, qrDataUrl: string, status: QrStatus, uidLines?: string[], session?: QrSession) => {
   const rows: CardButton[][] = [
     [
       ['账号中心', '/米游社帮助'],
@@ -26,10 +26,7 @@ const sendQrCard = async (event: CardEvent, qrDataUrl: string, status: QrStatus,
   ];
 
   if (status === 'waiting' || status === 'scanned')
-    rows.unshift([
-      ['扫码状态', '/米游社扫码状态'],
-      ['取消扫码', '/米游社取消扫码']
-    ]);
+    rows.unshift([['扫码状态', '/米游社扫码状态'], ...(session?.cancelId ? [['取消扫码', '/米游社取消扫码 ' + session.cancelId] as const] : [])]);
   if (status === 'expired' || status === 'error') rows.unshift([['重新登录', '/米游社扫码登录']]);
   if (status === 'confirmed') rows.unshift(...gameRows);
   const fallback = {
@@ -40,7 +37,18 @@ const sendQrCard = async (event: CardEvent, qrDataUrl: string, status: QrStatus,
     waiting: '二维码加载失败，请重新发送 /米游社扫码登录'
   }[status];
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines } }), rows, fallback);
+  // JSXP 生图和 QQ 媒体上传都可能与另一个登录、取消或确认同时完成。
+  const beforeSend = async () => {
+    const current = await getQrSession(event.UserId);
+
+    // 终态会话已释放。若又发起登录，不再补发上一轮的结果。
+    if (!session) return !current;
+    if (!current || current.device !== session.device) return false;
+
+    return status === 'scanned' ? current.phase === 'scanned' : !current.phase;
+  };
+
+  await sendCard(event, renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines } }), rows, fallback, beforeSend);
 };
 
 export default async (e: EventsEnum) => {
@@ -64,10 +72,23 @@ export default async (e: EventsEnum) => {
   ];
 
   try {
-    if (e.MessageText === '/米游社取消扫码') {
+    if (e.MessageText?.startsWith('/米游社取消扫码')) {
       const device = watchers.get(userId);
 
-      await cancelLogin(userId);
+      const result = await cancelLogin(userId, e.MessageText.split(' ')[1]);
+
+      if (result.status === 'stale')
+        return sendCard(
+          event,
+          false,
+          [
+            [
+              ['扫码状态', '/米游社扫码状态'],
+              ['账号中心', '/米游社帮助']
+            ]
+          ],
+          '此按钮对应的扫码会话已结束，未取消其他会话。'
+        );
       if (watchers.get(userId) === device) watchers.delete(userId);
 
       return sendCard(event, false, links, '扫码会话已关闭。');
@@ -80,16 +101,18 @@ export default async (e: EventsEnum) => {
       return sendCard(event, false, [[['扫码状态', '/米游社扫码状态']]], '登录正在处理中，请稍后查看。');
     let scanned = session.phase === 'scanned';
 
-    await sendQrCard(event, scanned ? '' : session.qrDataUrl, scanned ? 'scanned' : 'waiting');
-    if (statusOnly || !session.device || !session.ticket || watchers.get(userId) === session.device) return;
+    const display = () => sendQrCard(event, scanned ? '' : session.qrDataUrl, scanned ? 'scanned' : 'waiting', undefined, session);
+
+    if (statusOnly || !session.device || !session.ticket || watchers.get(userId) === session.device) return display();
     watchers.set(userId, session.device);
     try {
+      await display();
       for (let i = 0; i < MAX_POLLS; i++) {
         await sleep(POLL_INTERVAL_MS);
         if (watchers.get(userId) !== session.device) return;
         const result = await pollLogin(userId, session);
 
-        if (result.status === 'cancelled') return;
+        if (watchers.get(userId) !== session.device || result.status === 'cancelled') return;
         if (result.status === 'error') {
           if (result.retry) continue;
 
@@ -98,18 +121,10 @@ export default async (e: EventsEnum) => {
         if (result.status === 'expired' || result.status === 'Expired') return sendQrCard(event, '', 'expired');
         if (result.status === 'Scanned' && !scanned) {
           scanned = true;
-          await sendQrCard(event, '', 'scanned');
+          await display();
         }
         if (result.status === 'Confirmed') {
-          const lines: string[] = [];
-
-          for (const { id: game, name } of games) {
-            const ids = result.uids?.[game];
-
-            if (ids?.length) lines.push(name + ' · ' + ids.join(', '));
-          }
-
-          return sendQrCard(event, '', 'confirmed', lines);
+          return sendQrCard(event, '', 'confirmed', accountRoleLines(result.uids));
         }
       }
 

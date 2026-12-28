@@ -7,7 +7,7 @@ const number = { type: 'number' } as const;
 const array = (items: ExposeValueSchema): ExposeValueSchema => ({ type: 'array', items });
 const strings = array(text);
 const uids = object({ gs: strings, sr: strings, zzz: strings, hyg: strings, bh2: strings, bh3: strings }, ['gs', 'sr', 'zzz']);
-const pay = object({ uid: text, crystal: number, totalRmb: number, records: number }, ['uid', 'crystal', 'totalRmb', 'records']);
+const pay = object({ uid: text, crystal: number, totalRmb: number, records: number, unmatchedRecords: number }, ['uid', 'crystal', 'totalRmb', 'records']);
 const payResult = object({ data: pay, errors: strings, message: text });
 const query = object({ success: bool, message: text, uid: text, api: text, dataJson: text }, ['success', 'message']);
 const login = object(
@@ -50,7 +50,7 @@ export const extraSchemas: Record<string, ExposeValueSchema> = {
   cancel_login: login,
   import_pay_log: payResult,
   refresh_pay_log: payResult,
-  get_pay_log: object({ uid: text, crystal: number, totalRmb: number, records: number, message: text })
+  get_pay_log: object({ uid: text, crystal: number, totalRmb: number, records: number, unmatchedRecords: number, message: text })
 };
 
 /** Whitelist public fields; absent/nullable optional branches are omitted before schema validation. */

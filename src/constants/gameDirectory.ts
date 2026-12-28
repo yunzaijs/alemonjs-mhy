@@ -1,4 +1,4 @@
-import type { AccountGame } from '@src/model/mihoyo/types';
+import type { AccountGame, AccountUids } from '@src/model/mihoyo/types';
 
 export const games = [
   { id: 'gs', name: '原神', command: '/原神帮助', desc: '树脂便笺 · 角色总览 · 深境螺旋', color: '#56415e' },
@@ -9,3 +9,11 @@ export const games = [
   { id: 'hyg', name: '星布谷地', command: '/星布帮助', desc: '星球名片 · 入住居邻 · 万象收藏', color: '#146c69' }
 ] as const satisfies readonly { id: AccountGame; name: string; command: string; desc: string; color: string }[];
 export const community = { id: 'hna', name: '崩坏：因缘精灵', command: '/因缘精灵帮助', desc: '公告 · 资讯 · 活动', color: '#38549b' } as const;
+
+export function accountRoleLines(uids?: AccountUids) {
+  return games.flatMap(({ id, name }) => {
+    const roles = uids?.[id];
+
+    return roles?.length ? [name + ' · ' + roles.join(', ')] : [];
+  });
+}

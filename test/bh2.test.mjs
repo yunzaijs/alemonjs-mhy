@@ -7,6 +7,7 @@ import { bh2Command } from '../lib/constants/mihoyo.js';
 import { bh2Lines, queryBh2 } from '../lib/model/mihoyo/bh2.js';
 import { searchBh2 } from '../lib/model/mihoyo/bh2Catalog.js';
 import { bindUserCookie, getUserUids } from '../lib/model/mihoyo/account.js';
+import { assertCardRoute } from './card-routes.mjs';
 import { uidEval } from './uid-store.mjs';
 
 const role = { game_biz: 'bh2_cn', game_uid: '123456', nickname: '测试', region: 'prod_gf_cn', level: 80 };
@@ -33,6 +34,8 @@ test('图鉴搜索保持全局编号、别名与分页', () => {
 test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群聊私聊均渲染图片', async t => {
   const store = new Map();
   const calls = [];
+  const roles = [role];
+  const pets = [];
   const saved = globalThis.ioRedis;
   globalThis.ioRedis = { get: async k => store.get(k) ?? null, setex: async (k, _, v) => store.set(k, v), eval: uidEval(store) };
   t.after(() => {
@@ -40,7 +43,7 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
   });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url: new URL(url), options });
-    return Response.json({ retcode: 0, data: String(url).includes('getUserGameRolesByCookie') ? { list: [role] } : { stats } });
+    return Response.json({ retcode: 0, data: String(url).includes('getUserGameRolesByCookie') ? { list: roles } : { stats, pets } });
   });
   const bound = await bindUserCookie('test-user', 'ltuid=123;ltoken=fixture;cookie_token=fixture;account_id=123;');
   assert.equal(bound.success, true, bound.message);
@@ -86,6 +89,30 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
     assert.equal(calls.filter(c => c.url.pathname.endsWith('/index')).length, 3);
     assert.ok(calls.every(c => c.url.hostname.endsWith('.mihoyo.com')));
     assert.deepEqual(await getUserUids('test-user', 'bh2'), ['234567']);
+    // 点击旧展柜的翻页按钮，查询仍须绑定到原角色，不能跟随新切换的默认角色。
+    roles.push(...Array.from({ length: 5 }, (_, i) => ({ ...role, game_uid: String(234567 + i) })));
+    pets.push(...Array.from({ length: 16 }, (_, i) => ({ pet_id: i + 1, name: '使魔' + (i + 1) })));
+    const press = async text => {
+      await app.clock.advance(1200);
+      const reply = await app.dispatch(events.privateMessage({ text }));
+      assert.deepEqual(reply.errors, []);
+      const buttons = reply.messages[0].nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
+      for (const command of buttons) assertCardRoute(command, text);
+      return buttons;
+    };
+    const accounts = await press('/崩坏2账号');
+    const next = accounts.find(cmd => cmd.includes('第2页'));
+    assert.equal(next, '/崩坏2账号 第2页');
+    const remaining = await press(next);
+    assert.ok(remaining.includes('/崩坏2展柜 234571'));
+    const showcase = await press('/崩坏2展柜');
+    const more = showcase.find(cmd => cmd.includes('第2页'));
+    assert.equal(more, '/崩坏2展柜 234567 第2页');
+    await press('/崩坏2绑定 123456');
+    const second = await press(more);
+    assert.ok(second.includes('/崩坏2展柜 234567 第1页'));
+    assert.equal(calls.at(-1).url.searchParams.get('role_id'), '234567');
+    assert.deepEqual(await getUserUids('test-user', 'bh2'), ['123456', '234567']);
   } finally {
     await app.dispose();
     await renderer?.puppeteer.browser?.close();

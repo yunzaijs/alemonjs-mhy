@@ -9,10 +9,9 @@ import { createResult, ResultCode } from 'alemonjs';
 import QRCode from 'qrcode';
 import plugin from '../lib/index.js';
 import { mihoyoKeys as keys } from '../lib/model/keys.js';
-import { bh3RouteRules, accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules } from '../lib/constants/mihoyo.js';
+import { assertCardRoute } from './card-routes.mjs';
 import { weaponPage } from '../lib/img/views/WeaponCard.js';
 
-const rules = [bh3RouteRules, accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules].flatMap(r => Object.values(r));
 const avatars = Array.from({ length: 80 }, (_, id) => ({
   id,
   name: '旅行者',
@@ -221,11 +220,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         const buttons = message.nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
 
         assert.ok(buttons.includes(button), cmd);
-        for (const value of buttons)
-          assert.ok(
-            rules.some(rule => rule.test(value)),
-            value
-          );
+        for (const value of buttons) assertCardRoute(value, cmd);
         if (cmd === '/原神幽境危战') {
           assert.ok(urls.at(-1).pathname.endsWith('/hard_challenge'));
           assert.equal(urls.at(-1).searchParams.get('need_detail'), 'true');
@@ -306,6 +301,63 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.equal(store.has(st), false);
       store.set(ck, saved);
     });
+    await t.test('六款游戏的旧切换按钮按原 UID 生效，目标解绑后不会误切或重新绑定', async () => {
+      for (const [game, prefix] of [
+        ['gs', '原神'],
+        ['sr', '星铁'],
+        ['zzz', '绝区零'],
+        ['bh3', '崩三'],
+        ['bh2', '崩坏2'],
+        ['hyg', '星布']
+      ]) {
+        const key = keys.uidByUserAndGame('test-user', game);
+        const saved = store.get(key);
+        const ids = ['100000011', '100000022', '100000033'];
+        try {
+          store.set(key, JSON.stringify(ids));
+          const message = await dispatch('/' + prefix + 'uid', true);
+          const targets = message.nodes[1].value.flatMap(row => row.value.map(button => button.options.data)).filter(cmd => cmd.includes('切换uid'));
+          assert.deepEqual(
+            targets,
+            ids.slice(1).map(uid => '/' + prefix + '切换uid ' + uid)
+          );
+          for (const cmd of targets) assertCardRoute(cmd, prefix);
+          await dispatch(targets[1], true);
+          await dispatch(targets[0], true);
+          assert.deepEqual(JSON.parse(store.get(key)), [ids[1], ids[2], ids[0]]);
+          await dispatch('/' + prefix + '解绑uid 1', true);
+          const after = JSON.parse(store.get(key));
+          assert.deepEqual(after, [ids[2], ids[0]]);
+          await dispatch(targets[0], true);
+          assert.deepEqual(JSON.parse(store.get(key)), after);
+        } finally {
+          if (saved === undefined) store.delete(key);
+          else store.set(key, saved);
+        }
+      }
+    });
+    await t.test('拒绝群聊凭据时不写入、不外发，原始参数不留在消费事件', async () => {
+      const start = urls.length;
+      const stored = new Map(store);
+      for (const text of [
+        'ltuid=123;ltoken=REDACTME',
+        'ltoken_v2=REDACTME;ltuid_v2=123',
+        '/崩三cookie REDACTME',
+        'stoken=REDACTME',
+        'https://user.mihoyo.com/?authkey=REDACTME',
+        '/原神兑换码使用 REDACTME!'
+      ]) {
+        await app.clock.advance(1200);
+        const incoming = events.groupMessage({ text });
+        const result = await app.dispatch(incoming);
+        assert.deepEqual(result.errors, []);
+        assert.equal(result.messages.length, 1);
+        assert.doesNotMatch(JSON.stringify(result.messages[0].nodes), /REDACTME/);
+        assert.doesNotMatch(incoming.MessageText, /REDACTME/);
+      }
+      assert.equal(urls.length, start);
+      assert.deepEqual(store, stored);
+    });
     await t.test('检查登录使用当前角色，未验证角色不发请求', async () => {
       const ck = keys.cookieByUser('test-user'),
         key = keys.uidByUserAndGame('test-user', 'gs');
@@ -329,6 +381,33 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       store.set(key, '["100000001"]');
       store.set(ck, saved);
     });
+    await t.test('六款游戏登录检查保持目录顺序，星布只读基础资料，旧会话先核对角色归属', async () => {
+      const cookieKey = keys.cookieByUser('test-user');
+      const hygKey = keys.uidByUserAndGame('test-user', 'hyg');
+      const old = store.get(cookieKey);
+      try {
+        store.set(cookieKey, JSON.stringify({ ck: 'fixture', uids: { hyg: ['112233'] } }));
+        store.set(hygKey, '["112233"]');
+        const start = urls.length;
+        await dispatch('/米游社检查ck');
+        assert.equal(urls.length, start);
+        const message = await dispatch('/米游社检查ck', true);
+        const text = JSON.stringify(message.nodes);
+        assert.match(text, /原神.*星穹铁道.*绝区零.*崩坏3.*崩坏学园2 · 未选择角色.*星布谷地 · 112233 · 正常/);
+        assert.equal(urls.length, start + 1);
+        assert.ok(urls.at(-1).pathname.endsWith('/hyg/role/basicInfo'));
+        assert.equal(urls.at(-1).searchParams.get('uid'), '112233');
+        store.set(cookieKey, JSON.stringify({ ck: 'fixture' }));
+        assert.equal((await dispatch('/星布状态')).nodes[0].type, 'Image');
+        const legacy = await dispatch('/米游社检查ck', true);
+        assert.match(JSON.stringify(legacy.nodes), /请切换到当前登录账号的星布角色/);
+        assert.equal(urls.length, start + 2);
+        assert.equal(urls.at(-1).searchParams.get('game_biz'), 'hyg_cn');
+      } finally {
+        store.delete(hygKey);
+        store.set(cookieKey, old);
+      }
+    });
     await t.test('JSXP 头像解码失败时与缺图渲染一致，有效图片仍展示', async () => {
       const fallback = await QRCode.toDataURL('fallback');
       const render = src =>
@@ -346,9 +425,10 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     });
     const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
     let fail = false;
-
+    let duringUpload;
     app.actions.on('media.resource.upload', ({ payload }) => {
       assert.equal(payload.params.usage, 'message');
+      duringUpload?.();
 
       return [fail ? createResult(ResultCode.Fail, 'fixture', null) : createResult(ResultCode.Ok, 'fixture', { reference: 'fixture-file' })];
     });
@@ -386,6 +466,38 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.ok(!JSON.stringify(sent).includes('authkey='));
     }
     assert.equal(store.has(lock), false);
+    await t.test('旧扫码按钮不能取消新会话，上传途中切换会话不发送旧二维码', async () => {
+      const previous = { device: 'PRIVATE_DEVICE', ticket: 'PRIVATE_TICKET', cancelId: '1122334455667788', qrDataUrl: await QRCode.toDataURL('local-test') };
+      const fresh = { ...previous, device: 'NEW_DEVICE', cancelId: '8877665544332211' };
+      store.set(lock, JSON.stringify(previous));
+      const message = await dispatch('/米游社扫码状态', true);
+      const commands = message.nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
+      const cancel = commands.find(c => c.startsWith('/米游社取消扫码'));
+      assert.equal(cancel, '/米游社取消扫码 ' + previous.cancelId);
+      assertCardRoute(cancel, '扫码卡片');
+      assert.doesNotMatch(JSON.stringify(commands), /PRIVATE_DEVICE|PRIVATE_TICKET/);
+      duringUpload = () => store.set(lock, JSON.stringify(fresh));
+      await app.clock.advance(1200);
+      const stale = await app.dispatch(events.privateMessage({ text: '/米游社扫码状态', platform: 'qq-bot' }));
+      duringUpload = undefined;
+      assert.deepEqual(stale.errors, []);
+      assert.equal(stale.actions.filter(a => a.name === 'message.send').length, 0);
+      const rejected = await dispatch(cancel, true);
+      assert.match(JSON.stringify(rejected.nodes), /未取消其他会话/);
+      assert.equal(store.get(lock), JSON.stringify(fresh));
+      await dispatch('/米游社取消扫码 ' + fresh.cancelId, true);
+      assert.equal(store.has(lock), false);
+      // 过期提示仍在上传时重新发起登录，旧提示不能出现在新二维码之后。
+      duringUpload = () => store.set(lock, JSON.stringify(fresh));
+      await app.clock.advance(1200);
+      const late = await app.dispatch(events.privateMessage({ text: '/米游社扫码状态', platform: 'qq-bot' }));
+      duringUpload = undefined;
+      assert.deepEqual(late.errors, []);
+      assert.equal(late.actions.filter(a => a.name === 'message.send').length, 0);
+      assert.equal(store.get(lock), JSON.stringify(fresh));
+      await dispatch('/米游社取消扫码', true);
+      assert.equal(store.has(lock), false);
+    });
   } finally {
     await app.dispose();
     globalThis.fetch = previous.fetch;

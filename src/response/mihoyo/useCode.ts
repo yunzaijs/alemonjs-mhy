@@ -1,3 +1,4 @@
+import { takeSensitiveInput } from './sensitiveInput';
 import { gamePrefix, sendCard, gameHelp, type CardButton } from './cardReply';
 import { rulesByGame } from '@src/constants/mihoyo';
 import { resolveGame } from '@src/model/mw';
@@ -17,13 +18,13 @@ const GAME_NAMES: Record<MihoyoGame, string> = {
 };
 
 export default async (e: EventsEnum) => {
+  const text = takeSensitiveInput(e, '兑换码');
   const event = createEvent({
     event: e,
     selects: ['message.create', 'private.message.create']
   });
 
   const userId = event.UserId;
-  const text = e.MessageText ?? '';
   const game = resolveGame(text);
 
   if (game === 'bh3') return;

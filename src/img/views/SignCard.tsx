@@ -33,8 +33,9 @@ export default function SignCard({ data }: { data: SignData }) {
                     {role.signed && <small>累计 {role.totalDays} 天</small>}
                   </div>
                   {role.signed && role.reward && (
-                    <div className='accent' style={{ marginTop: 10 }}>
-                      ✦ 今日奖励 {role.reward}
+                    <div className='accent row' style={{ marginTop: 10 }}>
+                      {role.icon ? <img data-optional-image='' src={role.icon} alt='' width={54} height={54} style={{ objectFit: 'contain' }} /> : '✦'} 今日奖励{' '}
+                      {role.reward}
                     </div>
                   )}
                   {!role.signed && <div style={{ marginTop: 10 }}>{role.error || '请稍后重试'}</div>}

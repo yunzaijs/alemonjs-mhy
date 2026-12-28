@@ -1,3 +1,4 @@
+import { takeSensitiveInput } from './sensitiveInput';
 import { sendGuide } from './helpReply';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
@@ -9,7 +10,7 @@ import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import Bh2Grid, { SchoolAccounts, type Bh2Tile } from '@src/img/views/Bh2Grid';
 import { bh2Cookie, configureBh2, clearBh2 } from '@src/model/mihoyo/bh2Login';
 import { bh2Status, updateBh2Catalog, checkBh2Plugin } from '@src/model/mihoyo/bh2Update';
-import { sendCard, type CardButton } from './cardReply';
+import { sendCard, switchButtons, type CardButton } from './cardReply';
 import { sendResult } from './resultReply';
 
 const menu: CardButton[][] = [
@@ -33,7 +34,7 @@ export default async (e: EventsEnum) => {
 
   if (!match) return;
   // 框架在消费事件后记录 MessageText，权限校验失败时同样要隐藏原文。
-  if (match[1].toLowerCase().endsWith('cookie')) e.MessageText = '/崩坏2cookie [已隐藏]';
+  if (match[1].toLowerCase().endsWith('cookie')) takeSensitiveInput(e, 'Cookie');
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
   const user = event.UserId;
   const raw = match[1].toLowerCase();
@@ -127,15 +128,17 @@ export default async (e: EventsEnum) => {
     return reply('绑定角色', '已绑定 UID ' + arg + '。查询战绩时会核验登录账号。');
   }
   if (cmd.startsWith('切换')) {
-    if (arg.length >= 5 && !ids.includes(arg)) await addUserUid(user, 'bh2', arg);
     const id = arg.length >= 5 ? arg : ids[Number(arg) - 1];
 
-    if (!id || !(await switchUserUid(user, 'bh2', id))) return reply('切换角色', '请先通过 /崩坏2uid 核对角色。');
+    if (!id || !(await switchUserUid(user, 'bh2', id))) return reply('切换角色', '请先通过 /崩坏2uid 核对角色。新角色请发送 /崩坏2绑定 UID。');
 
     return reply('切换角色', '当前 UID ' + id);
   }
   if (cmd.endsWith('uid'))
-    return reply('已绑定角色', ids.map((id, i) => i + 1 + '　' + id + (i ? '' : ' · 当前')).join('\n') || '暂无绑定，请发送 /崩坏2绑定 UID。');
+    return reply('已绑定角色', ids.map((id, i) => i + 1 + '　' + id + (i ? '' : ' · 当前')).join('\n') || '暂无绑定，请发送 /崩坏2绑定 UID。', [
+      switchButtons('/崩坏2', ids),
+      ...menu
+    ]);
   const uid = target || ids[0];
   const ck = await bh2Cookie(user, uid, master);
 

@@ -7,6 +7,10 @@ export type CardEvent = Parameters<typeof useMedia>[0] & { name: string };
 export const gameRows: CardButton[][] = [games.slice(0, 3), games.slice(3)].map(row => row.map(g => [g.name, g.command] as const));
 export const gamePrefix = { bh3: '/崩三', gs: '/原神', sr: '/星铁', zzz: '/绝区零' };
 export const gameHelp = (game: RecordGame): CardButton => ['帮助', gamePrefix[game] + '帮助'];
+// 按钮固定指向生成卡片时的 UID，列表重排后仍指向同一个角色。
+export function switchButtons(base: string, uids: string[]): CardButton[] {
+  return uids.slice(1, 5).map((uid, i) => ['切换至 ' + (i + 2), base + '切换uid ' + uid]);
+}
 export function paging(command: string, { page, pages }: { page: number; pages: number }): CardButton[] {
   const row: CardButton[] = [];
 
@@ -19,7 +23,8 @@ export async function sendCard(
   event: CardEvent,
   rendered: Promise<Buffer | boolean> | Buffer | boolean,
   actions: CardButton[][],
-  fallback = '图片暂时无法加载，请稍后重试。'
+  fallback = '图片暂时无法加载，请稍后重试。',
+  beforeSend?: () => Promise<boolean>
 ) {
   const [message] = useMessage(event);
   const value = await Promise.resolve(rendered).catch(() => false);
@@ -42,6 +47,7 @@ export async function sendCard(
     const fileId = uploaded?.code === ResultCode.Ok ? uploaded.data?.reference : undefined;
     const body = fileId ? { media: { fileId } } : { text: fallback };
 
+    if (beforeSend && !(await beforeSend())) return;
     await message.send({ replyId: event.MessageId, content: { ...body, keyboard: { rows: buttons } } });
 
     return;
@@ -62,5 +68,6 @@ export async function sendCard(
     format.addText(fallback);
   }
   format.addButtonGroup(group);
+  if (beforeSend && !(await beforeSend())) return;
   await message.send({ format });
 }

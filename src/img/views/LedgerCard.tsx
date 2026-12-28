@@ -2,6 +2,9 @@ import React from 'react';
 import { RecordFrame, Meter, Portrait } from './RecordFrame.js';
 import { UI_ICONS, SR_ICONS } from '@src/assets/img/index.js';
 
+import mora from '@src/assets/img/icon/mora.webp';
+import railPass from '@src/assets/img/icon/pass.webp';
+import specialPass from '@src/assets/img/icon/special-pass.webp';
 interface LedgerGroupItem {
   action_id?: number;
   action?: string;
@@ -58,9 +61,23 @@ export default function LedgerCard({ data: d }: LedgerCardProps) {
   const [main, other] = gs ? ['原石', '摩拉'] : ['星琼', '通票'];
   const m = d.month_data;
   const [current, last, rate, second, previous, change] =
-    'current_primogems' in m
-      ? [m.current_primogems, m.last_primogems, m.primogem_rate, m.current_mora, m.last_mora, m.mora_rate]
-      : [m.current_hcoin, m.last_hcoin, m.hcoin_rate, m.current_rails_pass, m.last_rails_pass, m.rails_rate];
+    d.game === 'gs'
+      ? [
+          d.month_data.current_primogems,
+          d.month_data.last_primogems,
+          d.month_data.primogem_rate,
+          d.month_data.current_mora,
+          d.month_data.last_mora,
+          d.month_data.mora_rate
+        ]
+      : [
+          d.month_data.current_hcoin,
+          d.month_data.last_hcoin,
+          d.month_data.hcoin_rate,
+          d.month_data.current_rails_pass,
+          d.month_data.last_rails_pass,
+          d.month_data.rails_rate
+        ];
   const delta = (v: number) => (Number.isFinite(v) ? (v > 0 ? '+' : '') + v + '%' : '—');
   const month = Number(String(d.data_month).slice(-2));
 
@@ -77,15 +94,22 @@ export default function LedgerCard({ data: d }: LedgerCardProps) {
               {i === 0 ? (
                 <Portrait fallback={gs ? UI_ICONS.primogem : SR_ICONS.jade} size={68} />
               ) : gs ? (
-                <div className='coin'>✦</div>
+                <div style={{ width: 68, display: 'grid', placeItems: 'center' }}>
+                  <img src={mora} alt='' style={{ width: 60, height: 60, borderRadius: '50%' }} />
+                </div>
               ) : (
-                <svg width='68' height='63' viewBox='0 0 68 63'>
-                  <g transform='rotate(-27 34 30)' stroke='#564d47' strokeWidth='2'>
-                    <path d='M5 12H63V24Q55 30 63 36V47H5V36Q13 30 5 24Z' fill='#b1c9dc' />
-                    <path d='M13 17H54V42H13Z' fill='#eed3a5' />
-                    <path d='M34 15L38 26L48 30L38 34L34 44L30 34L20 30L30 26Z' fill='#fff' />
-                  </g>
-                </svg>
+                <div style={{ position: 'relative', width: 68, height: 68, flexShrink: 0 }}>
+                  <img
+                    src={railPass}
+                    alt=''
+                    style={{ position: 'absolute', top: 0, right: 0, width: 45, height: 45, borderRadius: 10, boxShadow: '0 0 0 2px var(--paper)' }}
+                  />
+                  <img
+                    src={specialPass}
+                    alt=''
+                    style={{ position: 'absolute', bottom: 0, left: 0, width: 45, height: 45, borderRadius: 10, boxShadow: '0 0 0 2px var(--paper)' }}
+                  />
+                </div>
               )}
               <b>{item.label}</b>
               <strong>{item.total?.toLocaleString() ?? '—'}</strong>

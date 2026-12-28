@@ -1,5 +1,6 @@
+import { takeSensitiveInput } from './sensitiveInput';
 import { sendCard } from './cardReply';
-import { sendResult } from './resultReply';
+import PayLogCard from '@src/img/views/PayLogCard';
 import { sendHelp } from './helpReply';
 import { ServiceGuide } from '@src/img/views/ServiceHelp';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -7,13 +8,13 @@ import { createEvent, EventsEnum } from 'alemonjs';
 import { formatPayData, parsePayLink, readPayLog, updatePayLog } from '@src/model/mihoyo/payLog';
 import type { PayLogData } from '@src/model/mihoyo/payLog';
 export default async (e: EventsEnum) => {
+  const text = (e.MessageText ?? '').includes('authkey=') ? takeSensitiveInput(e, '充值授权') : (e.MessageText ?? '');
   const event = createEvent({
     event: e,
     selects: ['message.create', 'private.message.create']
   });
 
   const userId = event.UserId;
-  const text = e.MessageText ?? '';
 
   // ── 帮助命令 ──
   if (/帮助$/.test(text)) {
@@ -27,12 +28,17 @@ export default async (e: EventsEnum) => {
   if (e.name !== 'private.message.create')
     return sendCard(event, false, [[['充值教程', '/米游社充值记录帮助']]], '充值记录仅支持私聊，请勿在群中发送客服链接。');
   const showBill = (data: PayLogData) =>
-    sendResult(event, 'mhy', '充值记录 · 授权链接角色', formatPayData(data), [
+    sendCard(
+      event,
+      renderComponentIsHtmlToBuffer(PayLogCard, { data }),
       [
-        ['更新记录', '/米游社更新充值记录'],
-        ['账号中心', '/米游社帮助']
-      ]
-    ]);
+        [
+          ['更新记录', '/米游社更新充值记录'],
+          ['账号中心', '/米游社帮助']
+        ]
+      ],
+      formatPayData(data)
+    );
   const hint = (msg: string) =>
     sendCard(
       event,
@@ -58,5 +64,5 @@ export default async (e: EventsEnum) => {
 
   if ('message' in result) return hint(result.message ?? '请重新导入客服链接。');
 
-  return result.data ? showBill(result.data) : hint(result.errors.join('\n') || '暂时无法获取账单，请稍后重试。');
+  return showBill(result.data);
 };

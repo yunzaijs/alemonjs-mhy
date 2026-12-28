@@ -45,7 +45,7 @@ function dataAction<I>(
     privateOnly
   );
 }
-const payHelp = '在米游社App进入客服页面，复制包含authkey的链接，私聊导入后查询充值统计。安卓教程: https://b23.tv/K5qfLad';
+const payHelp = '在米游社App进入原神客服页面，复制包含authkey的链接，私聊导入后查询充值统计。安卓教程: https://b23.tv/K5qfLad';
 
 export const extraActions = {
   get_help: dataAction('get_help', '查询完整命令帮助', empty, () => readFileSync(new URL('../../README_COMMAND.md', import.meta.url), 'utf8')),

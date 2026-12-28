@@ -2,16 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createResult, ResultCode } from 'alemonjs';
-import {
-  communityNews,
-  planetCommand,
-  bh2Command,
-  bh3RouteRules,
-  accountRouteRules,
-  gsRouteRules,
-  srRouteRules,
-  mihoyoRouteRules
-} from '../lib/constants/mihoyo.js';
+import { readFileSync } from 'node:fs';
+import { assertCardRoute, assertExternalRoute } from './card-routes.mjs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createTestApp, createTestEvents } from 'alemonjs/testing';
 import { picture, renderComponentIsHtmlToBuffer } from 'jsxp';
 import plugin from '../lib/index.js';
@@ -35,11 +29,41 @@ const pages = [
 ];
 
 const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
-const routes = [{ communityNews, planetCommand, bh2Command }, bh3RouteRules, accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules].flatMap(group =>
-  Object.values(group)
-);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
+function exampleCommand(entry) {
+  return entry
+    .trim()
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replace(/ (?:<UID>|UID)$/, ' 100000001')
+    .replace('<序号>', '2')
+    .replace('<CDK>', 'DEMO123')
+    .replace('编号或名称', '1');
+}
+test('文档中的指令与实际注册路由一致，Miao 专属入口不被 Mhy 拦截', () => {
+  const external = new Set(['/星布喵喵帮助', '/原神面板', '/星铁面板', '/喵喵帮助']);
+  for (const command of [...external, '/原神刷圣遗物', '/原神成就标记', '/原神生日查询 胡桃', '/原神材料反查 摩拉', '/星铁敌人图鉴', '/星铁抽卡记录'])
+    assertExternalRoute(command);
+  for (const file of ['README_COMMAND.md', 'README.md']) {
+    const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    const commands = new Set(Array.from(source.matchAll(/\x60(\/[^\x60\n]+)\x60/g), m => exampleCommand(m[1])));
+    assert.ok(commands.size > 0, file + ' 没有读到指令');
+    for (const command of commands) if (!external.has(command)) assertCardRoute(command, file);
+  }
+});
+
+test('帮助图展示的指令示例能唯一匹配已注册路由', () => {
+  for (const [page, component, props] of pages) {
+    const markup = renderToStaticMarkup(createElement(component, props));
+    const entries = [...markup.matchAll(/>(\/[^\s<][^<]*)</g)];
+    assert.ok(entries.length > 0, page + ' 未找到指令');
+    for (const [, entry] of entries) {
+      const command = exampleCommand(entry);
+      assertCardRoute(command, page);
+    }
+  }
+});
 test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
   const app = createTestApp({ timeoutMs: 20000 });
   const events = createTestEvents();
@@ -90,10 +114,7 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
               }
               assert.equal(options.type, 'command');
               assert.equal(options.autoEnter, true);
-              assert.ok(
-                routes.some(rule => rule.test(options.data)),
-                options.data
-              );
+              assertCardRoute(options.data, text);
               commands.push(options.data);
             }
           }

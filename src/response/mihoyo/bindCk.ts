@@ -1,3 +1,4 @@
+import { takeSensitiveInput } from './sensitiveInput';
 import { accountReply } from './accountReply';
 import { accountRouteRules, bh3RouteRules } from '@src/constants/mihoyo';
 /**
@@ -6,19 +7,14 @@ import { accountRouteRules, bh3RouteRules } from '@src/constants/mihoyo';
  */
 import { bindUserCookie } from '@src/model/mihoyo/account';
 import { isCookieLike } from '@src/model/mihoyo/cookie';
-import type { AccountGame } from '@src/model/mihoyo/types';
+import { accountRoleLines } from '@src/constants/gameDirectory';
 import { createEvent, EventsEnum } from 'alemonjs';
 
-const gameNames: Record<AccountGame, string> = {
-  gs: '原神',
-  sr: '星穹铁道',
-  zzz: '绝区零',
-  bh3: '崩坏3',
-  hyg: '星布谷地',
-  bh2: '崩坏学园2'
-};
-
 export default async (e: EventsEnum) => {
+  const text =
+    accountRouteRules.cookieAccept.test(e.MessageText ?? '') || bh3RouteRules.cookie.test(e.MessageText ?? '')
+      ? takeSensitiveInput(e, 'Cookie')
+      : (e.MessageText ?? '');
   const event = createEvent({
     event: e,
     selects: ['message.create', 'private.message.create']
@@ -29,7 +25,6 @@ export default async (e: EventsEnum) => {
   if (event.name !== 'private.message.create') return accountReply(event, '');
 
   // 提取 cookie：可能来自消息文本
-  const text = e.MessageText ?? '';
   const rawCk = bh3RouteRules.cookie.test(text) ? text.replace(/^\S+?cookie\s*(?:\d{5,12}\s+)?/i, '') : text;
 
   if (!rawCk) return accountReply(event, '请私聊发送 /米游社扫码登录，或发送自己的完整 Cookie。');
@@ -40,13 +35,7 @@ export default async (e: EventsEnum) => {
 
   const lines = [result.message];
 
-  if (result.success && result.uids) {
-    for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
-      const uids = result.uids[game];
-
-      if (uids?.length) lines.push(gameNames[game] + ' · ' + uids.join(', '));
-    }
-  }
+  if (result.success) lines.push(...accountRoleLines(result.uids));
 
   return accountReply(event, lines.join('\n'));
 };

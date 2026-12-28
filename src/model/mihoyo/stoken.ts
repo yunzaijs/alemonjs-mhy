@@ -2,10 +2,11 @@
  * Stoken 管理服务
  * 存储、获取、删除 stoken，以及从 login_ticket / 通行证扫码 获取 stoken
  */
+import { mihoyoConstants } from '@src/constants/mihoyo';
 import { getIoRedis } from '@alemonjs/db';
 import md5 from 'md5';
 import { mihoyoKeys } from '../keys';
-import { addUserUid } from './account';
+import { syncAccountUids } from './account';
 import { extractGameUids } from './cookie';
 import { fetchGameRoles } from './mysApi';
 import type { AccountUids } from './types';
@@ -60,7 +61,8 @@ const fetchMhyApi = async (
     const res = await fetch(url, {
       method: options.method ?? 'GET',
       headers: options.headers ?? {},
-      body: options.body
+      body: options.body,
+      signal: AbortSignal.timeout(mihoyoConstants.requestTimeoutMs)
     });
 
     if (!res.ok) {
@@ -291,11 +293,7 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
     await saveUserStoken(userId, data);
 
     // 同步 UID 到绑定列表
-    for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
-      for (const uid of retryResult.uids[game] ?? []) {
-        await addUserUid(userId, game, uid);
-      }
-    }
+    await syncAccountUids(userId, retryResult.uids);
 
     return { success: true, message: 'stoken绑定成功', uids: retryResult.uids };
   }
@@ -307,11 +305,7 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
 
   await saveUserStoken(userId, data);
 
-  for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
-    for (const uid of result.uids[game] ?? []) {
-      await addUserUid(userId, game, uid);
-    }
-  }
+  await syncAccountUids(userId, result.uids);
 
   return { success: true, message: 'stoken绑定成功', uids: result.uids };
 };
@@ -406,6 +400,8 @@ export const exchangeQrCredentials = async (credentials: QrCredentials) => {
 export const QR_SESSION_SECONDS = 300; // 5 分钟
 
 export interface QrSession {
+  /** 仅用于识别旧按钮，和登录设备、票据及凭据相互独立。 */
+  cancelId?: string;
   device: string;
   ticket: string;
   qrDataUrl: string;

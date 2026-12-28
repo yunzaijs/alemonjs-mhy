@@ -3,6 +3,8 @@ import router from './response/router';
 
 // ─── 导出供其他插件使用的 API ────────────────────────
 
+export { prepareIcons as prepareMihoyoIcons } from './model/mihoyo/artwork';
+export { sendCard as sendMihoyoCard } from './response/mihoyo/cardReply';
 export { queryPlanet } from './model/mihoyo/planet';
 export type { Planet } from './model/mihoyo/planet';
 export { mhyExpose } from './expose';

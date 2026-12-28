@@ -6,7 +6,7 @@ import { getUserUids, getUserCookie, addUserUid, switchUserUid, removeSelectedUi
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { queryPlanet } from '@src/model/mihoyo/planet';
 import PlanetCard from '@src/img/views/PlanetCard';
-import { sendCard, type CardButton } from './cardReply';
+import { sendCard, switchButtons, type CardButton } from './cardReply';
 import { sendResult } from './resultReply';
 
 const menu: CardButton[][] = [
@@ -32,7 +32,7 @@ export default async (e: EventsEnum) => {
   const user = event.UserId;
   const cmd = (match[1] || match[2]).toLowerCase();
   const arg = match[3];
-  const reply = (title: string, msg: string) => sendResult(event, 'hyg', title, msg, menu);
+  const reply = (title: string, msg: string, buttons = menu) => sendResult(event, 'hyg', title, msg, buttons);
 
   if (cmd === '帮助' || cmd === 'help') return sendGuide(event, 'hyg');
   if (cmd === '绑定') {
@@ -52,10 +52,11 @@ export default async (e: EventsEnum) => {
     return reply(
       '星布角色',
       [
-        cookie?.uids.hyg?.includes(updated[0]) ? '当前角色已关联米游社' : '查询需私聊 /米游社扫码登录 并选择本人角色',
+        cookie?.uids?.hyg?.includes(updated[0]) ? '当前角色已关联米游社' : '查询需私聊 /米游社扫码登录 并选择本人角色',
         ...updated.map((id, i) => i + 1 + '. ' + id + (i ? '' : '　当前')),
         updated.length ? '/星布切换 序号　/星布解绑 序号' : '未绑定 UID'
-      ].join('\n')
+      ].join('\n'),
+      [switchButtons('/星布', updated), ...menu]
     );
   }
   const result = await queryPlanet(user, cmd === '刷新');

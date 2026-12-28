@@ -1,12 +1,13 @@
+import { takeSensitiveInput } from './sensitiveInput';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { accountReply } from './accountReply';
 import { accountRouteRules } from '@src/constants/mihoyo';
 import { bindStoken, deleteUserStoken, getUserStoken } from '@src/model/mihoyo/stoken';
 export default async (e: EventsEnum) => {
+  const text = accountRouteRules.stokenAccept.test(e.MessageText ?? '') ? takeSensitiveInput(e, 'Stoken') : (e.MessageText ?? '');
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
 
   if (event.name !== 'private.message.create') return accountReply(event, '');
-  const text = e.MessageText ?? '';
 
   if (accountRouteRules.bindStoken.test(text)) return accountReply(event, '建议使用扫码登录。手动绑定请仅在私聊中发送自己的 Stoken。');
   if (accountRouteRules.myStoken.test(text)) {

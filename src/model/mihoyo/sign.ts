@@ -191,7 +191,7 @@ const doSign = (cookie: string, config: SignGameConfig, uid: string, region: str
 
 // ─── 获取签到奖励列表 ───────────────────────────────
 
-const fetchSignRewards = async (cookie: string, config: SignGameConfig): Promise<Array<{ name: string; cnt: number }>> => {
+const fetchSignRewards = async (cookie: string, config: SignGameConfig): Promise<Array<{ name: string; cnt: number; icon?: string }>> => {
   const url = `${MHY_WEB_API}/event/luna/home?act_id=${config.actid}`;
 
   const res = await fetchApi(url, {
@@ -202,7 +202,7 @@ const fetchSignRewards = async (cookie: string, config: SignGameConfig): Promise
     return [];
   }
 
-  return res.data.awards as Array<{ name: string; cnt: number }>;
+  return res.data.awards as Array<{ name: string; cnt: number; icon?: string }>;
 };
 
 // ─── 签到结果类型 ───────────────────────────────────
@@ -221,6 +221,7 @@ export interface SignRoleResult {
   alreadySigned: boolean;
   totalDays: number;
   reward?: string;
+  icon?: string;
   error?: string;
 }
 
@@ -334,6 +335,7 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
         signed,
         alreadySigned: false,
         totalDays: info.totalDays + (signed ? 1 : 0),
+        ...(signed && todayReward?.icon ? { icon: todayReward.icon } : {}),
         reward: todayReward ? `${todayReward.name}×${todayReward.cnt}` : undefined,
         error: signed ? undefined : (signRes?.message ?? '签到失败')
       };

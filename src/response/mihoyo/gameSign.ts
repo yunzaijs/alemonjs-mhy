@@ -1,6 +1,7 @@
 import { createEvent, EventsEnum } from 'alemonjs';
 import { sendCard, type CardButton } from './cardReply';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { prepareIcons } from '@src/model/mihoyo/artwork';
 import SignCard from '@src/img/views/SignCard.js';
 import { SIGN_GAMES, performGameSign, resolveSignGameKey } from '@src/model/mihoyo/sign';
 export default async (e: EventsEnum) => {
@@ -19,6 +20,7 @@ export default async (e: EventsEnum) => {
 
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助']], ...actions], result.message.replace('#扫码登录', '/米游社扫码登录'));
 
+  await prepareIcons(result.details.filter(role => role.icon));
   const games = (key ? [key] : Object.keys(SIGN_GAMES)).map(id => ({
     id,
     name: SIGN_GAMES[id].name,

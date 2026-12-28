@@ -1,4 +1,4 @@
-import { uidEval } from './uid-store.mjs';
+import { payStore } from './pay-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Expose, logger } from 'alemonjs';
@@ -11,7 +11,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
   const store = new Map();
   globalThis.logger = logger;
   globalThis.ioRedis = {
-    eval: uidEval(store),
+    ...payStore(store),
     get: async key => store.get(key) ?? null,
     setex: async (key, _ttl, value) => {
       store.set(key, value);
@@ -116,6 +116,10 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     const create = requests.at(-1);
     assert.equal(create.url.href, 'https://passport-api.mihoyo.com/account/ma-cn-passport/app/createQRLogin');
     assert.equal(create.options.body, '{}');
+    assert.ok(create.options.signal instanceof AbortSignal);
+    const initial = JSON.parse(store.get(keys.qrLoginLock('user')));
+    assert.match(initial.cancelId, /^[a-f0-9]{16}$/);
+    assert.ok(!JSON.stringify(started).includes(initial.cancelId));
     assert.equal((await call('poll_login')).status, 'Init');
     const query = requests.at(-1);
     assert.equal(query.url.href, 'https://passport-api.mihoyo.com/account/ma-cn-passport/app/queryQRLoginStatus');
@@ -126,6 +130,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     qrState = 'Scanned';
     assert.equal((await call('poll_login')).status, 'Scanned');
     assert.deepEqual(await call('start_login'), { status: 'Scanned' });
+    assert.equal(JSON.parse(store.get(keys.qrLoginLock('user'))).cancelId, initial.cancelId);
     qrState = 'Expired';
     assert.equal((await call('poll_login')).status, 'Expired');
     assert.equal(store.has(keys.qrLoginLock('user')), false);

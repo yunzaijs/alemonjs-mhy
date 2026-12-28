@@ -26,7 +26,7 @@ export async function startLogin(userId: string): Promise<QrSession | null> {
 
     if (!qr) return null;
     const qrDataUrl = await QRCode.toDataURL(qr.url, { width: 300, margin: 2, color: { dark: '#4a3a20', light: '#ffffff' } });
-    const session = { device, ticket: qr.ticket, qrDataUrl, expiresAt: Date.now() + QR_SESSION_SECONDS * 1000 };
+    const session = { device, cancelId: randomBytes(8).toString('hex'), ticket: qr.ticket, qrDataUrl, expiresAt: Date.now() + QR_SESSION_SECONDS * 1000 };
 
     return (await replaceQrSession(userId, pending, session)) ? session : null;
   } finally {
@@ -34,9 +34,10 @@ export async function startLogin(userId: string): Promise<QrSession | null> {
   }
 }
 
-export async function cancelLogin(userId: string) {
+export async function cancelLogin(userId: string, cancelId?: string) {
   const session = await getQrSession(userId);
 
+  if (cancelId && session?.cancelId !== cancelId) return { status: 'stale' } as const;
   if (session?.phase === 'confirming') busy();
   if (session && !(await replaceQrSession(userId, session, null))) busy();
 
@@ -55,7 +56,13 @@ export async function pollLogin(userId: string, expected?: QrSession) {
   if (session.phase === 'starting' || session.phase === 'confirming') busy();
   const result = await qrCodeQuery(session.device, session.ticket);
 
-  if (!result) return { status: 'error', message: '查询扫码状态失败', retry: true } as const;
+  if (!result) {
+    const latest = await getQrSession(userId);
+
+    if (latest?.device !== session.device || latest.phase === 'confirming') return { status: 'cancelled' } as const;
+
+    return { status: 'error', message: '查询扫码状态失败', retry: true } as const;
+  }
   if (result.stat === 'Expired') {
     return { status: (await replaceQrSession(userId, session, null)) ? 'Expired' : 'cancelled' } as const;
   }

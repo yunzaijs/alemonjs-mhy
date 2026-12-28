@@ -13,13 +13,11 @@ export function normalizePlanet(uid: string, basic: Fields, index: Fields, npc?:
   const raw = npc?.nap_list ?? npc?.npc_list;
   const list = Array.isArray(raw) && raw.length ? raw : (index.npc_list ?? raw);
   const neighbors = Array.isArray(list)
-    ? list
-        .map(fields)
-        .map(item => ({
-          name: label(item.name) || '友邻',
-          icon: [item.icon, item.avatar_icon, item.image_url, item.avatar].find((u): u is string => typeof u === 'string' && u.startsWith('https://')),
-          favor: count(item.favor)
-        }))
+    ? list.map(fields).map(item => ({
+        name: label(item.name) || '友邻',
+        icon: [item.icon, item.avatar_icon, item.image_url, item.avatar].find((u): u is string => typeof u === 'string' && u.startsWith('https://')),
+        favor: count(item.favor)
+      }))
     : null;
   const items = Object.entries(Array.isArray(codex.list) ? codex.list : fields(codex.list)).map(([key, value]) => {
     const item = fields(value);
@@ -52,7 +50,8 @@ type Result = { data: Planet } | { error: string };
 const pending = new Map<string, Promise<Result>>();
 const cache = new Map<string, Planet>();
 
-async function load(uid: string, ck: string, known: boolean): Promise<Result> {
+async function planetReader(uid: string, ck: string, known: boolean) {
+  if (!/^\d{5,12}$/.test(uid)) return { error: '请发送 /星布绑定 UID' };
   // 老登录会话没有新游戏的 UID，先向米游社核对归属再请求个人记录。
   if (!known) {
     try {
@@ -87,21 +86,39 @@ async function load(uid: string, ck: string, known: boolean): Promise<Result> {
 
     return data;
   }
+
+  return { read };
+}
+function planetError(code: unknown) {
+  return code === -100 || code === -101
+    ? '登录已失效，请私聊 /米游社扫码登录'
+    : code === -20001 || code === 10001
+      ? '未找到角色，请检查星布 UID 与登录账号。'
+      : code === -403 || code === 1034
+        ? '请先在米游社完成验证。'
+        : '星球数据暂不可用，请稍后刷新。';
+}
+// 登录检查只读基础资料，避免缓存掩盖过期登录或因收藏、居邻接口失败而误判。
+export async function checkPlanetRole(uid: string, ck: string, known: boolean) {
+  const reader = await planetReader(uid, ck, known);
+
+  if (!reader.read) return reader.error;
+  try {
+    await reader.read('role/basicInfo');
+  } catch (code) {
+    return planetError(code);
+  }
+}
+async function load(uid: string, ck: string, known: boolean): Promise<Result> {
+  const { read, error } = await planetReader(uid, ck, known);
+
+  if (!read) return { error };
   try {
     const [basic, index, npc] = await Promise.all([read('role/basicInfo'), read('index'), read('npc/basic').catch(() => undefined)]);
 
     return { data: normalizePlanet(uid, basic, index, npc) };
   } catch (code) {
-    return {
-      error:
-        code === -100 || code === -101
-          ? '登录已失效，请私聊 /米游社扫码登录'
-          : code === -20001 || code === 10001
-            ? '未找到角色，请检查星布 UID 与登录账号。'
-            : code === -403 || code === 1034
-              ? '请先在米游社完成验证。'
-              : '星球数据暂不可用，请稍后刷新。'
-    };
+    return { error: planetError(code) };
   }
 }
 export async function queryPlanet(userId: string, refresh = false): Promise<Result> {
@@ -117,7 +134,7 @@ export async function queryPlanet(userId: string, refresh = false): Promise<Resu
   const running = pending.get(key);
 
   if (running) return running;
-  const task = load(uid, cookie.ck, !!cookie.uids.hyg?.includes(uid))
+  const task = load(uid, cookie.ck, !!cookie.uids?.hyg?.includes(uid))
     .then(result => {
       if ('data' in result) {
         if (cache.size >= 500) cache.delete(cache.keys().next().value!);

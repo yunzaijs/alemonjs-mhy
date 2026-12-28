@@ -57,11 +57,13 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
     setex: async (k, _, v) => store.set(k, v),
     del: async k => Number(store.delete(k))
   };
-  const paths = [];
+  const paths = [],
+    artwork = [];
   globalThis.fetch = async (input, options) => {
     const url = new URL(String(input));
     const path = url.pathname.split('/').pop();
-    paths.push(path);
+    if (['uploadstatic.mihoyo.com', 'act-upload.mihoyo.com'].includes(url.hostname)) artwork.push(url);
+    else paths.push(path);
     if (url.hostname === 'api-takumi-static.mihoyo.com') {
       assert.ok(!options.headers?.Cookie);
       assert.equal(url.searchParams.get('app_sn'), 'bh3_wiki');
@@ -138,6 +140,7 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
     await dispatch('/崩三绑定uid 23456789');
     await dispatch('/崩坏3切换uid 2');
     await dispatch('/崩三切换uid 12345678');
+    artwork.length = 0;
     const previousCount = paths.length;
     assert.equal((await dispatch('/崩三面板 23456789'))[0].type, 'Text');
     assert.equal(paths.length, previousCount);
@@ -152,6 +155,10 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
       assert.equal((await dispatch(command))[0].type, 'Image', command);
       assert.equal(paths.at(-1), api);
     }
+    assert.ok(
+      artwork.some(url => url.pathname.endsWith('.png') && url.search.includes('w_240')),
+      '按需请求装甲图标缩略图'
+    );
     const beforePanel = paths.length;
     assert.equal((await dispatch('/崩三角色 12345678 人律'))[0].type, 'Image');
     assert.equal(paths.length, beforePanel, '单角色复用相同 UID 的女武神缓存');

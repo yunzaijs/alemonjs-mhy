@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { newsCover, newsDetail } from '../lib/model/mihoyo/mysNews.js';
 import assert from 'node:assert/strict';
 import { prepareIcons, birthdayArt } from '../lib/model/mihoyo/artwork.js';
 const root = 'https://upload-bbs.mihoyo.com/';
@@ -65,4 +66,31 @@ test('图片缓存同时限制总字节数', async t => {
   for (let i = 0; i < 19; i++) await prepareIcons([{ icon: root + 'large' + i }]);
   await prepareIcons([{ icon: root + 'large0' }]);
   assert.equal(calls, 20);
+});
+
+test('社区配图只用官方图片，详情缺正文时按帖子 ID 补全', async t => {
+  const item = {
+    post: { post_id: '100', content: '', cover: 'https://example.org/post.png' },
+    image_list: [{ url: 'https://upload-bbs.miyoushe.com/upload/news.png', width: 690, height: 320 }]
+  };
+  const seen = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    seen.push(url);
+    assert.equal(options.headers?.Cookie, undefined);
+    if (url.includes('getPostFull')) return Response.json({ retcode: 0, data: { post: { post: { post_id: '100', content: '活动正文' } } } });
+    return new Response('mock', { headers: { 'content-type': 'image/webp' } });
+  });
+  assert.equal(await newsCover({ post: item.post }), '');
+  assert.match(await newsCover(item), /^data:image.webp/);
+  assert.match(seen[0], /upload-bbs\.miyoushe\.com.*w_640/);
+  const detail = await newsDetail(10, item);
+  assert.equal(detail.post.content, '活动正文');
+  assert.equal(await newsDetail(10, detail), detail);
+  assert.equal(seen.length, 2);
+});
+test('正文 ID 不符或封面不可用时保留原帖', async t => {
+  const item = { post: { post_id: '101', content: '', cover: 'https://upload-bbs.miyoushe.com/upload/missing.jpg' } };
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ retcode: 0, data: { post: { post: { post_id: '102', content: '其他正文' } } } }));
+  assert.equal(await newsDetail(2, item), item);
+  assert.equal(await newsCover(item), '');
 });

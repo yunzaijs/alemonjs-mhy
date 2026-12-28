@@ -4,6 +4,7 @@ import { artworkDisk, day } from './artworkDisk.js';
 const channels = {
   gs: ['ys_obc', 25],
   sr: ['sr_wiki', 18],
+  lightCone: ['sr_wiki', 19],
   zzz: ['zzz_wiki', 43],
   buddy: ['zzz_wiki', 44],
   weapon: ['ys_obc', 5],

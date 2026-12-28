@@ -100,7 +100,6 @@ const styles = `
 .sr .note{mask:radial-gradient(circle 10px at 0 50%,transparent 96%,black),radial-gradient(circle 10px at 100% 50%,transparent 96%,black);mask-composite:intersect}
 .rec .income{border:1px solid var(--line);border-radius:35px;background:var(--paper);padding:0 24px 0 0;margin-top:8px}
 .rec .income strong{font-size:34px;margin-left:auto;background:linear-gradient(transparent 70%,#dbba7a 70% 88%,transparent 88%)}
-.rec .coin{margin:6px;width:56px;height:56px;text-align:center;background:#efc065;border-radius:50%;border:6px double #aa6c25;color:#9b5a21;line-height:44px;font-size:31px}
 .sr .invoice{background:#fafafa;border:12px solid #eee;box-shadow:5px -4px #dedede;outline:none}
 .rec .tear{position:relative;border-top:2px dashed #c49e17;margin:21px -22px 10px}
 .rec .tear:before,.rec .tear:after{content:'';position:absolute;border-radius:50%;background:#222;width:18px;height:18px;top:-10px}

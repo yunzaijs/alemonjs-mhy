@@ -6,7 +6,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createTestApp, createTestEvents } from 'alemonjs/testing';
 import { picture } from 'jsxp';
-import mhy from '../lib/index.js';
+import { createResult, ResultCode } from 'alemonjs';
+import mhy, { prepareMihoyoIcons, sendMihoyoCard } from '../lib/index.js';
 import official from '../lib/response/router.js';
 
 const root = pathToFileURL(resolve(process.env.MIAO_DIR ?? '../alemonjs-miao', 'lib') + '/');
@@ -40,6 +41,8 @@ const owners = [
     '绝区零活动日历',
     '原神幽境危战',
     '原神今日素材',
+    '原神成就',
+    '原神生日',
     '原神周日素材',
     '原神练度',
     '星铁角色统计',
@@ -77,21 +80,30 @@ const owners = [
     '胡桃排名',
     '星铁遗器列表',
     '喵喵安装素材',
+    '原神刷圣遗物',
+    '原神材料反查 摩拉',
+    '原神生日查询 胡桃',
+    '原神成就缺项',
+    '星铁敌人图鉴',
+    '原神抽卡记录',
+    '原神抽卡统计',
     '星铁抽卡记录',
     '喵喵天空之翼武器图鉴'
   ]
 ];
 test('个人查询与社区指令分别只有一个处理器', () => {
+  assert.equal(typeof prepareMihoyoIcons, 'function');
+  assert.equal(typeof sendMihoyoCard, 'function');
   const routes = [official, community].flatMap((router, owner) => router.current[0].children.map(r => ({ owner, rule: r.regular })));
+  const matched = text => routes.filter(r => r.rule.test(text)).map(r => r.owner);
+  for (const command of ['/米游社充值记录', '/米游社充值记录帮助', '/米游社更新充值记录']) assert.deepEqual(matched(command), [0], command);
+  assert.deepEqual(matched('https://user.mihoyo.com/?authkey=test'), [0]);
+  assert.deepEqual(matched('https://webstatic.mihoyo.com/hk4e/event/e20190909gacha/index.html?authkey=test'), [1]);
   for (const [owner, commands] of owners.entries())
     for (const command of commands)
       for (const prefix of '/#＃!！') {
         const text = prefix + command;
-        assert.deepEqual(
-          routes.filter(r => r.rule.test(text)).map(r => r.owner),
-          [owner],
-          text
-        );
+        assert.deepEqual(matched(text), [owner], text);
       }
 });
 test('星布个人记录、快照、群排行与撤回', async t => {
@@ -158,6 +170,87 @@ test('星布个人记录、快照、群排行与撤回', async t => {
     if (cmd === '房屋排名') assert.equal(JSON.parse(Object.values(board)[0]).房屋, 120);
   }
   assert.deepEqual(board, {});
+});
+test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切到记录', async t => {
+  const old = globalThis.ioRedis,
+    store = new Map();
+  const app = createTestApp({ timeoutMs: 20000 }),
+    events = createTestEvents();
+  const get = k => (k.endsWith(':gs') ? '["100000001"]' : (store.get(k) ?? null));
+  globalThis.ioRedis = {
+    get,
+    mget: async (...keys) => keys.map(get),
+    eval: async (_, n, bill, auth, _raw, _saved, data, key) => {
+      assert.equal(n, 2);
+      store.set(bill, data);
+      if (key) store.set(auth, key);
+      return 1;
+    }
+  };
+  t.after(async () => {
+    globalThis.ioRedis = old;
+    await app.dispose();
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(input);
+    if (url.hostname === 'api-takumi-static.mihoyo.com') return Response.json({ retcode: 0, data: { list: [] } });
+    calls++;
+    assert.equal(url.hostname, 'public-operation-hk4e.mihoyo.com');
+    const type = url.searchParams.get('gacha_type');
+    return Response.json({
+      retcode: 0,
+      data: { list: [{ uid: '100000001', gacha_type: type, id: '111', rank_type: '5', item_type: '角色', name: '胡桃', time: '2026-01-01' }] }
+    });
+  });
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  const text = 'https://webstatic.mihoyo.com/hk4e/event/e20190909gacha/index.html?game_biz=hk4e_cn&authkey=PRIVATE_EXAMPLE';
+  for (const [event, count] of [
+    [events.groupMessage({ text }), 0],
+    [events.privateMessage({ text }), 4],
+    [events.privateMessage({ text: '/原神抽卡记录' }), 5]
+  ]) {
+    await app.clock.advance(1500);
+    const result = await app.dispatch(event);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    assert.doesNotMatch(event.MessageText, /PRIVATE_EXAMPLE/);
+    const nodes = result.messages[0].nodes;
+    assert.deepEqual(
+      nodes.map(n => n.type),
+      [count ? 'Image' : 'Text', 'BT.group']
+    );
+    assert.equal(calls, count);
+    if (!count) assert.equal(store.size, 0);
+    if (count === 4) assert.ok(nodes[1].value.flatMap(row => row.value).some(b => b.options.data === '/原神抽卡记录'));
+  }
+  const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
+  app.actions.on('media.resource.upload', () => [createResult(ResultCode.Ok, 'fixture', { reference: 'gacha-image' })]);
+  await app.clock.advance(1500);
+  const qq = await app.dispatch(events.privateMessage({ text: '/原神抽卡统计', platform: 'qq-bot' }));
+  assert.deepEqual(qq.errors, []);
+  const sends = qq.actions.filter(a => a.name === 'message.send');
+  assert.equal(sends.length, 1);
+  const bodies = [];
+  await handleFrameworkAction(
+    {
+      usersOpenMessages: async (_, body) => {
+        bodies.push(body);
+        return { id: 'fixture' };
+      }
+    },
+    sends[0].request,
+    'test-bot'
+  );
+  assert.equal(bodies.length, 1);
+  assert.equal(bodies[0].msg_type, 7);
+  assert.equal(bodies[0].media.file_info, 'gacha-image');
+  assert.equal(bodies[0].markdown, undefined);
+  assert.deepEqual(
+    bodies[0].keyboard.content.rows[0].buttons.map(b => b.action.data),
+    ['/原神抽卡记录', '/喵喵帮助']
+  );
 });
 test('双插件按任意顺序挂载均只回复一次', async t => {
   const redis = globalThis.ioRedis;

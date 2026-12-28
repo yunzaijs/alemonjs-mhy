@@ -84,10 +84,15 @@ export default async (e: EventsEnum) => {
     let content = post.post.content ?? '';
 
     content = content
-      .replace(/<[^>]+>/g, ' ')
+      .replace(/<(?:br\b[^>]*|\/(?:p|li|h[1-6]|div))>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
       .replace(/&nbsp;/g, ' ')
       .replace(/&amp;/g, '&');
-    content = content.replace(/\s+/g, ' ').trim();
+    content = content
+      .split(/\n+/)
+      .map(line => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
     const maxLen = 500;
 
     if (content.length > maxLen) {

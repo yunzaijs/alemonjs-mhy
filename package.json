@@ -20,6 +20,7 @@
     "format:check": "prettier --check .",
     "prepare": "husky",
     "precommit": "lint-staged",
+    "check": "tsc --noEmit && yarn lint && yarn test",
     "test": "yarn build && node --test test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",

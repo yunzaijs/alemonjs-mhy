@@ -61,7 +61,18 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
           <small>{d.date}</small>
           {cover}
           <div
-            style={{ marginTop: 18, paddingTop: 18, borderTop: '1px solid var(--line)', lineHeight: 1.75, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+            style={{
+              marginTop: 18,
+              paddingTop: 18,
+              borderTop: '1px solid var(--line)',
+              lineHeight: 1.75,
+              overflowWrap: 'anywhere',
+              whiteSpace: 'pre-wrap',
+              display: '-webkit-box',
+              WebkitLineClamp: 24,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden'
+            }}
           >
             {d.content || '暂无文字正文'}
           </div>
