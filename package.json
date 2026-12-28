@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -19,10 +19,10 @@
     "format:check": "prettier --check .",
     "precommit": "lint-staged",
     "check": "tsc --noEmit && yarn lint && yarn test",
-    "test": "yarn build && node --test test/*.test.mjs",
+    "test": "yarn build && node --test --test-concurrency=1 test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
-    "test:cards": "yarn build && node --test test/dynamic-cards.test.mjs test/help.test.mjs",
+    "test:cards": "yarn build && node --test --test-concurrency=1 test/dynamic-cards.test.mjs test/help.test.mjs",
     "test:help": "yarn build && node --test test/help.test.mjs",
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
@@ -30,6 +30,7 @@
     "@alemonjs/db": "^0.0.23",
     "yauzl": "^2.10.0",
     "classnames": "^2.5.1",
+    "entities": "^4.2.0",
     "jsxp": "^1.3.0",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4"
@@ -55,5 +56,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "1277948d250bc6752fcca7614a5872b6879d4d4b"
+  "gitHead": "40a9ac4f514f05b0459b1b2607327b53856d62fe"
 }
