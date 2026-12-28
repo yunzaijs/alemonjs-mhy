@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -18,6 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "precommit": "lint-staged",
+    "check": "tsc --noEmit && yarn lint && yarn test",
     "test": "yarn build && node --test test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
@@ -54,5 +55,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "25952f187eb085df0beced7a1fdf78a22267770a"
+  "gitHead": "1277948d250bc6752fcca7614a5872b6879d4d4b"
 }
