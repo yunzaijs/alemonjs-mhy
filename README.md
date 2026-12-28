@@ -2,11 +2,26 @@
 
 ## 指令一览
 
-发送 `/米哈游帮助` 打开游戏导航，发送 `/米游社帮助` 管理账号。查看[全部帮助入口](./README_COMMAND.md)。
+插件总入口为 `/米哈游帮助`，可选择游戏或账号服务。账号中心可通过 `/米游社帮助` 直接打开。查看[全部帮助入口](./README_COMMAND.md)。
+
+崩坏学园2 国服入口为 `/崩坏2帮助`，支持账号、登录天数、展柜、角色与武器图鉴。见[指令及完整图鉴安装说明](./README_COMMAND.md#崩坏学园2国服)。
 
 帮助页和动态查询卡片使用图片和原生按钮组。QQ Bot 群聊与私聊通过普通消息图片资源和键盘一次发送，无需 Markdown 图片模板。渲染或上传失败时保留文字和按钮。
 
-开发时用 `yarn view` 预览八张帮助图。运行 `yarn test:help` 可构建插件，并通过 AlemonJS 测试容器检查群聊和私聊回复。卡片测试需要本机可用的 Chrome 或 Chromium。
+开发时用 `yarn view` 预览十二张帮助图。运行 `yarn test:help` 可构建插件，并通过 AlemonJS 测试容器检查群聊和私聊回复。卡片测试需要本机可用的 Chrome 或 Chromium。
+
+### 官方图片与缓存
+
+帮助与查询卡片共用轻量 WebP 头图。新增分区采用米游社首页轮播素材，原图见[星布谷地](https://bbs-static.miyoushe.com/static/2026/12/01/736c9a1793b58be293549c01b3b9dc74_1692318214942993596.png)、[崩坏3](https://bbs-static.miyoushe.com/static/2026/11/20/025391440ee84ea4824e34eb0fbda247_9108988391271618903.png)、[崩坏学园2](https://bbs-static.miyoushe.com/static/2024/04/01/8110efa5657f0352e3757efef09d97ce_5194266982352296445.jpeg)、[因缘精灵](https://bbs-static.miyoushe.com/static/2026/11/25/bff2633395989f74312e94fe4562c592_1040813953247727555.jpg)。图标来自[米游社游戏列表](https://bbs-api.miyoushe.com/apihub/api/getGameList)。更换头图时同步检查 `GameScene.tsx` 的裁切位置，避免带入活动文字。
+
+Mhy 独立运行，不读取 Miao 目录，不在启动时下载图库。优先使用游戏记录自带图片，缺失或下载失败时按游戏、类别、名称及官方别名查询米游社百科。只下载当前页面用到的图标。七圣角色牌与普通角色分开匹配，无法识别时保留名字或徽章。活动海报来自游戏公告。
+
+- 图标下载并发上限 4，单次超时 3 秒，单图上限 512 KiB。优先使用官方 CDN 缩略图。生日贺图限 4 MiB，单独获取且不缓存。
+- 内存保留最近的 96 张图标，编码后合计不超过 12 MiB，有效期 30 分钟。
+- 默认磁盘目录为 `data/alemonjs-mhy/artwork`，可通过 `MHY_ARTWORK_DIR` 指定专用路径，设为空字符串可关闭磁盘缓存。只存公开素材与精简目录，不写入 Cookie、UID 或查询结果。
+- 磁盘上限 100 MiB，按最近访问时间淘汰，保留 30 天。百科目录每天按需更新，更新失败可复用保留期内的旧目录。目录不可写时仍可使用内存缓存。
+
+双插件回归需先构建同级目录的 `alemonjs-miao`，再在本仓库用 Node.js 22.15+ 运行 `yarn test:paired`。其他目录可用 `MIAO_DIR` 指定。
 
 运行 `yarn test:cards` 可同时检查动态卡片与帮助页。扫码登录只接受私聊，支持查看状态和取消，详见 [指令说明](README_COMMAND.md)。聊天和 Expose 共用扫码会话。Expose 的 `get_pure_fiction` 支持星铁虚构叙事，传入 `game=sr`，`scheduleType` 为 1 时查询本期，为 2 时查询上期。武器和邦布每页最多 12 项，例如 `/原神五星武器2`、`/邦布2`。
 
@@ -100,3 +115,11 @@ const res = await mysApiFetch({
 |  [Hamster](https://github.com/GardenHamster/GenshinPray)   | 模拟抽卡背景素材来源 |
 |  [西风驿站](https://bbs.mihoyo.com/ys/collection/839181)   | 角色攻略图来源       |
 | [米游社友人A](https://bbs.mihoyo.com/ys/collection/428421) | 角色突破素材图来源   |
+
+### 崩坏3
+
+主插件内置 110 套装甲的[资料索引](./BH3-LICENSE.txt)，提供别名、六维评价、伤害估算和单角色装备查询。开发时可在更新本地 bh3-plugin 后运行 `node scripts/import-bh3.mjs` 再构建。无需安装参考插件即可运行。图鉴详情和原图按需从米游社请求。
+
+乐土默认按需在线取图，索引一小时后在下次查询时刷新。离线部署可在启动前设置 `BH3_GUIDE_DIR` 指向含 `dist/elysian-realm-index.json` 和 `data/` 的目录，例如本仓的 `Miao-Yunzai/plugins/Elysian-Realm-plugin/resources/ElysianRealm-Data`。主人发送 `#更新乐土攻略` 或 `#重装乐土攻略` 可重新读取索引。离线图片由部署方同步，消息指令不会改写插件代码或执行 Git 命令。
+
+发送 `/崩三帮助` 查看国服舰长、体力、女武神、挑战记录和账号指令。使用 `#人律乐土攻略` 可免登录查询攻略。战绩接口参考 [bh3-plugin](https://github.com/QWEfcxzz/bh3-plugin)，攻略查询参考 [Elysian-Realm-plugin](https://github.com/zipated/Elysian-Realm-plugin)，图源与索引来自 [ElysianRealm-Data](https://github.com/MskTmi/ElysianRealm-Data)。
