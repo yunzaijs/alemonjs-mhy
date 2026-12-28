@@ -347,7 +347,7 @@ export const qrCodeFetch = async (device: string): Promise<{ url: string; ticket
 
 export type QrCodeStatus = 'Init' | 'Scanned' | 'Confirmed' | 'Expired';
 
-type QrCredentials = Pick<StokenData, 'stuid' | 'stoken' | 'mid' | 'ltoken'>;
+type QrCredentials = Required<Pick<StokenData, 'stuid' | 'stoken' | 'mid'>>;
 
 export const qrCodeQuery = async (device: string, ticket: string): Promise<{ stat: QrCodeStatus; credentials?: QrCredentials } | null> => {
   const res = await passportQr('queryQRLoginStatus', device, { ticket });
@@ -369,30 +369,54 @@ export const qrCodeQuery = async (device: string, ticket: string): Promise<{ sta
   // 部分响应只给出未命名的首项，仍需用它换取有效 Cookie 后才能绑定。
   const first = tokens[0];
   const stoken = findToken('stoken_v2') || findToken('stoken') || (!first?.name && typeof first?.token === 'string' ? first.token : '');
-  const ltoken = findToken('ltoken') || findToken('ltoken_v2') || '';
 
   if (!/^\d+$/.test(stuid) || typeof mid !== 'string' || !mid || !stoken) return { stat };
 
-  return { stat, credentials: { stuid, mid, stoken, ltoken } };
+  return { stat, credentials: { stuid, mid, stoken } };
 };
 
-export const exchangeQrCredentials = async (credentials: QrCredentials) => {
-  const { stuid, mid, stoken } = credentials;
-  const params = new URLSearchParams({ stoken, uid: stuid, mid: mid ?? '' });
-  const headers = { 'User-Agent': 'okhttp/4.8.0' };
-  const cookie = await fetchMhyApi(`${MHY_WEB_API}/auth/api/getCookieAccountInfoBySToken?game_biz=hk4e_cn&${params}`, { headers });
-  const cookieToken = cookie?.data?.cookie_token;
+// 通行证会话接口使用同一个扫码设备，分别换取 LToken 和 CookieToken。
+export const exchangeQrCredentials = async ({ stuid, mid, stoken }: QrCredentials, device: string) => {
+  const exchange = async (type: 2 | 4) => {
+    const body = JSON.stringify({ dst_token_type: type, src_token: { token: stoken, token_type: 1 }, mid });
+    const res = await fetchMhyApi(`${MHY_PASS_API}/account/ma-cn-session/app/exchange`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-rpc-app_id': 'bll8iq97cem8',
+        'x-rpc-client_type': '2',
+        'x-rpc-device_id': device,
+        'x-rpc-device_name': device.slice(0, 8),
+        'x-rpc-device_model': device.slice(0, 16),
+        'x-rpc-app_version': '2.106.2',
+        'x-rpc-game_biz': 'bbs_cn',
+        'x-rpc-sdk_version': '2.44.0',
+        'x-rpc-account_version': '2.44.0',
+        'x-rpc-lifecycle_id': device.slice(-10).toLowerCase(),
+        DS: generateDs2('', body, MHY_PASS_SALT),
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Mobile Safari/537.36 miHoYoBBS/2.106.2'
+      },
+      body
+    });
+    const token = res?.data?.token?.token;
 
-  if (cookie?.retcode !== 0 || typeof cookieToken !== 'string' || !cookieToken) return null;
-  let ltoken = credentials.ltoken;
+    if (res?.retcode === 0 && typeof token === 'string' && token) return { token } as const;
+    const reason = !res ? '网络请求失败' : res.retcode === 0 ? '未返回凭据' : '错误码 ' + Number(res.retcode);
 
-  if (!ltoken) {
-    const result = await fetchMhyApi(`${MHY_PASS_API}/account/auth/api/getLTokenBySToken?${params}`, { headers });
+    return { message: `获取${type === 2 ? '登录凭据' : 'Cookie'}失败（${reason}）` } as const;
+  };
+  const lt = await exchange(2);
 
-    if (result?.retcode === 0 && typeof result.data?.ltoken === 'string') ltoken = result.data.ltoken;
-  }
+  if (lt.message !== undefined) return lt;
+  const ct = await exchange(4);
 
-  return { ...credentials, ltoken, cookieToken };
+  if (ct.message !== undefined) return ct;
+  const cookie = [
+    lt.token.startsWith('v2_') ? `ltoken_v2=${lt.token};ltuid_v2=${stuid};ltmid_v2=${mid}` : `ltoken=${lt.token};ltuid=${stuid}`,
+    ct.token.startsWith('v2_') ? `cookie_token_v2=${ct.token};account_id_v2=${stuid};account_mid_v2=${mid}` : `cookie_token=${ct.token};account_id=${stuid}`
+  ].join(';');
+
+  return { stuid, mid, stoken, ltoken: lt.token, cookie };
 };
 
 // ─── QR 登录会话 ───────────────────────────────────

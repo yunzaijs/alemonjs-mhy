@@ -21,10 +21,10 @@
     "prepare": "husky",
     "precommit": "lint-staged",
     "check": "tsc --noEmit && yarn lint && yarn test",
-    "test": "yarn build && node --test test/*.test.mjs",
+    "test": "yarn build && node --test --test-concurrency=1 test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
-    "test:cards": "yarn build && node --test test/dynamic-cards.test.mjs test/help.test.mjs",
+    "test:cards": "yarn build && node --test --test-concurrency=1 test/dynamic-cards.test.mjs test/help.test.mjs",
     "test:help": "yarn build && node --test test/help.test.mjs",
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
@@ -32,6 +32,7 @@
     "@alemonjs/db": "^0.0.23",
     "yauzl": "^2.10.0",
     "classnames": "^2.5.1",
+    "entities": "^4.2.0",
     "jsxp": "^1.3.0",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4"

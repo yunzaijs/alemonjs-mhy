@@ -1,3 +1,4 @@
+import { closeRenderer } from './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
@@ -179,6 +180,6 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
     });
   } finally {
     await app.dispose();
-    await renderer?.puppeteer.browser?.close();
+    await closeRenderer(renderer);
   }
 });

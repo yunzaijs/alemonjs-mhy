@@ -12,6 +12,14 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
   const entries = new Map<string, Entry>();
   let size = 0;
   let ready = false;
+  // 文件系统 atime 带有亚毫秒精度，同一毫秒内的连续操作也要保留先后顺序。
+  let lastAccess = 0;
+
+  function accessTime() {
+    lastAccess = Math.max(Date.now(), lastAccess + 0.01);
+
+    return lastAccess;
+  }
   let queue = Promise.resolve();
 
   async function remove(file: string) {
@@ -45,7 +53,10 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
         if (Date.now() - s.mtimeMs > day) await unlink(file);
         continue;
       }
-      entries.set(file, { bytes: s.size, created: s.mtimeMs, used: s.atimeMs });
+      const used = Math.min(s.atimeMs, Date.now() + 1);
+
+      lastAccess = Math.max(lastAccess, used);
+      entries.set(file, { bytes: s.size, created: s.mtimeMs, used });
       size += s.size;
       if (s.size > 2 * 1024 * 1024 || Date.now() - s.mtimeMs >= ttl) await remove(file);
     }
@@ -68,7 +79,7 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
   }
 
   return {
-    get: (key: string, maxAge = ttl) =>
+    get: (key: string, maxAge = ttl, validate?: (data: Buffer) => boolean) =>
       run(key, async file => {
         const item = entries.get(file);
 
@@ -83,13 +94,13 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
         if (age >= maxAge) return;
         const data = await readFile(file);
 
-        if (data.length !== item.bytes) {
+        if (data.length !== item.bytes || (validate && !validate(data))) {
           await remove(file);
 
           return;
         }
-        item.used = Date.now();
-        await utimes(file, new Date(item.used), new Date(item.created));
+        item.used = accessTime();
+        await utimes(file, item.used / 1000, item.created / 1000);
 
         return data;
       }),
@@ -108,7 +119,7 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
         }
         const now = Date.now();
 
-        entries.set(file, { bytes: data.length, created: now, used: now });
+        entries.set(file, { bytes: data.length, created: now, used: accessTime() });
         size += data.length;
       })
   };

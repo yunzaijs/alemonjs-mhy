@@ -11,6 +11,7 @@ export interface QrLoginCardProps {
     qrDataUrl: string;
     /** 当前状态 */
     status: QrStatus;
+    errorMessage?: string;
     /** 绑定成功后的 UID 信息 */
     uidLines?: string[];
   };
@@ -58,7 +59,7 @@ export default function QrLoginCard({ data: d }: QrLoginCardProps) {
             </div>
           )}
           <div style={{ fontSize: 36, fontWeight: 800, color }}>{title}</div>
-          <div style={{ marginTop: 12 }}>{hint}</div>
+          <div style={{ marginTop: 12 }}>{d.status === 'error' && d.errorMessage ? d.errorMessage : hint}</div>
           {d.status === 'confirmed' &&
             d.uidLines?.map(line => {
               const g = games.find(g => line.startsWith(g.name + ' ·'));

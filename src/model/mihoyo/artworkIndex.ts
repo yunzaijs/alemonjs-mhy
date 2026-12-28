@@ -11,7 +11,8 @@ const channels = {
   monster: ['ys_obc', 6],
   characterCard: ['ys_obc', 233],
   actionCard: ['ys_obc', 234],
-  material: ['ys_obc', 13]
+  material: ['ys_obc', 13],
+  srMaterial: ['sr_wiki', 20]
 } as const;
 
 export type Gallery = keyof typeof channels;
@@ -22,7 +23,7 @@ export function officialArtwork(src: string) {
     /^https:\/\/(?:[\w-]+\.)+(?:mihoyo\.com|hoyoverse\.com|hoyolab\.com|hoyoverse\.cn|miyoushe\.com)\//i.test(src)
   );
 }
-type Row = { title: string; icon: string; alias_name?: string; ext?: string };
+type Row = { content_id?: number; title: string; icon: string; alias_name?: string; ext?: string };
 type Wiki = { retcode: number; data?: { list?: Array<{ id: number; list?: Row[] }> } };
 function key(s: string) {
   return s
@@ -50,7 +51,20 @@ export function buildIndex(kind: Gallery, rows: Row[]) {
 
   return titles;
 }
-type Index = Map<string, string>;
+type Index = { images: Map<string, string>; ids: Map<string, number> };
+type CachedRow = [string, string, number?];
+function fromCache(rows: CachedRow[]): Index {
+  const ids = new Map<string, number>();
+  const images = new Map<string, string>();
+
+  for (const [label, url, id] of rows) {
+    if (!officialArtwork(url)) continue;
+    images.set(label, url);
+    if (id && Number.isSafeInteger(id) && id > 0) ids.set(label, id);
+  }
+
+  return { images, ids };
+}
 const memory = new Map<Gallery, { expires: number; task: Promise<Index> }>();
 
 async function load(kind: Gallery) {
@@ -62,12 +76,14 @@ async function load(kind: Gallery) {
 
     if (bytes)
       try {
-        return new Map<string, string>(JSON.parse(bytes.toString()));
+        return fromCache(JSON.parse(bytes.toString()));
       } catch {}
   }
   const cached = await read(day);
 
-  if (cached?.size) return cached;
+  const roles = kind === 'gs' || kind === 'sr';
+
+  if (cached?.images.size && (!roles || cached.ids.size)) return cached;
   try {
     const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(3000) });
 
@@ -84,10 +100,25 @@ async function load(kind: Gallery) {
       const rows = body.retcode === 0 && body.data?.list?.find(c => c.id === id)?.list;
 
       if (rows) {
-        const index = buildIndex(kind, rows);
+        const images = buildIndex(kind, rows);
+        const ids = new Map<string, number>();
 
-        if (index.size) {
-          await artworkDisk.put(url, Buffer.from(JSON.stringify([...index])));
+        if (roles)
+          for (const row of rows) {
+            if (!row.content_id || !Number.isSafeInteger(row.content_id) || row.content_id < 1 || !officialArtwork(row.icon)) continue;
+            for (const value of [row.title, row.alias_name]) {
+              if (typeof value !== 'string' || !value.trim()) continue;
+              const label = key(value);
+
+              if (images.get(label) === row.icon) ids.set(label, ids.has(label) && ids.get(label) !== row.content_id ? 0 : row.content_id);
+            }
+          }
+        // 旧缓存只有名称与地址。附加的第三列保存百科条目 ID，旧版 Map 仍可读取前两列。
+        const entries: CachedRow[] = [...images].map(([name, url]) => (ids.get(name) ? [name, url, ids.get(name)] : [name, url]));
+        const index = fromCache(entries);
+
+        if (index.images.size) {
+          await artworkDisk.put(url, Buffer.from(JSON.stringify(entries)));
 
           return index;
         }
@@ -97,19 +128,13 @@ async function load(kind: Gallery) {
     /* 继续使用未超过磁盘保留期的旧目录 */
   }
 
-  return (await read()) ?? new Map<string, string>();
+  return (await read()) ?? fromCache([]);
 }
 export async function lookupArtwork(kind: Gallery, names: unknown[]) {
   const labels = names.filter((s): s is string => typeof s === 'string' && !!s.trim()).map(key);
 
   if (!labels.length) return '';
-  let entry = memory.get(kind);
-
-  if (!entry || entry.expires < Date.now()) {
-    entry = { task: load(kind), expires: Date.now() + 300000 };
-    memory.set(kind, entry);
-  }
-  const index = await entry.task;
+  const { images: index } = await gallery(kind);
 
   for (const label of labels) {
     const url = index.get(label);
@@ -118,4 +143,22 @@ export async function lookupArtwork(kind: Gallery, names: unknown[]) {
   }
 
   return '';
+}
+
+function gallery(kind: Gallery) {
+  let entry = memory.get(kind);
+
+  if (!entry || entry.expires < Date.now()) {
+    entry = { task: load(kind), expires: Date.now() + 300000 };
+    memory.set(kind, entry);
+  }
+
+  return entry.task;
+}
+
+export async function characterEntry(game: 'gs' | 'sr', name: string) {
+  if ((game !== 'gs' && game !== 'sr') || !name) return;
+  const { ids } = await gallery(game);
+
+  return ids.get(key(name));
 }

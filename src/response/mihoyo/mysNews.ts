@@ -4,7 +4,7 @@ import type { MysNewsData } from '@src/img/views/MysNewsCard.js';
 import MysNewsCard from '@src/img/views/MysNewsCard.js';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-import { fetchNewsList, newsCover, newsDetail } from '@src/model/mihoyo/mysNews';
+import { fetchNewsList, newsCover, newsDetail, newsLink, newsText } from '@src/model/mihoyo/mysNews';
 import type { RecordGame } from '@src/model/mihoyo/types';
 
 const GAME_NAMES: Record<RecordGame, string> = {
@@ -77,27 +77,13 @@ export default async (e: EventsEnum) => {
       ],
       posts.length ? '请输入 1 至 ' + posts.length + ' 之间的编号。' : '暂时没有可查看的' + typeName + '。'
     );
+  let article = '';
   let cardData: MysNewsData;
 
   if (requestedPage > 0 && requestedPage <= posts.length) {
     const post = await newsDetail(gid, posts[requestedPage - 1]);
-    let content = post.post.content ?? '';
 
-    content = content
-      .replace(/<(?:br\b[^>]*|\/(?:p|li|h[1-6]|div))>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&');
-    content = content
-      .split(/\n+/)
-      .map(line => line.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
-      .join('\n');
-    const maxLen = 500;
-
-    if (content.length > maxLen) {
-      content = content.slice(0, maxLen) + '...';
-    }
+    article = newsLink(gid, post.post.post_id);
 
     cardData = {
       mode: 'detail',
@@ -106,7 +92,7 @@ export default async (e: EventsEnum) => {
       typeName,
       subject: post.post.subject,
       date: formatDate(post.post.created_at),
-      content
+      content: newsText(post.post.content)
     };
   } else {
     cardData = {
@@ -126,7 +112,10 @@ export default async (e: EventsEnum) => {
   if (cardData.mode === 'list') {
     for (let i = 0; i < posts.length; i += 5) rows.push(posts.slice(i, i + 5).map((_, j) => [String(i + j + 1), cmd + (i + j + 1)]));
   } else {
-    rows.push(paging(cmd, { page: requestedPage, pages: posts.length }), [['返回列表', cmd]]);
+    const navigation: CardButton[] = [['返回列表', cmd]];
+
+    if (article) navigation.push(['米游社原文', article]);
+    rows.push(paging(cmd, { page: requestedPage, pages: posts.length }), navigation);
   }
   rows.push([
     ['公告', prefix + '公告'],

@@ -1,3 +1,4 @@
+import { closeRenderer } from './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTestApp, createTestEvents } from 'alemonjs/testing';
@@ -115,7 +116,7 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
     assert.deepEqual(await getUserUids('test-user', 'bh2'), ['123456', '234567']);
   } finally {
     await app.dispose();
-    await renderer?.puppeteer.browser?.close();
+    await closeRenderer(renderer);
   }
 });
 
@@ -231,6 +232,6 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
     assert.equal(hashes.size, 0);
   } finally {
     await app.dispose();
-    await renderer?.puppeteer.browser?.close();
+    await closeRenderer(renderer);
   }
 });

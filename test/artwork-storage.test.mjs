@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createArtworkDisk, day } from '../lib/model/mihoyo/artworkDisk.js';
 import { prepareIcons } from '../lib/model/mihoyo/artwork.js';
-import { buildIndex } from '../lib/model/mihoyo/artworkIndex.js';
+import { buildIndex, characterEntry } from '../lib/model/mihoyo/artworkIndex.js';
 
 const cdn = 'https://act-upload.mihoyo.com/';
 
@@ -39,6 +39,18 @@ test('磁盘跨实例命中、按最近访问淘汰，过期清理不影响其�
   assert.equal(await readFile(other, 'utf8'), 'keep');
   assert.equal(await createArtworkDisk(other).get('one'), undefined);
 });
+test('同一毫秒访问的图片按实际读取顺序淘汰', async t => {
+  const dir = await sandbox(t);
+  const fixed = Date.now();
+  t.mock.method(Date, 'now', () => fixed);
+  const cache = createArtworkDisk(dir, 2);
+  await cache.put('a', Buffer.from('a'));
+  await cache.put('b', Buffer.from('b'));
+  await cache.get('a');
+  await cache.put('c', Buffer.from('c'));
+  assert.equal(await cache.get('b'), undefined);
+  assert.equal((await cache.get('a')).toString(), 'a');
+});
 test('目录使用官方别名，同名冲突、非官方来源不自动配图', () => {
   const index = buildIndex('zzz', [
     { title: '猫宫 又奈', alias_name: '猫又', icon: cdn + '1' },
@@ -61,13 +73,18 @@ test('原始地址失败后按类别补图，合并并发，未找到时使用�
       catalog++;
       const id = Number(new URL(url).searchParams.get('channel_id'));
 
-      return Response.json({ retcode: 0, data: { list: [{ id, list: [{ title: id === 233 ? '胡桃【角色牌】' : '胡桃', icon: cdn + id + '.png' }] }] } });
+      return Response.json({
+        retcode: 0,
+        data: { list: [{ id, list: [{ content_id: 1627, title: id === 233 ? '胡桃【角色牌】' : '胡桃', icon: cdn + id + '.png' }] }] }
+      });
     }
     if (url.endsWith('bad')) return new Response(null, { status: 404 });
     assert.match(url, /resize,w_240\/format,webp/);
     images++;
 
-    return new Response(url, { headers: { 'content-type': 'image/webp' } });
+    return readFile(new URL('../src/assets/img/stickers/' + (url.includes('/233.png') ? 'gs' : 'bh3') + '.webp', import.meta.url)).then(
+      bytes => new Response(bytes, { headers: { 'content-type': 'image/webp' } })
+    );
   });
   const items = [{ name: '胡桃', icon: 'https://upload-bbs.mihoyo.com/bad' }, { name: '胡桃' }, { name: '不存在' }];
 
@@ -79,6 +96,8 @@ test('原始地址失败后按类别补图，合并并发，未找到时使用�
 
   await prepareIcons([role], 'gs');
   assert.notEqual(items[0].icon, role.icon);
+  assert.equal(await characterEntry('gs', '胡桃'), 1627);
+  assert.equal(await characterEntry('gs', '未收录'), undefined);
   assert.equal(catalog, 2);
   assert.equal(images, 2);
 });
@@ -92,4 +111,14 @@ test('材料系列保留名称内的之，兼容两种后缀', () => {
 
   assert.equal(table.get('无垢之海'), cdn + 'cup');
   assert.equal(table.get('今昔剧画'), cdn + 'mask');
+});
+
+test('不合格的磁盘条目按键移除，不占缓存空间也不会命中', async t => {
+  const cache = createArtworkDisk(await sandbox(t), 8);
+  await cache.put('good', Buffer.from('good'));
+  await cache.put('bad', Buffer.from('bad!'));
+  assert.equal(await cache.get('bad', undefined, () => false), undefined);
+  assert.equal(await cache.get('bad'), undefined);
+  await cache.put('next', Buffer.from('next'));
+  assert.equal((await cache.get('good', undefined, b => b.length === 4)).toString(), 'good');
 });

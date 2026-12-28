@@ -3,6 +3,29 @@
  * 命令: #公告 / #资讯 / #活动 / #原神公告 / #星铁资讯
  */
 import { officialArtwork, prepareIcons } from './artwork';
+import { decodeHTMLStrict } from 'entities';
+
+// 米游社游戏列表的 en_name，星布谷地网页分区与游戏代号 hyg 不同。
+const forums: Record<number, string> = { 1: 'bh3', 2: 'ys', 6: 'sr', 8: 'zzz', 9: 'hna', 10: 'planet' };
+
+export function newsLink(gid: number, id: string): string {
+  return forums[gid] && /^\d+$/.test(id) ? 'https://www.miyoushe.com/' + forums[gid] + '/article/' + id : '';
+}
+
+export function newsText(html = ''): string {
+  const plain = html.replace(/<(?:br\b[^>]*|\/(?:p|li|h[1-6]|div))>/gi, '\n').replace(/<[^>]+>/g, '');
+  // 部分正文二次转义。解码结果只作为 React 文本节点展示。
+  const chars = Array.from(
+    decodeHTMLStrict(decodeHTMLStrict(plain))
+      .split(/\n+/)
+      .map(line => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n')
+  );
+
+  return chars.length > 500 ? chars.slice(0, 500).join('') + '…' : chars.join('');
+}
+
 interface NewsImage {
   url?: string;
   width?: number;
@@ -82,12 +105,12 @@ export async function newsCover(item?: NewsPost) {
   const wide = images.find(
     i => i?.width && i.height && i.width >= 400 && i.width / i.height >= 1.35 && i.width / i.height < 3.5 && i.url && officialArtwork(i.url)
   );
-  const source = [item.cover?.url, item.post.cover, wide?.url, ...(images.length ? [] : [item.post.images?.[0]])].find(u => u && officialArtwork(u));
+  const sources = [item.cover?.url, item.post.cover, wide?.url, item.post.images?.[0]].filter((url): url is string => !!url && officialArtwork(url));
 
-  if (!source) return '';
-  const image = { icon: source };
+  if (!sources.length) return '';
+  const cover = { icon: sources[0], alternatives: sources.slice(1) };
 
-  await prepareIcons([image], 'banner');
+  await prepareIcons([cover], 'banner');
 
-  return image.icon;
+  return cover.icon;
 }

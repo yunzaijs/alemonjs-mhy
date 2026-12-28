@@ -27,7 +27,8 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     { name: 'other', token: 'WRONG' },
     { name: 'stoken_v2', token: 'PRIVATE_STOKEN+&=' }
   ];
-  let qrCookie = 'PRIVATE_COOKIE';
+  let qrCookie = 'v2_PRIVATE_COOKIE';
+  let failureStage;
   let qrFetchGate;
   let failQrFetch = false;
   globalThis.fetch = async (input, options) => {
@@ -42,8 +43,11 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     } else if (url.pathname.endsWith('/queryQRLoginStatus')) {
       if (queryGate) await queryGate;
       data = { status: qrState, ...(qrState === 'Confirmed' ? { tokens: qrTokens, user_info: { aid: '1', mid: 'PRIVATE_MID' } } : {}) };
-    } else if (url.pathname.endsWith('/getCookieAccountInfoBySToken')) data = { cookie_token: qrCookie };
-    else if (url.pathname.endsWith('/getLTokenBySToken')) data = { ltoken: 'PRIVATE_LTOKEN' };
+    } else if (url.pathname.endsWith('/ma-cn-session/app/exchange')) {
+      const type = JSON.parse(options.body).dst_token_type;
+      if (failureStage === type) return Response.json({ retcode: -464, message: 'PRIVATE_SERVER_TEXT' });
+      data = { token: { token: type === 2 ? 'v2_PRIVATE_LTOKEN' : qrCookie } };
+    } else if (failureStage === 'roles' && url.pathname.includes('getUserGameRolesByCookie')) return Response.json({ retcode: -100 });
     else if (url.pathname.includes('getUserGameRolesByCookie'))
       data = { list: [{ game_uid: '100000002', game_biz: 'hk4e_cn', region: 'cn_gf01', nickname: 'fixture' }] };
     else if (url.pathname.endsWith('/GetUserInfo')) data = { uid: '100000001' };
@@ -161,16 +165,56 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     assert.equal(store.has(keys.qrLoginLock('user')), false);
     const saved = store.get(keys.stokenByUser('user'));
     assert.equal(JSON.parse(saved).stoken, 'PRIVATE_STOKEN+&=');
-    assert.equal(JSON.parse(saved).ltoken, 'PRIVATE_LTOKEN');
-    const exchange = requests.findLast(r => r.url.pathname.endsWith('/getCookieAccountInfoBySToken'));
-    assert.deepEqual(Object.fromEntries(exchange.url.searchParams), { game_biz: 'hk4e_cn', uid: '1', mid: 'PRIVATE_MID', stoken: 'PRIVATE_STOKEN+&=' });
+    assert.equal(JSON.parse(saved).ltoken, 'v2_PRIVATE_LTOKEN');
+    const exchanges = requests.filter(r => r.url.pathname.endsWith('/app/exchange'));
+    assert.equal(exchanges.length, 2);
+    for (const [i, exchange] of exchanges.entries()) {
+      assert.equal(exchange.url.href, 'https://passport-api.mihoyo.com/account/ma-cn-session/app/exchange');
+      assert.equal(exchange.options.method, 'POST');
+      assert.equal(exchange.options.headers['x-rpc-device_id'], JSON.parse(fresh).device);
+      assert.deepEqual(JSON.parse(exchange.options.body), {
+        dst_token_type: [2, 4][i],
+        src_token: { token: 'PRIVATE_STOKEN+&=', token_type: 1 },
+        mid: 'PRIVATE_MID'
+      });
+    }
     const cookie = store.get(keys.cookieByUser('user'));
-    assert.ok(JSON.parse(cookie).ck.includes('cookie_token=PRIVATE_COOKIE;'));
+    const stored = JSON.parse(cookie);
+    assert.equal(stored.isV2, true);
+    assert.equal(requests.findLast(r => r.url.pathname.includes('getUserGameRolesByCookie')).options.headers.Cookie, stored.ck);
+    for (const part of [
+      'cookie_token_v2=v2_PRIVATE_COOKIE',
+      'ltoken_v2=v2_PRIVATE_LTOKEN',
+      'ltmid_v2=PRIVATE_MID',
+      'account_mid_v2=PRIVATE_MID',
+      'ltuid_v2=1',
+      'account_id_v2=1'
+    ])
+      assert.ok(stored.ck.split(';').includes(part));
+    for (const [stage, message] of [
+      [2, /登录凭据失败.*-464/],
+      [4, /Cookie失败.*-464/],
+      ['roles', /绑定Cookie失败/]
+    ]) {
+      failureStage = stage;
+      await call('start_login');
+      const failed = await call('poll_login');
+      assert.equal(failed.status, 'error');
+      assert.match(failed.message, message);
+      assert.ok(!JSON.stringify(failed).includes('PRIVATE_'));
+      assert.equal(store.has(keys.qrLoginLock('user')), false);
+      assert.equal(store.get(keys.stokenByUser('user')), saved);
+      assert.equal(store.get(keys.cookieByUser('user')), cookie);
+    }
+    failureStage = undefined;
     for (const tokens of [[{ name: 'ltoken', token: 'WRONG' }], [{ name: 'stoken', token: 'INVALID' }]]) {
       qrTokens = tokens;
       qrCookie = '';
       await call('start_login');
-      assert.equal((await call('poll_login')).status, 'error');
+      const failed = await call('poll_login');
+      assert.equal(failed.status, 'error');
+      assert.match(failed.message, tokens[0].name === 'ltoken' ? /确认信息/ : /Cookie/);
+      assert.ok(!JSON.stringify(failed).includes('PRIVATE_'));
       assert.equal(store.has(keys.qrLoginLock('user')), false);
       assert.equal(store.get(keys.stokenByUser('user')), saved);
       assert.equal(store.get(keys.cookieByUser('user')), cookie);

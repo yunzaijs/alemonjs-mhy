@@ -1,8 +1,23 @@
+import { GAME_ICONS, UI_ICONS, SR_ICONS } from './assets/img/index';
 import { mhyExpose } from './expose';
 import router from './response/router';
 
 // ─── 导出供其他插件使用的 API ────────────────────────
 
+export const mihoyoGuideIcons = Object.freeze({
+  gs: GAME_ICONS.gs,
+  sr: GAME_ICONS.sr,
+  hyg: GAME_ICONS.hyg,
+  role: UI_ICONS.role,
+  jade: SR_ICONS.jade,
+  abyss: UI_ICONS.abyss,
+  profile: UI_ICONS.stats,
+  wiki: UI_ICONS.guide,
+  community: UI_ICONS.team,
+  settings: UI_ICONS.help
+});
+export { RecordFrame as MihoyoRecordFrame } from './img/views/RecordFrame';
+export { characterEntry as mihoyoCharacterEntry } from './model/mihoyo/artworkIndex';
 export { prepareIcons as prepareMihoyoIcons } from './model/mihoyo/artwork';
 export { sendCard as sendMihoyoCard } from './response/mihoyo/cardReply';
 export { queryPlanet } from './model/mihoyo/planet';

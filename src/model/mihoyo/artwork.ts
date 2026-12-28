@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { artworkDisk } from './artworkDisk.js';
 import { officialArtwork, lookupArtwork, type Gallery } from './artworkIndex.js';
 export { officialArtwork } from './artworkIndex.js';
@@ -6,17 +7,43 @@ const pending = new Map<string, Promise<string>>();
 const capacity = 12 * 1024 * 1024;
 let used = 0;
 
+// upload-bbs 的缺图响应会返回 HTTP 200 和有效 PNG。只匹配已核验的占位图，保留同尺寸的正常插图。
+const missingPng = 'ae5d4d9be2e3ee89c0fc94a326aaefd8412c55d916bef6f7d28c88ebf771af7b';
+const types = ['image/png', 'image/webp', 'image/jpeg'];
+
+function validImage(type: string, data: Buffer) {
+  if (data.length < 24) return false;
+  if (type === 'image/png') {
+    if (
+      data.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+      data.toString('ascii', 12, 16) !== 'IHDR' ||
+      data.subarray(-12).toString('hex') !== '0000000049454e44ae426082'
+    )
+      return false;
+
+    return data.length !== 55633 || createHash('sha256').update(data).digest('hex') !== missingPng;
+  }
+  if (type === 'image/webp')
+    return (
+      data.toString('ascii', 0, 4) === 'RIFF' &&
+      data.readUInt32LE(4) + 8 === data.length &&
+      data.toString('ascii', 8, 15) === 'WEBPVP8' &&
+      [32, 76, 88].includes(data[15])
+    );
+
+  return type === 'image/jpeg' && data.readUInt16BE(0) === 0xffd8 && data[2] === 0xff && data.readUInt16BE(data.length - 2) === 0xffd9;
+}
+function validCachedImage(data: Buffer) {
+  const split = data.indexOf(0);
+
+  return split > 0 && split <= 10 && validImage(data.toString('utf8', 0, split), data.subarray(split + 1));
+}
+
 async function readImage(url: string, limit: number, timeout: number) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeout) });
   const type = response.headers.get('content-type')?.split(';')[0].trim();
 
-  if (
-    !response.ok ||
-    !response.body ||
-    !type ||
-    !['image/png', 'image/webp', 'image/jpeg'].includes(type) ||
-    Number(response.headers.get('content-length')) > limit
-  ) {
+  if (!response.ok || !response.body || !type || !types.includes(type) || Number(response.headers.get('content-length')) > limit) {
     await response.body?.cancel();
 
     return '';
@@ -30,7 +57,9 @@ async function readImage(url: string, limit: number, timeout: number) {
     parts.push(part);
   }
 
-  return size ? 'data:' + type + ';base64,' + Buffer.concat(parts).toString('base64') : '';
+  const data = Buffer.concat(parts, size);
+
+  return validImage(type, data) ? 'data:' + type + ';base64,' + data.toString('base64') : '';
 }
 export function birthdayArt(url: string) {
   return url && officialArtwork(url) ? readImage(url, 4 * 1024 * 1024, 5000).catch(() => '') : '';
@@ -39,12 +68,12 @@ let activeDownloads = 0;
 const waiting: Array<() => void> = [];
 
 async function download(url: string, deadline: number) {
-  const bytes = await artworkDisk.get(url);
+  const bytes = await artworkDisk.get(url, undefined, validCachedImage);
 
   if (bytes) {
     const type = bytes.subarray(0, bytes.indexOf(0)).toString();
 
-    if (['image/png', 'image/webp', 'image/jpeg'].includes(type)) return 'data:' + type + ';base64,' + bytes.subarray(type.length + 1).toString('base64');
+    return 'data:' + type + ';base64,' + bytes.subarray(type.length + 1).toString('base64');
   }
   if (activeDownloads >= 4) await new Promise<void>(resolve => waiting.push(resolve));
   else activeDownloads++;
@@ -119,13 +148,25 @@ type IconItem = {
   square_icon?: string;
   image?: string;
   avatar?: string;
+  alternatives?: string[];
 };
+function artworkSources(item: IconItem) {
+  const candidates = [
+    item.icon,
+    item.avatar_icon,
+    item.role_square_url,
+    item.image_url,
+    item.avatar_icon_url,
+    item.square_icon,
+    item.image,
+    item.avatar,
+    ...(Array.isArray(item.alternatives) ? item.alternatives.slice(0, 4) : [])
+  ];
+
+  return [...new Set(candidates.filter((s): s is string => typeof s === 'string' && (officialArtwork(s) || s.startsWith('data:image/'))))];
+}
 export function artworkSource(item: IconItem) {
-  return (
-    [item.icon, item.avatar_icon, item.role_square_url, item.image_url, item.avatar_icon_url, item.square_icon, item.image, item.avatar].find(
-      s => typeof s === 'string' && (officialArtwork(s) || s.startsWith('data:image/'))
-    ) || ''
-  );
+  return artworkSources(item)[0] ?? '';
 }
 // 传入本次响应的视图数据，空字符串表示已尝试过，渲染时直接用徽章。
 function thumbnail(url: string, width: number) {
@@ -147,13 +188,18 @@ export async function prepareIcons(items: IconItem[], kind?: Gallery | 'banner')
   async function worker() {
     while (cursor < items.length) {
       const item = items[cursor++];
-      const url = artworkSource(item);
-      let value = officialArtwork(url) ? await scaledIcon(url, kind === 'banner' ? 640 : 240, end) : url;
+      const sources = artworkSources(item);
+      let value = '';
+
+      for (const url of sources) {
+        value = officialArtwork(url) ? await scaledIcon(url, kind === 'banner' ? 640 : 240, end) : url;
+        if (value) break;
+      }
 
       if (!value && kind && kind !== 'banner' && Date.now() < end) {
         const backup = await lookupArtwork(kind, [item.full_name_mi18n, item.name_mi18n, item.name]);
 
-        if (backup && backup !== url) value = await scaledIcon(backup, 240, end);
+        if (backup && !sources.includes(backup)) value = await scaledIcon(backup, 240, end);
       }
       item.icon = value;
     }

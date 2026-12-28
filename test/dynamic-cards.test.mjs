@@ -1,3 +1,4 @@
+import { closeRenderer } from './close-renderer.mjs';
 import { uidEval } from './uid-store.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -502,6 +503,6 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     await app.dispose();
     globalThis.fetch = previous.fetch;
     globalThis.ioRedis = previous.redis;
-    await (await picture())?.puppeteer.browser?.close();
+    await closeRenderer(await picture());
   }
 });

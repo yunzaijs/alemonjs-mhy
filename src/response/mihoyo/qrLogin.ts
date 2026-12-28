@@ -17,7 +17,14 @@ const watchers = new Map<string, string>();
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** 渲染扫码卡片并发送图片 */
-const sendQrCard = async (event: CardEvent & { UserId: string }, qrDataUrl: string, status: QrStatus, uidLines?: string[], session?: QrSession) => {
+const sendQrCard = async (
+  event: CardEvent & { UserId: string },
+  qrDataUrl: string,
+  status: QrStatus,
+  uidLines?: string[],
+  session?: QrSession,
+  errorMessage?: string
+) => {
   const rows: CardButton[][] = [
     [
       ['账号中心', '/米游社帮助'],
@@ -33,7 +40,7 @@ const sendQrCard = async (event: CardEvent & { UserId: string }, qrDataUrl: stri
     confirmed: '扫码登录成功',
     scanned: '请在手机上确认登录',
     expired: '扫码会话已过期，请重新登录。',
-    error: '登录失败，请重新发送 /米游社扫码登录',
+    error: errorMessage || '登录失败，请重新发送 /米游社扫码登录',
     waiting: '二维码加载失败，请重新发送 /米游社扫码登录'
   }[status];
 
@@ -48,7 +55,7 @@ const sendQrCard = async (event: CardEvent & { UserId: string }, qrDataUrl: stri
     return status === 'scanned' ? current.phase === 'scanned' : !current.phase;
   };
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines } }), rows, fallback, beforeSend);
+  await sendCard(event, renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines, errorMessage } }), rows, fallback, beforeSend);
 };
 
 export default async (e: EventsEnum) => {
@@ -116,7 +123,7 @@ export default async (e: EventsEnum) => {
         if (result.status === 'error') {
           if (result.retry) continue;
 
-          return sendQrCard(event, '', 'error');
+          return sendQrCard(event, '', 'error', undefined, undefined, result.message);
         }
         if (result.status === 'expired' || result.status === 'Expired') return sendQrCard(event, '', 'expired');
         if (result.status === 'Scanned' && !scanned) {

@@ -88,14 +88,11 @@ export async function pollLogin(userId: string, expected?: QrSession) {
 
   if (!(await replaceQrSession(userId, session, confirming))) return { status: 'cancelled' } as const;
   try {
-    const tokens = await exchangeQrCredentials(result.credentials);
+    const tokens = await exchangeQrCredentials(result.credentials, session.device);
 
-    if (!tokens) return { status: 'error', message: '换取登录凭据失败' } as const;
+    if (!('cookie' in tokens)) return { status: 'error', message: tokens.message } as const;
     if ((await getQrSession(userId))?.device !== session.device) return { status: 'expired' } as const;
-    const bound = await bindUserCookie(
-      userId,
-      'ltoken=' + tokens.ltoken + ';ltuid=' + tokens.stuid + ';cookie_token=' + tokens.cookieToken + ';account_id=' + tokens.stuid + ';'
-    );
+    const bound = await bindUserCookie(userId, tokens.cookie);
 
     if (!bound.success) return { status: 'error', message: bound.message } as const;
     await saveUserStoken(userId, {

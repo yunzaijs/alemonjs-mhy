@@ -158,6 +158,9 @@ export const buildCookieString = (fields: CookieFields): CookieBindResult | null
   if (isV2) {
     const parts = [
       `ltuid=${fields.ltuid ?? fields.loginUid ?? fields.ltuidV2 ?? ''}`,
+      ...(fields.ltuidV2 ? [`ltuid_v2=${fields.ltuidV2}`] : []),
+      ...(fields.accountIdV2 ? [`account_id_v2=${fields.accountIdV2}`] : []),
+      ...(fields.ltoken ? [`ltoken=${fields.ltoken}`] : []),
       `account_mid_v2=${fields.accountMidV2 ?? ''}`,
       `cookie_token_v2=${fields.cookieTokenV2 ?? ''}`,
       `ltoken_v2=${fields.ltokenV2 ?? ''}`,
@@ -167,10 +170,11 @@ export const buildCookieString = (fields: CookieFields): CookieBindResult | null
     ck = parts.join(';') + ';';
   } else {
     const parts = [
+      ...(fields.ltokenV2 ? [`ltoken_v2=${fields.ltokenV2}`, `ltuid_v2=${ltuid}`, `ltmid_v2=${fields.ltmidV2 ?? ''}`] : []),
       `ltoken=${fields.ltoken ?? ''}`,
-      `ltuid=${fields.ltuid ?? fields.loginUid ?? ''}`,
+      `ltuid=${fields.ltuid ?? fields.loginUid ?? fields.ltuidV2 ?? ''}`,
       `cookie_token=${fields.cookieToken ?? fields.cookieTokenV2 ?? ''}`,
-      `account_id=${fields.ltuid ?? fields.loginUid ?? ''}`
+      `account_id=${fields.ltuid ?? fields.loginUid ?? fields.ltuidV2 ?? ''}`
     ];
 
     ck = parts.join(';') + ';';

@@ -1,3 +1,4 @@
+import { closeRenderer } from './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTestApp, createTestEvents } from 'alemonjs/testing';
@@ -168,6 +169,6 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
     await app.dispose();
     globalThis.ioRedis = previous.redis;
     globalThis.fetch = previous.fetch;
-    await (await picture())?.puppeteer.browser?.close();
+    await closeRenderer(await picture());
   }
 });
