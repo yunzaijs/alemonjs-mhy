@@ -1,10 +1,12 @@
+import { sendCard, gameHelp, type CardButton } from './cardReply';
+import { sendResult } from './resultReply';
 /**
  * 七圣召唤查询
- * 命令: #七圣查询牌组 / #七圣召唤查询牌组列表 / #七圣查询牌组1
- *       #七圣查询角色牌 / #七圣查询行动牌
+ * 命令: /原神七圣查询牌组 / #七圣召唤查询牌组列表 / /原神七圣查询牌组1
+ *       /原神七圣查询角色牌 / /原神七圣查询行动牌
  */
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { createEvent, EventsEnum } from 'alemonjs';
 
 export default async (e: EventsEnum) => {
   const event = createEvent({
@@ -12,10 +14,9 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
   const userId = event.UserId;
   const text = e.MessageText ?? '';
-  const md = Format.createMarkdown();
+  const actions: CardButton[][] = [[['牌组', '/原神七圣查询牌组列表'], ['角色牌', '/原神七圣查询角色牌'], ['行动牌', '/原神七圣查询行动牌'], gameHelp('gs')]];
 
   // 仅支持原神
   const game = 'gs' as const;
@@ -38,7 +39,7 @@ export default async (e: EventsEnum) => {
     });
 
     if (!result.success) {
-      md.addText(`[七圣召唤] ${result.message}`);
+      return sendCard(event, false, actions, `[七圣召唤] ${result.message}`);
     } else {
       const cards = (result.data?.card_list ?? result.data?.avatar_card_list ?? result.data?.action_card_list ?? []) as Array<{
         name?: string;
@@ -61,7 +62,7 @@ export default async (e: EventsEnum) => {
         }
       }
 
-      md.addText(lines.join('\n'));
+      return sendResult(event, 'gs', '七圣召唤', lines.join('\n'), actions);
     }
   } else {
     // 查询牌组
@@ -72,7 +73,7 @@ export default async (e: EventsEnum) => {
     });
 
     if (!result.success) {
-      md.addText(`[七圣召唤] ${result.message}`);
+      return sendCard(event, false, actions, `[七圣召唤] ${result.message}`);
     } else {
       const deckList = (result.data?.deck_list ?? []) as Array<{
         id: number;
@@ -91,10 +92,10 @@ export default async (e: EventsEnum) => {
         const deck = deckList.find(d => String(d.id) === deckId);
 
         if (!deck) {
-          md.addText(`无牌组${deckId}，请查看 #七圣查询牌组列表`);
+          return sendCard(event, false, actions, `无牌组${deckId}，请查看 /原神七圣查询牌组列表`);
         } else {
           const avatars = (deck.avatar_cards ?? []).map(c => c.name ?? '?');
-          const actions = (deck.action_cards ?? []).map(c => `${c.name ?? '?'} ×${c.num ?? 1}`);
+          const actionCards = (deck.action_cards ?? []).map(c => `${c.name ?? '?'} ×${c.num ?? 1}`);
           const lines = [
             `【七圣召唤·牌组详情】 ${nickname} Lv.${level}`,
             '',
@@ -104,10 +105,10 @@ export default async (e: EventsEnum) => {
             ...avatars.map(n => `  ${n}`),
             '',
             '行动卡:',
-            ...actions.map(n => `  ${n}`)
+            ...actionCards.map(n => `  ${n}`)
           ];
 
-          md.addText(lines.join('\n'));
+          return sendResult(event, 'gs', '七圣召唤', lines.join('\n'), actions);
         }
       } else {
         // 牌组列表
@@ -123,14 +124,10 @@ export default async (e: EventsEnum) => {
           }
         }
 
-        lines.push('', '查看详情: #七圣查询牌组1');
-        md.addText(lines.join('\n'));
+        lines.push('', '查看详情: /原神七圣查询牌组1');
+
+        return sendResult(event, 'gs', '七圣召唤', lines.join('\n'), actions);
       }
     }
   }
-
-  const format = Format.create();
-
-  format.addMarkdown(md);
-  void message.send({ format });
 };

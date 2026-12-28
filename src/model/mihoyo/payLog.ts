@@ -176,7 +176,7 @@ export const fetchAndSavePayData = async (authkey: string, userId: string, sendM
 
   // 保存
   await redis.setex(mihoyoKeys.authKeyByUser(userId), AUTHKEY_EXPIRY, authkey);
-  await redis.setex(mihoyoKeys.authKeyByUid(payData.uid), AUTHKEY_EXPIRY, authkey);
+
   await redis.setex(mihoyoKeys.payLogByUser(userId), PAYDATA_EXPIRY, JSON.stringify(payData));
 
   return payData;
@@ -185,3 +185,31 @@ export const fetchAndSavePayData = async (authkey: string, userId: string, sendM
 export const formatPayData = (data: PayLogData): string => {
   return [`【充值统计】 UID:${data.uid}`, '', `总结晶: ${data.crystal}`, `预估消费: ￥${data.totalRmb}`, `充值记录数: ${data.records}条`].join('\n');
 };
+
+export function parsePayLink(link: string) {
+  const match = link.match(/authkey=([^&#\s\u4e00-\u9fa5]+)/);
+
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]).trim() || null;
+  } catch {
+    return null;
+  }
+}
+export async function readPayLog(userId: string): Promise<PayLogData | null> {
+  const raw = await getIoRedis().get(mihoyoKeys.payLogByUser(userId));
+
+  return raw ? JSON.parse(raw) : null;
+}
+export async function updatePayLog(userId: string, importKey?: string) {
+  const redis = getIoRedis();
+
+  if (!importKey && !(await readPayLog(userId))) return { message: '请先导入客服链接' };
+  const key = importKey ?? (await redis.get(mihoyoKeys.authKeyByUser(userId)));
+
+  if (!key) return { message: '链接已过期，请重新导入' };
+  const errors: string[] = [];
+  const data = await fetchAndSavePayData(key, userId, text => errors.push(text));
+
+  return { data, errors };
+}

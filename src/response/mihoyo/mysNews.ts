@@ -1,20 +1,11 @@
+import { sendCard, gameHelp, gamePrefix, paging, type CardButton } from './cardReply';
+import { resolveGame } from '@src/model/mw';
 import type { MysNewsData } from '@src/img/views/MysNewsCard.js';
 import MysNewsCard from '@src/img/views/MysNewsCard.js';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import { fetchNewsList } from '@src/model/mihoyo/mysNews';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
-const resolveGame = (text: string): MihoyoGame => {
-  if (text.includes('星铁')) {
-    return 'sr';
-  }
-
-  if (text.includes('绝区零')) {
-    return 'zzz';
-  }
-
-  return 'gs';
-};
 
 const GAME_NAMES: Record<MihoyoGame, string> = {
   gs: '原神',
@@ -42,10 +33,10 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
-  const gameName = GAME_NAMES[game];
+  const bh3 = /^[!！/#＃](?:崩坏三|崩坏3|崩三|崩3)/.test(text);
+  const gameName = bh3 ? '崩坏3' : GAME_NAMES[game];
 
   let type = 1;
   let typeName = '公告';
@@ -62,9 +53,24 @@ export default async (e: EventsEnum) => {
   const pageMatch = text.match(/\d+$/);
   const requestedPage = pageMatch ? Number(pageMatch[0]) : 0;
 
-  const gid = GAME_GID[game];
+  const gid = bh3 ? 1 : GAME_GID[game];
   const posts = await fetchNewsList(gid, type, 10);
 
+  const prefix = bh3 ? '/崩三' : gamePrefix[game];
+  const cmd = prefix + typeName;
+
+  if (pageMatch && (requestedPage < 1 || requestedPage > posts.length))
+    return sendCard(
+      event,
+      false,
+      [
+        [
+          ['返回列表', cmd],
+          ['游戏导航', '/米哈游帮助']
+        ]
+      ],
+      posts.length ? '请输入 1 至 ' + posts.length + ' 之间的编号。' : '暂时没有可查看的' + typeName + '。'
+    );
   let cardData: MysNewsData;
 
   if (requestedPage > 0 && requestedPage <= posts.length) {
@@ -99,9 +105,13 @@ export default async (e: EventsEnum) => {
     };
   }
 
-  const img = await renderComponentIsHtmlToBuffer(MysNewsCard, { data: cardData });
-  const format = Format.create();
+  const rows: CardButton[][] = [];
 
-  format.addImage(img);
-  void message.send({ format });
+  if (cardData.mode === 'list') {
+    for (let i = 0; i < posts.length; i += 5) rows.push(posts.slice(i, i + 5).map((_, j) => [String(i + j + 1), cmd + (i + j + 1)]));
+  } else {
+    rows.push(paging(cmd, { page: requestedPage, pages: posts.length }), [['返回列表', cmd]]);
+  }
+  rows.push([['公告', prefix + '公告'], ['资讯', prefix + '资讯'], ['活动', prefix + '活动'], bh3 ? ['游戏导航', '/米哈游帮助'] : gameHelp(game)]);
+  await sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data: cardData }), rows);
 };

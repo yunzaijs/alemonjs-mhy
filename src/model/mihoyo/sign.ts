@@ -359,7 +359,7 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
 
 // ─── 游戏名称到签到 key 的映射 ──────────────────────
 
-export const resolveSignGameKey = (text: string): string | undefined => {
+export const resolveSignGameKey = (text: string): 'gs' | 'sr' | 'bh3' | undefined => {
   if (text.includes('原神')) {
     return 'gs';
   }
@@ -368,7 +368,7 @@ export const resolveSignGameKey = (text: string): string | undefined => {
     return 'sr';
   }
 
-  if (text.includes('崩坏3') || text.includes('崩三') || text.includes('崩3')) {
+  if (text.includes('崩坏三') || text.includes('崩坏3') || text.includes('崩三') || text.includes('崩3')) {
     return 'bh3';
   }
 

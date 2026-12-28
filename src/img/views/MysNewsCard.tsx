@@ -1,9 +1,5 @@
-import { UI_ICONS } from '@src/assets/img/index.js';
 import React from 'react';
-import HTML from './HTML.js';
-import { formatDate } from './shared.js';
-
-// ─── 类型定义 ────────────────────────────────────────
+import { RecordFrame, Empty } from './RecordFrame.js';
 
 export interface NewsItem {
   subject: string;
@@ -31,156 +27,44 @@ export type MysNewsData = NewsDetailData | NewsListData;
 export interface MysNewsCardProps {
   data: MysNewsData;
 }
-
-// ─── 样式 ────────────────────────────────────────────
-
-const GAME_COLORS: Record<string, string> = {
-  原神: '#8b6d3f',
-  星穹铁道: '#5c6bc0',
-  绝区零: '#e65100'
-};
-
-const styles = {
-  card: {
-    padding: '24px',
-    background: 'linear-gradient(180deg, #f0ebe3 0%, #f5f6fb 40%)',
-    fontFamily: '"tttgbnumber", system-ui, sans-serif',
-    fontSize: '14px',
-    color: '#1e1f20'
-  },
-  header: {
-    background: 'linear-gradient(135deg, #e8d5b0, #d3bc8e)',
-    borderRadius: '12px 12px 0 0',
-    padding: '14px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-  },
-  body: {
-    background: '#fff',
-    borderRadius: '0 0 12px 12px',
-    padding: '16px 20px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  listRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: '8px 0',
-    borderBottom: '1px solid #f0ede8',
-    gap: '12px'
-  },
-  index: {
-    fontSize: '13px',
-    fontWeight: 'bold' as const,
-    color: '#c6923a',
-    flexShrink: 0,
-    width: '20px'
-  },
-  subject: {
-    fontSize: '13px',
-    color: '#1e1f20',
-    flex: 1,
-    lineHeight: '1.4'
-  },
-  date: {
-    fontSize: '11px',
-    color: '#9e8e7e',
-    flexShrink: 0
-  },
-  detailTitle: {
-    fontSize: '15px',
-    fontWeight: 'bold' as const,
-    color: '#4a3c2a',
-    lineHeight: '1.5',
-    paddingBottom: '8px',
-    borderBottom: '1px solid #f0ede8',
-    marginBottom: '10px'
-  },
-  detailDate: {
-    fontSize: '12px',
-    color: '#9e8e7e',
-    marginBottom: '12px'
-  },
-  detailContent: {
-    fontSize: '13px',
-    color: '#3a3a3a',
-    lineHeight: '1.8',
-    whiteSpace: 'pre-wrap' as const,
-    wordBreak: 'break-all' as const
-  },
-  hint: {
-    fontSize: '12px',
-    color: '#9e8e7e',
-    textAlign: 'center' as const,
-    padding: '8px 0 0'
-  },
-  noData: {
-    textAlign: 'center' as const,
-    padding: '20px 0',
-    color: '#9e8e7e',
-    fontSize: '14px'
-  }
-};
-
-// ─── 列表模式 ────────────────────────────────────────
-
-function ListContent({ data }: { data: NewsListData }) {
-  if (data.items.length === 0) {
-    return <div style={styles.noData}>暂无{data.typeName}数据</div>;
-  }
+export default function MysNewsCard({ data: d }: MysNewsCardProps) {
+  const game = d.game === '崩坏3' ? 'bh3' : d.game.includes('星') ? 'sr' : d.game === '绝区零' ? 'zzz' : 'gs';
+  const prefix = game === 'bh3' ? '崩三' : game === 'sr' ? '星铁' : game === 'zzz' ? '绝区零' : '原神';
 
   return (
-    <>
-      {data.items.map((item, i) => (
-        <div key={i} style={styles.listRow}>
-          <span style={styles.index}>{i + 1}</span>
-          <span style={styles.subject}>{item.subject}</span>
-          <span style={styles.date}>{item.date}</span>
-        </div>
-      ))}
-      <div style={styles.hint}>发送 #{data.typeName}+序号 查看详情</div>
-    </>
-  );
-}
-
-// ─── 详情模式 ────────────────────────────────────────
-
-function DetailContent({ data }: { data: NewsDetailData }) {
-  return (
-    <>
-      <div style={styles.detailTitle}>{data.subject}</div>
-      <div style={styles.detailDate}>发布时间: {data.date}</div>
-      <div style={styles.detailContent}>{data.content}</div>
-    </>
-  );
-}
-
-// ─── 主组件 ──────────────────────────────────────────
-
-export default function MysNewsCard({ data }: MysNewsCardProps) {
-  const accent = GAME_COLORS[data.game] ?? '#8b6d3f';
-  const title = `${data.game} · ${data.typeName}${data.mode === 'list' ? '列表' : ''}`;
-  const dateStr = formatDate();
-
-  return (
-    <HTML style={{ width: '500px' }}>
-      <div style={styles.card}>
-        <div style={styles.header}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img src={UI_ICONS.miyoushe} style={{ width: '24px', height: '24px' }} />
-            <span style={{ fontSize: '18px', fontWeight: 'bold', color: accent }}>{title}</span>
+    <RecordFrame game={game} title={d.typeName + (d.mode === 'detail' ? '详情' : '速览')} caption={d.game}>
+      {d.mode === 'detail' ? (
+        <div className='box'>
+          <div style={{ fontSize: 30, fontWeight: 800 }}>{d.subject}</div>
+          <small>{d.date}</small>
+          <div
+            style={{ marginTop: 18, paddingTop: 18, borderTop: '1px solid var(--line)', lineHeight: 1.75, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+          >
+            {d.content || '暂无文字正文'}
           </div>
         </div>
-
-        <div style={styles.body}>
-          {data.mode === 'list' && <ListContent data={data} />}
-          {data.mode === 'detail' && <DetailContent data={data} />}
-        </div>
-
-        <div style={{ textAlign: 'right', padding: '8px 4px 0', fontSize: '11px', color: '#b0a89c' }}>{dateStr}</div>
-      </div>
-    </HTML>
+      ) : d.items.length ? (
+        <>
+          <div className='calendar'>
+            {d.items.map((n, i) => (
+              <div className='item row' key={i}>
+                <span className='tag'>{String(i + 1).padStart(2, '0')}</span>
+                <div style={{ flex: 1, overflowWrap: 'anywhere', fontWeight: i === 0 ? 800 : 500 }}>{n.subject}</div>
+                <small style={{ flexShrink: 0 }}>{n.date}</small>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 15 }}>
+            查看第 1 条
+            <b className='accent'>
+              /{prefix}
+              {d.typeName}1
+            </b>
+          </div>
+        </>
+      ) : (
+        <Empty>暂无{d.typeName}，请稍后再试</Empty>
+      )}
+    </RecordFrame>
   );
 }

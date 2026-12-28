@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 /**
  * 米游社 API HTTP 客户端
  * 包含 DS 签名、device_fp、请求头构建、缓存
@@ -251,9 +252,17 @@ export const fetchDeviceFp = async (uid: string, _cookie: string, regionType: Mi
 
 // ─── 缓存 Key ────────────────────────────────────────
 
-const buildCacheKey = (uid: string, api: string, game: MihoyoGame): string => {
-  return mihoyoKeys.queryCache(game, uid, api);
-};
+// 只缓存有调用者的请求。凭据仅参与计算摘要，不写入键名。
+function buildCacheKey(params: Parameters<typeof mysApiFetch>[0]) {
+  const { game, uid, api, userId, cookie, sessionId, query, body } = params;
+
+  if (!params.cached || !userId || !cookie) return undefined;
+  const scope = createHash('sha256')
+    .update(JSON.stringify([userId, sessionId, cookie, query, body]))
+    .digest('hex');
+
+  return mihoyoKeys.queryCache(game, uid, api) + ':v2:' + scope;
+}
 
 // ─── 核心查询方法 ────────────────────────────────────
 
@@ -281,9 +290,9 @@ const doFetch = async (params: {
   game: MihoyoGame;
   urlResult: import('./types').MihoyoApiUrlResult;
   body?: Record<string, unknown>;
-  cached?: boolean;
+  cacheKey?: string;
 }): Promise<MysApiResponse | null> => {
-  const { uid, cookie, api, game, urlResult, body, cached } = params;
+  const { uid, cookie, api, game, urlResult, body, cacheKey } = params;
   const redis = getIoRedis();
   const region = resolveMihoyoRegion(uid, game);
 
@@ -345,12 +354,12 @@ const doFetch = async (params: {
     res.api = api;
 
     if (res.retcode !== 0) {
-      logger.warn(`[米游社接口][${api}][${uid}] retcode: ${res.retcode}, message: ${res.message}, data: ${JSON.stringify(res.data)}`);
+      logger.warn(`[米游社接口][${api}][${uid}] retcode: ${res.retcode}, message: ${res.message}`);
     }
 
     // 写入缓存
-    if (cached && res.retcode === 0) {
-      await redis.setex(buildCacheKey(uid, api, game), mihoyoConstants.cacheSeconds, JSON.stringify(res));
+    if (cacheKey && res.retcode === 0) {
+      await redis.setex(cacheKey, mihoyoConstants.cacheSeconds, JSON.stringify(res));
     }
 
     return res;
@@ -369,6 +378,8 @@ const RETCODE_VERIFICATION = new Set([1034, 10035]);
  * 遇到 1034/10035 时自动刷新 device_fp 重试一次
  */
 export const mysApiFetch = async (params: {
+  userId?: string;
+  sessionId?: string;
   uid: string;
   cookie: string;
   api: string;
@@ -377,12 +388,12 @@ export const mysApiFetch = async (params: {
   body?: Record<string, unknown>;
   cached?: boolean;
 }): Promise<MysApiResponse | null> => {
-  const { uid, cookie, api, game, query, body, cached } = params;
+  const { uid, cookie, api, game, query, body } = params;
   const redis = getIoRedis();
 
   // 检查缓存
-  const cacheKey = buildCacheKey(uid, api, game);
-  const cachedData = await redis.get(cacheKey);
+  const cacheKey = buildCacheKey(params);
+  const cachedData = cacheKey ? await redis.get(cacheKey) : null;
 
   if (cachedData) {
     return JSON.parse(cachedData) as MysApiResponse;
@@ -396,14 +407,14 @@ export const mysApiFetch = async (params: {
   }
 
   // 首次请求
-  const res = await doFetch({ uid, cookie, api, game, urlResult, body, cached });
+  const res = await doFetch({ uid, cookie, api, game, urlResult, body, cacheKey });
 
   // 遇到验证码 → 刷新 device_fp 重试一次
   if (res && RETCODE_VERIFICATION.has(res.retcode)) {
     logger.mark(`[米游社接口][${api}][${uid}] 遇到验证码(${res.retcode})，刷新 device_fp 后重试`);
     await clearDeviceFpCache(uid);
 
-    const retryRes = await doFetch({ uid, cookie, api, game, urlResult, body, cached });
+    const retryRes = await doFetch({ uid, cookie, api, game, urlResult, body, cacheKey });
 
     if (retryRes && !RETCODE_VERIFICATION.has(retryRes.retcode)) {
       return retryRes;

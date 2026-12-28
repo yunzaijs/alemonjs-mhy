@@ -1,3 +1,6 @@
+import { rulesByGame } from '@src/constants/mihoyo';
+import { resolveGame } from '@src/model/mw';
+import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 import { resolveLedgerMonth, formatLedgerMonth } from '@src/model/mihoyo/ledger';
 /**
  * 札记 / 原石统计 / 星琼统计
@@ -6,21 +9,13 @@ import { resolveLedgerMonth, formatLedgerMonth } from '@src/model/mihoyo/ledger'
 import LedgerCard, { type LedgerData } from '@src/img/views/LedgerCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 const GAME_NAMES: Record<MihoyoGame, string> = {
   gs: '原神',
   sr: '星穹铁道',
   zzz: '绝区零'
-};
-
-const resolveGame = (text: string): MihoyoGame => {
-  if (text.includes('星铁') || text.includes('星琼')) {
-    return 'sr';
-  }
-
-  return 'gs';
 };
 
 const MONTH_CN: Record<string, number> = {
@@ -39,7 +34,7 @@ const MONTH_CN: Record<string, number> = {
 };
 
 const parseMonth = (text: string): number => {
-  const cleaned = text.replace(/[#!！/＃]|原神|星铁|原石|星琼|札记/g, '').trim();
+  const cleaned = text.trim();
 
   if (!cleaned) {
     return new Date().getMonth() + 1;
@@ -59,7 +54,7 @@ const parseMonth = (text: string): number => {
     return MONTH_CN[monthStr];
   }
 
-  return new Date().getMonth() + 1;
+  return NaN;
 };
 
 // ─── 入口 ────────────────────────────────────────────
@@ -70,41 +65,26 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
   const userId = event.UserId;
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
 
-  if (game === 'zzz') {
-    const md = Format.createMarkdown();
+  if (game === 'zzz') return sendCard(event, false, [[gameHelp(game)]], '绝区零暂不支持此查询。');
 
-    md.addText('绝区零暂不支持札记查询');
-
-    const format = Format.create();
-
-    format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
-  }
-
-  const month = parseMonth(text);
+  const month = parseMonth(rulesByGame[game].ledger.exec(text)?.[1] ?? '');
 
   const period = resolveLedgerMonth(month);
 
   if (!period) {
-    const md = Format.createMarkdown();
-
-    md.addText('札记仅支持查询最近三个月的数据');
-
-    const format = Format.create();
-
-    format.addMarkdown(md);
-    void message.send({ format });
+    await sendCard(
+      event,
+      false,
+      [[['本月', gamePrefix[game] + '札记'], gameHelp(game)]],
+      Number.isNaN(month) ? '月份应为 1 至 12，例如 ' + gamePrefix[game] + '札记6月' : '札记仅支持本月和前两个月。'
+    );
 
     return;
   }
-
   // 星铁月份格式为 YYYYMM
   const queryMonth = formatLedgerMonth(period, game);
 
@@ -116,19 +96,20 @@ export default async (e: EventsEnum) => {
     cached: false
   });
 
-  const format = Format.create();
+  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${GAME_NAMES[game]}札记] ${result.message}`);
 
-  if (!result.success) {
-    const md = Format.createMarkdown();
+  const cardData = { ...result.data, game, uid: result.uid ?? '' } as LedgerData;
+  const cmd = game === 'gs' ? '/原神札记' : '/星铁星琼';
+  const current = new Date().getMonth();
+  const rows: CardButton[][] = [
+    [
+      ['前月', cmd + (((current + 10) % 12) + 1) + '月'],
+      ['上月', cmd + (current || 12) + '月'],
+      ['本月', cmd],
+      ['体力', gamePrefix[game] + '体力'],
+      gameHelp(game)
+    ]
+  ];
 
-    md.addText(`[${GAME_NAMES[game]}札记] ${result.message}`);
-    format.addMarkdown(md);
-  } else {
-    const cardData = { ...result.data, game, uid: result.uid ?? '' } as LedgerData;
-    const img = await renderComponentIsHtmlToBuffer(LedgerCard, { data: cardData });
-
-    format.addImage(img);
-  }
-
-  void message.send({ format });
+  await sendCard(event, renderComponentIsHtmlToBuffer(LedgerCard, { data: cardData }), rows);
 };

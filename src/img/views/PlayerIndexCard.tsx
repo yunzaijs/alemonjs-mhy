@@ -1,9 +1,6 @@
-import { BG_IMAGES, ELEMENT_ICONS, UI_ICONS } from '@src/assets/img/index.js';
 import React from 'react';
-import HTML from './HTML.js';
-import { formatDate, getTheme } from './shared.js';
-
-// ─── 类型定义 ────────────────────────────────────────
+import { Grid, Metrics, RecordFrame, Portrait, Empty, Meter } from './RecordFrame.js';
+import { REGION_ICONS, UI_ICONS, SR_ICONS, ZZZ_ICONS, ELEMENT_ICONS } from '@src/assets/img/index.js';
 
 export interface GsIndexData {
   game: 'gs';
@@ -25,9 +22,14 @@ export interface GsIndexData {
   };
   avatars: Array<{
     id: number;
+    icon?: string;
+    avatar_icon?: string;
+    image_url?: string;
+    role_square_url?: string;
     name: string;
     level: number;
     rarity: number;
+    weapon?: { name: string; level: number; icon?: string; affix_level?: number };
     fetter: number;
     element: string;
     actived_constellation_num: number;
@@ -51,6 +53,10 @@ export interface SrIndexData {
   };
   avatar_list: Array<{
     id: number;
+    icon?: string;
+    avatar_icon?: string;
+    image_url?: string;
+    role_square_url?: string;
     name: string;
     level: number;
     rarity: number;
@@ -71,6 +77,10 @@ export interface ZzzIndexData {
   };
   avatar_list: Array<{
     id: number;
+    icon?: string;
+    avatar_icon?: string;
+    image_url?: string;
+    role_square_url?: string;
     name_mi18n: string;
     full_name_mi18n: string;
     level: number;
@@ -84,356 +94,155 @@ export interface ZzzIndexData {
 export type PlayerIndexData = GsIndexData | SrIndexData | ZzzIndexData;
 
 export interface PlayerIndexCardProps {
-  data: PlayerIndexData;
+  data: PlayerIndexData & { role?: { nickname?: string; level?: number; region_name?: string; avatar?: string } };
 }
 
-// ─── 样式 ────────────────────────────────────────────
+export default function PlayerIndexCard({ data: d }: PlayerIndexCardProps) {
+  const gs = d.game === 'gs';
+  const roster = gs ? d.avatars : d.avatar_list;
+  const title = d.role?.nickname || (d.game === 'zzz' ? '代理人名片' : '角色名片');
+  const top = [...(roster ?? [])].sort((a, b) => b.level - a.level || Number(b.rarity) - Number(a.rarity)).slice(0, 10);
 
-const RARITY_COLORS: Record<number, string> = {
-  5: '#c6923a',
-  4: '#a256e1',
-  3: '#5180cb'
-};
+  const cards = top.map(a => ({
+    name: 'name_mi18n' in a ? a.name_mi18n : a.name,
+    src: a.icon || a.avatar_icon || a.role_square_url || a.image_url,
+    fallback: (gs && 'element' in a && ELEMENT_ICONS[a.element]) || (gs ? UI_ICONS.role : d.game === 'sr' ? SR_ICONS.avatar : ZZZ_ICONS.agent),
+    rank: 'actived_constellation_num' in a ? a.actived_constellation_num + ' 命' : (a.rank ?? 0) + (d.game === 'sr' ? ' 星魂' : ' 影画'),
+    level: a.level,
+    rarity: a.rarity,
+    fetter: 'fetter' in a ? a.fetter : undefined,
+    weapon: gs && 'weapon' in a ? a.weapon : undefined,
+    element: gs && 'element' in a ? a.element : undefined
+  }));
+  const lead = cards[0];
 
-const GAME_ICONS: Record<string, string> = {
-  gs: BG_IMAGES.genshinLogo,
-  sr: UI_ICONS.role,
-  zzz: UI_ICONS.role
-};
-
-// ─── 子组件 ──────────────────────────────────────────
-
-/** 居中统计块 */
-function StatBlock({ label, value, accent }: { label: string; value: string | number; accent: string }) {
   return (
-    <div
-      style={{
-        flex: '1 1 0',
-        minWidth: '0',
-        textAlign: 'center',
-        padding: '10px 4px',
-        background: '#faf8f5',
-        borderRadius: '8px'
-      }}
+    <RecordFrame
+      title={title}
+      portrait={d.role?.avatar || lead?.src}
+      level={d.role?.level}
+      server={d.role?.region_name}
+      game={d.game}
+      uid={d.uid}
+      overview={
+        <Metrics
+          items={
+            gs
+              ? [
+                  ['活跃天数', d.stats.active_day_number],
+                  ['成就', d.stats.achievement_number],
+                  ['角色', d.stats.avatar_number],
+                  ['深渊', d.stats.spiral_abyss]
+                ]
+              : d.game === 'sr'
+                ? [
+                    ['活跃天数', d.stats.active_days],
+                    ['成就', d.stats.achievement_num],
+                    ['角色', d.stats.avatar_num],
+                    ['宝箱', d.stats.chest_num]
+                  ]
+                : [
+                    ['活跃天数', d.stats.active_days],
+                    ['成就', d.stats.achievement_count],
+                    ['代理人', d.stats.avatar_num],
+                    ['邦布', d.stats.buddy_num]
+                  ]
+          }
+        />
+      }
     >
-      <div style={{ fontSize: '18px', fontWeight: 'bold', color: accent }}>{value}</div>
-      <div style={{ fontSize: '11px', color: '#9e8e7e', marginTop: '3px' }}>{label}</div>
-    </div>
-  );
-}
-
-/** 统计行 — 自动等分 */
-function StatRow({ items, accent }: { items: Array<{ label: string; value: string | number }>; accent: string }) {
-  return (
-    <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-      {items.map((it, i) => (
-        <StatBlock key={i} label={it.label} value={it.value} accent={accent} />
-      ))}
-    </div>
-  );
-}
-
-/** 带圆点 + 元素图标的角色行 */
-/** 角色信息标签 */
-function InfoTag({ label, value }: { label: string; value: string | number }) {
-  return (
-    <span
-      style={{
-        fontSize: '11px',
-        color: '#6b5e4f',
-        background: '#f0ede8',
-        borderRadius: '4px',
-        padding: '1px 6px'
-      }}
-    >
-      {label}
-      <span style={{ fontWeight: 'bold', color: '#4a4039' }}>{value}</span>
-    </span>
-  );
-}
-
-function AvatarRow({
-  name,
-  tags,
-  rarity,
-  elementIcon
-}: {
-  name: string;
-  tags: Array<{ label: string; value: string | number }>;
-  rarity: number;
-  elementIcon?: string;
-}) {
-  const color = RARITY_COLORS[rarity] ?? '#1e1f20';
-
-  return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '7px 10px',
-        background: '#faf8f5',
-        borderRadius: '6px',
-        marginBottom: '4px',
-        borderLeft: `3px solid ${color}`
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        {elementIcon && <img src={elementIcon} style={{ width: '16px', height: '16px' }} />}
-        <span style={{ fontSize: '13px', fontWeight: 'bold', color }}>{name}</span>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-        {tags.map((t, i) => (
-          <InfoTag key={i} label={t.label} value={t.value} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** 分区标题 */
-function SectionTitle({ text }: { text: string }) {
-  return (
-    <div
-      style={{
-        fontSize: '13px',
-        fontWeight: 'bold',
-        color: '#6b5e4f',
-        padding: '8px 0 6px',
-        borderBottom: '2px solid #f0ede8',
-        marginBottom: '8px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px'
-      }}
-    >
-      <div style={{ width: '3px', height: '14px', borderRadius: '2px', background: '#c6923a' }} />
-      {text}
-    </div>
-  );
-}
-
-/** 进度条 */
-function ProgressBar({ value, max, color }: { value: number; max: number; color: string }) {
-  const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0;
-
-  return (
-    <div style={{ width: '100%', height: '6px', borderRadius: '3px', background: '#f0ede8', marginTop: '3px' }}>
-      <div style={{ width: `${pct}%`, height: '6px', borderRadius: '3px', background: color }} />
-    </div>
-  );
-}
-
-// ─── 原神 ────────────────────────────────────────────
-
-function GsContent({ data, accent }: { data: GsIndexData; accent: string }) {
-  const s = data.stats;
-  const sorted = [...data.avatars].sort((a, b) => b.level - a.level || b.rarity - a.rarity);
-  const top = sorted.slice(0, 10);
-
-  return (
-    <>
-      <StatRow
-        accent={accent}
-        items={[
-          { label: '活跃天数', value: s.active_day_number },
-          { label: '成就', value: s.achievement_number },
-          { label: '角色数', value: s.avatar_number },
-          { label: '深渊', value: s.spiral_abyss }
-        ]}
-      />
-
-      {data.world_explorations.length > 0 && (
-        <div style={{ marginBottom: '10px' }}>
-          <SectionTitle text='世界探索' />
-          {[...data.world_explorations]
-            .sort((a, b) => b.exploration_percentage - a.exploration_percentage)
-            .slice(0, 8)
-            .map((w, i) => {
-              const pct = w.exploration_percentage / 10;
-
-              return (
-                <div key={i} style={{ marginBottom: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', color: '#6b5e4f' }}>{w.name}</span>
-                    <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#4a3c2a' }}>{pct.toFixed(1)}%</span>
-                  </div>
-                  <ProgressBar value={pct} max={100} color={accent} />
-                </div>
-              );
-            })}
-        </div>
-      )}
-
-      {top.length > 0 && (
-        <div>
-          <SectionTitle text={`角色 Top${top.length}`} />
-          {top.map((a, i) => (
-            <AvatarRow
-              key={i}
-              name={a.name}
-              tags={[
-                { label: 'Lv.', value: a.level },
-                { label: '命座', value: a.actived_constellation_num },
-                { label: '好感', value: a.fetter }
-              ]}
-              rarity={a.rarity}
-              elementIcon={ELEMENT_ICONS[a.element]}
-            />
+      <h2>
+        {d.game === 'zzz' ? '我的代理人' : '我的角色'}
+        {lead && <small style={{ marginLeft: 'auto', fontWeight: 500 }}>等级前 {cards.length} 位</small>}
+      </h2>
+      {!lead ? (
+        <Empty>暂无公开角色</Empty>
+      ) : d.game === 'zzz' ? (
+        <Grid cols={4}>
+          {cards.map((a, i) => (
+            <div className='agent unit' key={i}>
+              <Portrait src={a.src} fallback={a.fallback} size={160} />
+              <b className='rank' style={{ color: a.rarity === 'S' ? '#ff9100' : '#e275ff' }}>
+                {a.rarity}
+              </b>
+              <span className='cinema'>{a.rank}</span>
+              <div className='unitName'>
+                <b className='cut'>{a.name}</b>
+                <small>Lv.{a.level}</small>
+              </div>
+            </div>
           ))}
-          {sorted.length > 10 && <div style={{ fontSize: '12px', color: '#9e8e7e', textAlign: 'center', padding: '6px 0' }}>共 {sorted.length} 个角色</div>}
-        </div>
-      )}
-    </>
-  );
-}
-
-// ─── 星铁 ────────────────────────────────────────────
-
-function SrContent({ data, accent }: { data: SrIndexData; accent: string }) {
-  const s = data.stats;
-  const sorted = [...data.avatar_list].sort((a, b) => b.level - a.level || b.rarity - a.rarity);
-  const top = sorted.slice(0, 10);
-
-  return (
-    <>
-      <StatRow
-        accent={accent}
-        items={[
-          { label: '活跃天数', value: s.active_days },
-          { label: '成就', value: s.achievement_num },
-          { label: '角色数', value: s.avatar_num }
-        ]}
-      />
-      <StatRow
-        accent={accent}
-        items={[
-          { label: '宝箱', value: s.chest_num },
-          { label: '忘却之庭', value: s.abyss_process }
-        ]}
-      />
-
-      {top.length > 0 && (
-        <div>
-          <SectionTitle text={`角色 Top${top.length}`} />
-          {top.map((a, i) => (
-            <AvatarRow
-              key={i}
-              name={a.name}
-              tags={[
-                { label: 'Lv.', value: a.level },
-                { label: '星魂', value: a.rank }
-              ]}
-              rarity={a.rarity}
-            />
-          ))}
-          {sorted.length > 10 && <div style={{ fontSize: '12px', color: '#9e8e7e', textAlign: 'center', padding: '6px 0' }}>共 {sorted.length} 个角色</div>}
-        </div>
-      )}
-    </>
-  );
-}
-
-// ─── 绝区零 ──────────────────────────────────────────
-
-function ZzzContent({ data, accent }: { data: ZzzIndexData; accent: string }) {
-  const s = data.stats;
-  const sorted = [...data.avatar_list].sort((a, b) => b.level - a.level);
-  const top = sorted.slice(0, 10);
-
-  return (
-    <>
-      <StatRow
-        accent={accent}
-        items={[
-          { label: '活跃天数', value: s.active_days },
-          { label: '成就', value: s.achievement_count },
-          { label: '代理人', value: s.avatar_num }
-        ]}
-      />
-      <StatRow
-        accent={accent}
-        items={[
-          { label: '邦布', value: s.buddy_num },
-          { label: '式舆防卫战', value: `第${s.cur_period_zone_layer_count}层` }
-        ]}
-      />
-
-      {top.length > 0 && (
-        <div>
-          <SectionTitle text={`代理人 Top${top.length}`} />
-          {top.map((a, i) => (
-            <AvatarRow
-              key={i}
-              name={a.name_mi18n}
-              tags={[
-                { label: 'Lv.', value: a.level },
-                { label: '', value: a.rarity },
-                { label: '影画', value: a.rank }
-              ]}
-              rarity={0}
-            />
-          ))}
-          {sorted.length > 10 && <div style={{ fontSize: '12px', color: '#9e8e7e', textAlign: 'center', padding: '6px 0' }}>共 {sorted.length} 个代理人</div>}
-        </div>
-      )}
-    </>
-  );
-}
-
-// ─── 主组件 ──────────────────────────────────────────
-
-export default function PlayerIndexCard({ data }: PlayerIndexCardProps) {
-  const theme = getTheme(data.game);
-  const dateStr = formatDate();
-  const icon = GAME_ICONS[data.game] ?? GAME_ICONS.gs;
-
-  return (
-    <HTML style={{ width: '520px' }}>
-      <div
-        style={{
-          padding: '24px',
-          background: 'linear-gradient(180deg, #f0ebe3 0%, #f5f6fb 40%)',
-          fontFamily: '"tttgbnumber", system-ui, sans-serif',
-          fontSize: '14px',
-          color: '#1e1f20'
-        }}
-      >
-        {/* 头部 */}
-        <div
-          style={{
-            background: theme.gradient,
-            borderRadius: '12px 12px 0 0',
-            padding: '14px 20px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img src={icon} style={{ width: '24px', height: '24px' }} />
-            <span style={{ fontSize: '18px', fontWeight: 'bold', color: theme.headerText }}>{theme.name} · 角色面板</span>
+        </Grid>
+      ) : (
+        <>
+          <div className='faces'>
+            {cards.map((a, i) => (
+              <Portrait key={i} src={a.src} fallback={a.fallback} size={Math.min(79, Math.floor(655 / cards.length))} />
+            ))}
           </div>
-          <span style={{ fontSize: '13px', color: theme.headerSub }}>UID {data.uid}</span>
+          <div className='box focusRole'>
+            <div className='row'>
+              <strong style={{ fontSize: 29 }}>{lead.name}</strong>
+              {lead.element && ELEMENT_ICONS[lead.element] && <img src={ELEMENT_ICONS[lead.element]} width={30} />}
+              <span className='tag'>Lv.{lead.level}</span>
+              <span className='tag'>{lead.rank}</span>
+              {lead.fetter !== undefined && (
+                <b className='accent' style={{ marginLeft: 'auto' }}>
+                  好感 {lead.fetter}
+                </b>
+              )}
+            </div>
+            {lead.weapon?.name && (
+              <div className='row equipment'>
+                <Portrait src={lead.weapon.icon} fallback={UI_ICONS.weapon} size={73} />
+                <b>{lead.weapon.name}</b>
+                <span>Lv.{lead.weapon.level}</span>
+                {typeof lead.weapon.affix_level === 'number' && <small>精炼 {lead.weapon.affix_level} 阶</small>}
+              </div>
+            )}
+            {cards.length > 1 && (
+              <div className='listSheet'>
+                {cards.slice(1).map((a, i) => (
+                  <div key={i}>
+                    <b className='cut'>{a.name}</b>
+                    <span>Lv.{a.level}</span>
+                    <span>{a.rank}</span>
+                    {a.fetter !== undefined && <small>好感 {a.fetter}</small>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {gs && !!d.world_explorations?.length && (
+        <>
+          <h2>世界探索</h2>
+          <Grid>
+            {[...d.world_explorations]
+              .sort((a, b) => b.exploration_percentage - a.exploration_percentage)
+              .slice(0, 8)
+              .map(w => (
+                <div className='region row' key={w.name}>
+                  {REGION_ICONS[w.name] && <img src={REGION_ICONS[w.name]} width={60} />}
+                  <div style={{ flex: 1 }}>
+                    <div className='split'>
+                      {w.name}
+                      <b>{w.exploration_percentage / 10}%</b>
+                    </div>
+                    <Meter value={w.exploration_percentage / 10} />
+                  </div>
+                </div>
+              ))}
+          </Grid>
+        </>
+      )}
+      {!gs && (
+        <div className='box split' style={{ marginTop: 12 }}>
+          <span>{d.game === 'sr' ? '忘却之庭' : '式舆防卫战'}</span>
+          <b>{d.game === 'sr' ? d.stats.abyss_process : '第 ' + d.stats.cur_period_zone_layer_count + ' 层'}</b>
         </div>
-
-        {/* 内容 */}
-        <div
-          style={{
-            background: '#fff',
-            borderRadius: '0 0 12px 12px',
-            padding: '16px 18px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-          }}
-        >
-          {data.game === 'gs' && <GsContent data={data} accent={theme.accent} />}
-          {data.game === 'sr' && <SrContent data={data} accent={theme.accent} />}
-          {data.game === 'zzz' && <ZzzContent data={data} accent={theme.accent} />}
-        </div>
-
-        <div style={{ textAlign: 'right', padding: '8px 4px 0', fontSize: '11px', color: '#b0a89c' }}>{dateStr}</div>
-      </div>
-    </HTML>
+      )}
+    </RecordFrame>
   );
 }

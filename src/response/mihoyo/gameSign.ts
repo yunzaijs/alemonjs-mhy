@@ -1,40 +1,22 @@
-/**
- * 游戏签到 响应处理
- * 命令: #原神签到 / #星铁签到 / #游戏签到 / #签到
- */
+import { createEvent, EventsEnum } from 'alemonjs';
+import { sendCard, type CardButton } from './cardReply';
+import { sendResult } from './resultReply';
 import { performGameSign, resolveSignGameKey } from '@src/model/mihoyo/sign';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
-
 export default async (e: EventsEnum) => {
-  const event = createEvent({
-    event: e,
-    selects: ['message.create', 'private.message.create']
-  });
+  const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
+  const text = e.MessageText ?? '';
+  const key = resolveSignGameKey(text);
 
-  const [message] = useMessage(event);
-  const userId = event.UserId;
-  const rawText = e.MessageText ?? '';
+  if (!key && !text.includes('全部')) return sendCard(event, false, [[['游戏导航', '/米哈游帮助']]], '暂不支持该游戏签到。');
+  const result = await performGameSign(event.UserId, key);
+  const actions: CardButton[][] = [
+    [
+      ['账号中心', '/米游社帮助'],
+      ['游戏导航', '/米哈游帮助']
+    ]
+  ];
 
-  // 从消息文本中解析要签到的游戏
-  const gameKey = resolveSignGameKey(rawText);
+  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助']], ...actions], result.message.replace('#扫码登录', '/米游社扫码登录'));
 
-  const md = Format.createMarkdown();
-
-  md.addText('正在签到中，请稍等...');
-
-  const tipFormat = Format.create();
-
-  tipFormat.addMarkdown(md);
-  void message.send({ format: tipFormat });
-
-  const result = await performGameSign(userId, gameKey);
-
-  const resMd = Format.createMarkdown();
-
-  resMd.addText(result.message);
-
-  const resFormat = Format.create();
-
-  resFormat.addMarkdown(resMd);
-  void message.send({ format: resFormat });
+  return sendResult(event, key ?? 'mhy', '游戏签到', result.message, actions);
 };

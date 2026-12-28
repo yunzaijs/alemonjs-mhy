@@ -13,13 +13,7 @@ export interface QueryInput extends GameInput {
   month?: number;
 }
 
-export interface CookieCheck {
-  game: MihoyoGame;
-  bound?: boolean;
-  uid?: string;
-  retcode?: number | null;
-  message?: string;
-}
+export type { CookieCheck } from '../model/mihoyo/account';
 
 export interface BirthdayClaim {
   name: string;

@@ -16,7 +16,9 @@ test('Expose contracts, caller authorization and message identity', async () => 
       return result.value;
     };
     const actions = mhyExpose.getConfigs()[0].actions;
-    assert.equal(Object.keys(actions).length, 38);
+    assert.equal(Object.keys(actions).length, 40);
+    assert.equal(actions.switch_uid.effect, 'write');
+    assert.equal((await call('switch_uid', { game: 'gs', uid: '100000001' }, 'other')).error.code, 'FORBIDDEN');
     for (const action of Object.values(actions)) {
       assert.ok(action.inputSchema);
       assert.ok(action.outputSchema);
@@ -26,8 +28,11 @@ test('Expose contracts, caller authorization and message identity', async () => 
       ['get_uids', { game: 'gs', userId: 'victim' }],
       ['get_daily_note', { game: 'bad' }],
       ['get_role_combat', { game: 'sr' }],
+      ['get_pure_fiction', { game: 'gs' }],
       ['get_spiral_abyss', { game: 'gs', scheduleType: 0 }],
       ['get_ledger', { game: 'gs', month: 13 }],
+      ['switch_uid', { game: 'gs', uid: '100000001', userId: 'victim' }],
+      ['switch_uid', { game: 'gs', uid: 'abcdefgh' }],
       ['bind_uid', { game: 'gs', uid: 'abcdefgh' }],
       ['get_daily_note', { game: 'gs', api: 'useCdk' }],
       ['game_sign', { game: 'zzz' }]
@@ -47,6 +52,10 @@ test('Expose contracts, caller authorization and message identity', async () => 
       ['start_login', {}],
       ['poll_login', {}],
       ['cancel_login', {}],
+      ['check_cookie', {}],
+      ['get_cookie_status', {}],
+      ['delete_cookie', {}],
+      ['delete_stoken', {}],
       ['get_stoken_status', {}],
       ['get_pay_log', {}],
       ['refresh_pay_log', {}],
@@ -75,7 +84,7 @@ test('every registered route and Expose action has a coverage mapping', async ()
   const { readFile } = await import('node:fs/promises');
   const router = await readFile(new URL('../src/response/router.ts', import.meta.url), 'utf8');
   const coverage = JSON.parse(await readFile(new URL('./expose-coverage.json', import.meta.url), 'utf8'));
-  const routes = [...router.matchAll(/regular: mihoyoRouteRules\.(\w+)/g)].map(match => match[1]);
+  const routes = [...new Set([...router.matchAll(/regular: \w+RouteRules\.(\w+)/g)].map(match => match[1]))];
   assert.deepEqual(Object.keys(coverage).sort(), routes.sort());
   const actions = mhyExpose.getConfigs()[0].actions;
   for (const [route, names] of Object.entries(coverage)) {

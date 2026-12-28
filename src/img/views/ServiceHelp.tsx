@@ -1,0 +1,183 @@
+import React from 'react';
+import { UI_ICONS } from '@src/assets/img/index.js';
+import HTML from './HTML.js';
+
+export const serviceStyles = `
+.mys{color:#203456;background:linear-gradient(165deg,#cff2ff,#f3faff 50%,#deefff);border-radius:32px;overflow:hidden;text-align:left}
+.mys *{box-sizing:border-box}
+.mys header{background:radial-gradient(ellipse at 100% 130%,#aff9ff,transparent 62%),linear-gradient(115deg,#2463eb,#19bffe);padding:34px 50px 45px;position:relative;color:white;overflow:hidden}
+.mys header:before,.mys header:after{content:'';position:absolute;right:-170px;top:-90px;width:600px;height:340px;border:2px solid #ffffff7a;border-radius:50%;transform:rotate(-28deg)}
+.mys header:after{right:-80px;top:20px;border-width:38px;opacity:.35}
+.mys header img{position:absolute;width:170px;height:170px;top:34px;right:97px;transform:rotate(10deg);border-radius:42px;box-shadow:0 16px 35px #1360c743;border:6px solid #ffffffb8;z-index:1}
+.mys header small{font-size:19px;letter-spacing:3px;color:#defbff}
+.mys h1{font-size:60px;line-height:1.28;margin:8px 0 5px;letter-spacing:2px;font-weight:900}
+.mys main{position:relative;margin:-17px 30px 0}
+.mys .banner{height:194px;overflow:hidden;position:relative;border-radius:24px;color:white;padding:21px 36px;margin-bottom:16px;box-shadow:0 7px 14px #245ab51a}
+.mys .banner img{position:absolute;right:0;top:0;width:69%;height:100%;object-fit:cover}
+.mys b{display:inline-block;background:#e5f3ff;color:#115dc8;font-size:22px;border-radius:12px;line-height:40px;padding:0 15px;white-space:nowrap}
+.mys h2{font-size:28px;line-height:34px;padding-left:15px;border-left:7px solid #268aff;margin:27px 0 16px;font-weight:800}
+.mys .tools{display:grid;grid-template-columns:1fr 1fr 1.12fr;gap:15px}
+.mys .tools>div,.mys section{background:white;border-radius:22px;padding:22px;box-shadow:0 6px 16px #245ab510}
+.mys .tools strong{display:flex;align-items:center;gap:12px;font-size:26px;margin-bottom:13px}
+.mys .tools img{width:40px;height:40px;border-radius:10px;object-fit:contain}
+.mys footer{display:flex;justify-content:center;align-items:center;gap:18px;padding:26px 0 30px;font-size:22px;color:#365577}
+.mys footer b,.mys .primary b{background:#1677e9;color:white}
+.mys section{padding:8px 28px}
+.mys .line,.mys .primary{display:flex;align-items:center;justify-content:space-between;font-size:24px;min-height:74px}
+.mys .line+.line{border-top:1px solid #e0edf9}
+.mys .primary{padding:23px 28px;gap:24px}
+.mys .primary strong,.mys .step strong{font-size:27px;line-height:1.5;display:block}
+.mys p{font-size:21px;color:#556e89;margin:4px 0;line-height:1.55}
+.mys .step{display:flex;gap:22px;padding:23px 0;align-items:flex-start}
+.mys .step+.step{border-top:1px dashed #b4d7f8}
+.mys .step i{font: bold 24px/48px system-ui;background:#e4f4ff;color:#1276e2;width:48px;text-align:center;border-radius:50%;flex:none}
+.mys .tip{color:#894b1f;background:#fff3da;border-radius:16px;padding:18px 24px;font-size:21px;margin-top:22px}
+`;
+export function ServiceHeader({ title, subtitle, tag }: { title: string; subtitle: string; tag: string }) {
+  return (
+    <header>
+      <small>✦ {tag}</small>
+      <h1>{title}</h1>
+      <div style={{ fontSize: 23 }}>{subtitle}</div>
+      <img src={UI_ICONS.miyoushe} />
+    </header>
+  );
+}
+const accountGroups = [
+  {
+    title: '登录与绑定',
+    items: [
+      ['Cookie 教程', '/米游社ck帮助'],
+      ['手动绑定说明', '/米游社绑定ck'],
+      ['查看绑定信息', '/米游社我的ck'],
+      ['检查登录状态', '/米游社检查ck']
+    ]
+  },
+  {
+    title: '社区与记录',
+    items: [
+      ['社区签到', '/米游社签到'],
+      ['充值记录', '/米游社充值记录'],
+      ['充值教程', '/米游社充值记录帮助']
+    ]
+  },
+  {
+    title: 'Stoken 管理 · 仅在私聊中操作',
+    items: [
+      ['绑定说明', '/米游社绑定stoken'],
+      ['绑定状态', '/米游社我的stoken']
+    ]
+  },
+  {
+    title: '解除绑定',
+    items: [
+      ['删除 Cookie', '/米游社删除ck'],
+      ['删除 Stoken', '/米游社删除stoken']
+    ]
+  }
+];
+
+export function AccountHelp() {
+  return (
+    <HTML style={{ width: '1000px', margin: 0 }}>
+      <style dangerouslySetInnerHTML={{ __html: serviceStyles }} />
+      <div className='mys'>
+        <ServiceHeader title='米游社账号中心' subtitle='管理登录状态、社区签到和充值记录' tag='账号服务' />
+        <main>
+          <section className='primary'>
+            <div>
+              <strong>扫码登录</strong>
+              <p>私聊机器人，用米游社 App 扫码确认。</p>
+            </div>
+            <b>/米游社扫码登录</b>
+          </section>
+          {accountGroups.map(group => (
+            <React.Fragment key={group.title}>
+              <h2>{group.title}</h2>
+              <section>
+                {group.items.map(([label, cmd]) => (
+                  <div className='line' key={cmd}>
+                    <span>{label}</span>
+                    <b>{cmd}</b>
+                  </div>
+                ))}
+              </section>
+            </React.Fragment>
+          ))}
+          <footer>
+            返回游戏导航 <b>/米哈游帮助</b>
+          </footer>
+        </main>
+      </div>
+    </HTML>
+  );
+}
+const guides = {
+  cookie: {
+    title: 'Cookie 绑定教程',
+    subtitle: '优先使用扫码登录，已有 Cookie 可手动绑定',
+    heading: '扫码登录',
+    cmd: '/米游社扫码登录',
+    steps: [
+      ['私聊机器人', '发送上方指令，等待机器人返回登录二维码。'],
+      ['在米游社 App 中扫码', '核对账号和登录请求，确认后等待机器人回复。'],
+      ['检查绑定状态', '发送 /米游社检查ck 验证登录是否有效。']
+    ],
+    extra: '手动绑定',
+    info: '在电脑浏览器登录 miyoushe.com，按 F12 打开控制台，输入 document.cookie 并回车。仅向你信任的机器人私聊发送自己的 Cookie，无需添加指令前缀。',
+    warning: 'Cookie 和 Stoken 是登录凭据。请勿在群聊中发送，也不要转发截图。'
+  },
+  pay: {
+    title: '充值记录教程',
+    subtitle: '首次导入后，可随时查看已保存的统计',
+    heading: '查询已导入的记录',
+    cmd: '/米游社充值记录',
+    steps: [
+      ['进入米游社客服页面', '在米游社 App 内打开对应游戏的客服页面。'],
+      ['复制客服页面链接', '确认复制的完整链接中包含 authkey 参数。'],
+      ['私聊导入', '将链接单独发送给你信任的机器人，等待返回统计结果。']
+    ],
+    extra: '刷新统计',
+    info: '发送 /米游社更新充值记录 获取最新数据。若授权过期，请重新复制客服链接并在私聊中导入。',
+    warning: '客服链接含有账号授权信息，请勿在群聊中发送或转发给他人。'
+  }
+};
+
+export function ServiceGuide({ kind }: { kind: keyof typeof guides }) {
+  const page = guides[kind];
+
+  return (
+    <HTML style={{ width: '1000px', margin: 0 }}>
+      <style dangerouslySetInnerHTML={{ __html: serviceStyles }} />
+      <div className='mys'>
+        <ServiceHeader title={page.title} subtitle={page.subtitle} tag='米游社服务' />
+        <main>
+          <section className='primary'>
+            <strong>{page.heading}</strong>
+            <b>{page.cmd}</b>
+          </section>
+          <h2>{kind === 'pay' ? '首次导入' : '登录步骤'}</h2>
+          <section>
+            {page.steps.map(([label, desc], i) => (
+              <div key={label} className='step'>
+                <i>{i + 1}</i>
+                <div>
+                  <strong>{label}</strong>
+                  <p>{desc}</p>
+                </div>
+              </div>
+            ))}
+          </section>
+          <h2>{page.extra}</h2>
+          <section style={{ padding: '18px 28px' }}>
+            <p>{page.info}</p>
+          </section>
+          <div className='tip'>{page.warning}</div>
+          <footer>
+            账号中心<b>/米游社帮助</b>游戏导航<b>/米哈游帮助</b>
+          </footer>
+        </main>
+      </div>
+    </HTML>
+  );
+}

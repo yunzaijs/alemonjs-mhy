@@ -1,9 +1,6 @@
-import { UI_ICONS } from '@src/assets/img/index.js';
 import React from 'react';
-import HTML from './HTML.js';
-import { formatDate, getTheme } from './shared.js';
-
-// ─── 类型定义 ────────────────────────────────────────
+import { RecordFrame, Meter, Portrait } from './RecordFrame.js';
+import { UI_ICONS, SR_ICONS } from '@src/assets/img/index.js';
 
 interface LedgerGroupItem {
   action_id?: number;
@@ -56,259 +53,84 @@ export type LedgerData = GsLedgerData | SrLedgerData;
 export interface LedgerCardProps {
   data: LedgerData;
 }
-
-// ─── 工具 ────────────────────────────────────────────
-
-const formatBigNum = (num: number): string => {
-  if (num > 10000) {
-    return `${(num / 10000).toFixed(1)}w`;
-  }
-
-  return String(num);
-};
-
-const BAR_COLORS = ['#c6923a', '#5c6bc0', '#e65100', '#2e7d32', '#ad1457', '#00838f', '#6d4c41', '#546e7a'];
-
-// ─── 样式 ────────────────────────────────────────────
-
-const styles = {
-  card: {
-    padding: '24px',
-    background: 'linear-gradient(180deg, #f0ebe3 0%, #f5f6fb 40%)',
-    fontFamily: '"tttgbnumber", system-ui, sans-serif',
-    fontSize: '14px',
-    color: '#1e1f20'
-  },
-  header: {
-    background: 'linear-gradient(135deg, #e8d5b0, #d3bc8e)',
-    borderRadius: '12px 12px 0 0',
-    padding: '14px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-  },
-  body: {
-    background: '#fff',
-    borderRadius: '0 0 12px 12px',
-    padding: '16px 20px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  row: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '8px 0',
-    borderBottom: '1px solid #f0ede8'
-  },
-  label: {
-    color: '#6b5e4f',
-    fontSize: '13px'
-  },
-  value: {
-    fontWeight: 'bold' as const,
-    fontSize: '15px'
-  },
-  sub: {
-    fontSize: '12px',
-    color: '#9e8e7e'
-  },
-  bigNum: {
-    fontSize: '28px',
-    fontWeight: 'bold' as const,
-    color: '#c6923a',
-    textAlign: 'center' as const,
-    padding: '8px 0'
-  },
-  pullText: {
-    fontSize: '13px',
-    color: '#9e8e7e',
-    textAlign: 'center' as const,
-    marginTop: '-4px',
-    marginBottom: '8px'
-  },
-  sectionTitle: {
-    fontSize: '13px',
-    color: '#9e8e7e',
-    borderBottom: '1px solid #f0ede8',
-    paddingBottom: '6px',
-    marginBottom: '8px',
-    marginTop: '12px'
-  },
-  barRow: {
-    padding: '5px 0'
-  },
-  barLabel: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    fontSize: '12px',
-    marginBottom: '3px'
-  },
-  barBg: {
-    width: '100%',
-    height: '8px',
-    borderRadius: '4px',
-    background: '#f0ede8'
-  },
-  rateUp: {
-    color: '#2e7d32',
-    fontSize: '12px'
-  },
-  rateDown: {
-    color: '#c62828',
-    fontSize: '12px'
-  }
-};
-
-function StatRow({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div style={styles.row}>
-      <span style={styles.label}>{label}</span>
-      <div style={{ textAlign: 'right' }}>
-        <div style={styles.value}>{value}</div>
-        {sub && <div style={styles.sub}>{sub}</div>}
-      </div>
-    </div>
-  );
-}
-
-function SourceBar({ name, num, percent, color }: { name: string; num: number; percent: number; color: string }) {
-  return (
-    <div style={styles.barRow}>
-      <div style={styles.barLabel}>
-        <span style={{ color: '#6b5e4f' }}>{name}</span>
-        <span style={{ color: '#1e1f20', fontWeight: 'bold' }}>
-          {formatBigNum(num)} ({percent}%)
-        </span>
-      </div>
-      <div style={styles.barBg}>
-        <div style={{ width: `${percent}%`, height: '8px', borderRadius: '4px', background: color }} />
-      </div>
-    </div>
-  );
-}
-
-function RateText({ rate }: { rate: number }) {
-  if (rate > 0) {
-    return <span style={styles.rateUp}>↑{rate}%</span>;
-  }
-  if (rate < 0) {
-    return <span style={styles.rateDown}>↓{Math.abs(rate)}%</span>;
-  }
-
-  return <span style={styles.sub}>持平</span>;
-}
-
-// ─── 原神 ────────────────────────────────────────────
-
-function GsContent({ data }: { data: GsLedgerData }) {
-  const m = data.month_data;
-  const d = data.day_data;
-  const pulls = Math.floor(m.current_primogems / 160);
+export default function LedgerCard({ data: d }: LedgerCardProps) {
+  const gs = d.game === 'gs';
+  const [main, other] = gs ? ['原石', '摩拉'] : ['星琼', '通票'];
+  const m = d.month_data;
+  const [current, last, rate, second, previous, change] =
+    'current_primogems' in m
+      ? [m.current_primogems, m.last_primogems, m.primogem_rate, m.current_mora, m.last_mora, m.mora_rate]
+      : [m.current_hcoin, m.last_hcoin, m.hcoin_rate, m.current_rails_pass, m.last_rails_pass, m.rails_rate];
+  const delta = (v: number) => (Number.isFinite(v) ? (v > 0 ? '+' : '') + v + '%' : '—');
+  const month = Number(String(d.data_month).slice(-2));
 
   return (
-    <>
-      <div style={styles.bigNum}>{formatBigNum(m.current_primogems)}</div>
-      <div style={styles.pullText}>本月原石 ≈ {pulls} 抽</div>
-
-      <StatRow label='本月摩拉' value={formatBigNum(m.current_mora)} />
-      <StatRow label='今日原石' value={formatBigNum(d.current_primogems)} />
-      <StatRow label='今日摩拉' value={formatBigNum(d.current_mora)} />
-
-      <div style={styles.row}>
-        <span style={styles.label}>上月原石 {formatBigNum(m.last_primogems)}</span>
-        <RateText rate={m.primogem_rate} />
-      </div>
-      <div style={styles.row}>
-        <span style={styles.label}>上月摩拉 {formatBigNum(m.last_mora)}</span>
-        <RateText rate={m.mora_rate} />
-      </div>
-
-      {m.group_by && m.group_by.length > 0 && (
-        <>
-          <div style={styles.sectionTitle}>来源分布</div>
-          {m.group_by.map((g, i) => (
-            <SourceBar key={i} name={g.action_name} num={g.num} percent={g.percent} color={BAR_COLORS[i % BAR_COLORS.length]} />
-          ))}
-        </>
-      )}
-    </>
-  );
-}
-
-// ─── 星铁 ────────────────────────────────────────────
-
-function SrContent({ data }: { data: SrLedgerData }) {
-  const m = data.month_data;
-  const d = data.day_data;
-  const pulls = Math.floor(m.current_hcoin / 160);
-
-  return (
-    <>
-      <div style={styles.bigNum}>{formatBigNum(m.current_hcoin)}</div>
-      <div style={styles.pullText}>本月星琼 ≈ {pulls} 抽</div>
-
-      <StatRow label='本月通票' value={formatBigNum(m.current_rails_pass)} />
-      <StatRow label='今日星琼' value={formatBigNum(d.current_hcoin)} />
-      <StatRow label='今日通票' value={formatBigNum(d.current_rails_pass)} />
-
-      <div style={styles.row}>
-        <span style={styles.label}>上月星琼 {formatBigNum(m.last_hcoin)}</span>
-        <RateText rate={m.hcoin_rate} />
-      </div>
-      <div style={styles.row}>
-        <span style={styles.label}>上月通票 {formatBigNum(m.last_rails_pass)}</span>
-        <RateText rate={m.rails_rate} />
-      </div>
-
-      {m.group_by && m.group_by.length > 0 && (
-        <>
-          <div style={styles.sectionTitle}>来源分布</div>
-          {m.group_by.map((g, i) => {
-            const name = g.action_name.length > 4 ? g.action_name.slice(0, 4) : g.action_name;
-
-            return <SourceBar key={i} name={name} num={g.num} percent={g.percent} color={BAR_COLORS[i % BAR_COLORS.length]} />;
-          })}
-        </>
-      )}
-    </>
-  );
-}
-
-// ─── 主组件 ──────────────────────────────────────────
-
-const TITLES: Record<string, { name: string; icon: string }> = {
-  gs: { name: '原神 · 札记', icon: UI_ICONS.ledger },
-  sr: { name: '星穹铁道 · 开拓月历', icon: UI_ICONS.ledger }
-};
-
-export default function LedgerCard({ data }: LedgerCardProps) {
-  const info = TITLES[data.game];
-  const month = data.game === 'gs' ? `${data.data_month}月` : data.data_month;
-  const theme = getTheme(data.game);
-  const dateStr = formatDate();
-
-  return (
-    <HTML style={{ width: '500px' }}>
-      <div style={styles.card}>
-        <div style={{ ...styles.header, background: theme.gradient }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img src={info.icon} style={{ width: '24px', height: '24px' }} />
-            <div>
-              <div style={{ fontSize: '18px', fontWeight: 'bold', color: theme.headerText }}>{info.name}</div>
-              <div style={{ fontSize: '12px', color: theme.headerSub }}>{month}</div>
+    <RecordFrame game={d.game} title={gs ? '旅行者札记' : '开拓月历'} uid={d.uid}>
+      <h2>{month} 月共获得</h2>
+      <div className='box invoice'>
+        {[
+          { label: main, total: current, prev: last, percent: rate },
+          { label: other, total: second, prev: previous, percent: change }
+        ].map((item, i) => (
+          <div key={item.label}>
+            <div className='income row'>
+              {i === 0 ? (
+                <Portrait fallback={gs ? UI_ICONS.primogem : SR_ICONS.jade} size={68} />
+              ) : gs ? (
+                <div className='coin'>✦</div>
+              ) : (
+                <svg width='68' height='63' viewBox='0 0 68 63'>
+                  <g transform='rotate(-27 34 30)' stroke='#564d47' strokeWidth='2'>
+                    <path d='M5 12H63V24Q55 30 63 36V47H5V36Q13 30 5 24Z' fill='#b1c9dc' />
+                    <path d='M13 17H54V42H13Z' fill='#eed3a5' />
+                    <path d='M34 15L38 26L48 30L38 34L34 44L30 34L20 30L30 26Z' fill='#fff' />
+                  </g>
+                </svg>
+              )}
+              <b>{item.label}</b>
+              <strong>{item.total?.toLocaleString() ?? '—'}</strong>
+            </div>
+            <div className='split muted' style={{ padding: '5px 18px 14px 84px' }}>
+              上月 {item.prev?.toLocaleString() ?? '—'}
+              <b className='accent'>较上月 {delta(item.percent)}</b>
             </div>
           </div>
-          <span style={{ fontSize: '13px', color: theme.headerSub }}>UID {data.uid}</span>
-        </div>
-
-        <div style={styles.body}>
-          {data.game === 'gs' && <GsContent data={data} />}
-          {data.game === 'sr' && <SrContent data={data} />}
-        </div>
-
-        <div style={{ textAlign: 'right', padding: '8px 4px 0', fontSize: '11px', color: '#b0a89c' }}>{dateStr}</div>
+        ))}
+        {!gs && d.day_data && (
+          <div className='item split'>
+            <span>今日收入</span>
+            <b>
+              {d.day_data.current_hcoin} 星琼 · {d.day_data.current_rails_pass} 通票
+            </b>
+          </div>
+        )}
+        {gs && d.day_data && (
+          <div className='item split'>
+            <span>今日收入</span>
+            <b>
+              {d.day_data.current_primogems} 原石 · {d.day_data.current_mora?.toLocaleString()} 摩拉
+            </b>
+          </div>
+        )}
       </div>
-    </HTML>
+      <h2>{main}来源</h2>
+      <div className='box'>
+        {m.group_by?.length
+          ? [...m.group_by]
+              .sort((a, b) => b.num - a.num)
+              .map((g, i) => (
+                <div key={i} className='item'>
+                  <div className='split'>
+                    <b>{g.action_name || g.action}</b>
+                    <span>
+                      {g.num?.toLocaleString()} <b className='accent'>{g.percent}%</b>
+                    </span>
+                  </div>
+                  <Meter value={g.percent} />
+                </div>
+              ))
+          : '暂无来源明细'}
+      </div>
+    </RecordFrame>
   );
 }

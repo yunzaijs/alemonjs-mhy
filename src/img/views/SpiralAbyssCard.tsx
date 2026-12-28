@@ -1,9 +1,6 @@
-import { UI_ICONS } from '@src/assets/img/index.js';
 import React from 'react';
-import HTML from './HTML.js';
-import { formatDate, getTheme } from './shared.js';
-
-// ─── 类型定义 ────────────────────────────────────────
+import { RecordFrame, Metrics, Portrait, Empty } from './RecordFrame.js';
+import { UI_ICONS, SR_ICONS } from '@src/assets/img/index.js';
 
 export interface GsAbyssData {
   game: 'gs';
@@ -37,222 +34,143 @@ export interface GsAbyssData {
 }
 
 export interface SrAbyssData {
+  fiction?: boolean;
   game: 'sr';
   uid: string;
   schedule_id: number;
   begin_time: { year: string; month: string; day: string };
   end_time: { year: string; month: string; day: string };
-  total_stars: number;
+  star_num?: number;
+  battle_num?: number;
+  total_stars?: number;
   max_floor: string;
-  total_battles: number;
+  total_battles?: number;
   has_data: boolean;
   all_floor_detail: Array<{
     name: string;
     star_num: number;
     round_num: number;
-    node_1: { avatars: Array<{ id: number; name: string; level: number; rarity: number }> };
-    node_2: { avatars: Array<{ id: number; name: string; level: number; rarity: number }> };
+    node_3?: { score?: number | string; avatars: Array<{ id: number; icon?: string; name?: string; level: number }> };
+    node_1: { score?: number | string; avatars: Array<{ id: number; name?: string; icon?: string; level: number; rarity: number }> };
+    node_2: { score?: number | string; avatars: Array<{ id: number; name?: string; icon?: string; level: number; rarity: number }> };
   }>;
 }
 
 export type SpiralAbyssData = GsAbyssData | SrAbyssData;
 
 export interface SpiralAbyssCardProps {
-  data: SpiralAbyssData;
+  data: SpiralAbyssData & { previous?: boolean };
 }
+function fictionScore(floor: SrAbyssData['all_floor_detail'][number]) {
+  const scores = [floor.node_1?.score, floor.node_2?.score, floor.node_3?.score]
+    .filter(v => v !== undefined && v !== null)
+    .map(Number)
+    .filter(Number.isFinite);
 
-// ─── 样式 ────────────────────────────────────────────
+  return scores.length ? scores.reduce((total, value) => total + value, 0).toLocaleString() + ' 分' : '暂无得分';
+}
+function Squad({ label, team, sr = false }: { label: string; team: Array<{ id: number; name?: string; icon?: string; level: number }>; sr?: boolean }) {
+  if (!team?.length) return null;
 
-const styles = {
-  card: {
-    padding: '24px',
-    background: 'linear-gradient(180deg, #f0ebe3 0%, #f5f6fb 40%)',
-    fontFamily: '"tttgbnumber", system-ui, sans-serif',
-    fontSize: '14px',
-    color: '#1e1f20'
-  },
-  header: {
-    background: 'linear-gradient(135deg, #e8d5b0, #d3bc8e)',
-    borderRadius: '12px 12px 0 0',
-    padding: '14px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-  },
-  body: {
-    background: '#fff',
-    borderRadius: '0 0 12px 12px',
-    padding: '16px 20px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  row: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '8px 0',
-    borderBottom: '1px solid #f0ede8'
-  },
-  label: {
-    color: '#6b5e4f',
-    fontSize: '13px'
-  },
-  value: {
-    fontWeight: 'bold' as const,
-    fontSize: '14px'
-  },
-  sectionTitle: {
-    fontSize: '13px',
-    color: '#9e8e7e',
-    borderBottom: '1px solid #f0ede8',
-    paddingBottom: '6px',
-    marginBottom: '8px',
-    marginTop: '12px'
-  },
-  floorRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '6px 0',
-    borderBottom: '1px solid #f8f6f2'
-  },
-  floorName: {
-    fontSize: '13px',
-    fontWeight: 'bold' as const,
-    color: '#4a3c2a'
-  },
-  stars: {
-    fontSize: '13px',
-    color: '#c6923a'
-  },
-  noData: {
-    textAlign: 'center' as const,
-    padding: '20px 0',
-    color: '#9e8e7e',
-    fontSize: '14px'
-  }
-};
-
-function StatRow({ label, value }: { label: string; value: string | number }) {
   return (
-    <div style={styles.row}>
-      <span style={styles.label}>{label}</span>
-      <span style={styles.value}>{value}</span>
+    <div className='row' style={{ marginTop: 12 }}>
+      <small style={{ flexShrink: 0 }}>{label}</small>
+      {team.map(a => (
+        <div key={a.id} className='row' style={{ gap: 4 }}>
+          <Portrait size={42} src={a.icon} fallback={sr ? SR_ICONS.avatar : UI_ICONS.role} />
+          <small className='cut'>{a.name || 'Lv.' + a.level}</small>
+        </div>
+      ))}
     </div>
   );
 }
-
-function StarDisplay({ count, max }: { count: number; max: number }) {
-  const filled = '★'.repeat(count);
-  const empty = '☆'.repeat(max - count);
+export default function SpiralAbyssCard({ data: d }: SpiralAbyssCardProps) {
+  const title = d.game === 'gs' ? '深境螺旋' : d.fiction ? '虚构叙事' : '忘却之庭';
 
   return (
-    <span style={styles.stars}>
-      {filled}
-      {empty}
-    </span>
-  );
-}
-
-// ─── 原神 ────────────────────────────────────────────
-
-function GsContent({ data }: { data: GsAbyssData }) {
-  const highFloors = data.floors.filter(f => f.index >= 9);
-
-  return (
-    <>
-      <StatRow label='最深抵达' value={data.max_floor} />
-      <StatRow label='总星数' value={`${data.total_star}★`} />
-      <StatRow label='战斗次数' value={`${data.total_win_times} / ${data.total_battle_times}`} />
-
-      {data.damage_rank.length > 0 && <StatRow label='最强一击' value={data.damage_rank[0].value.toLocaleString()} />}
-      {data.defeat_rank.length > 0 && <StatRow label='最多击破' value={data.defeat_rank[0].value.toLocaleString()} />}
-      {data.take_damage_rank.length > 0 && <StatRow label='最多承伤' value={data.take_damage_rank[0].value.toLocaleString()} />}
-
-      {highFloors.length > 0 && (
-        <>
-          <div style={styles.sectionTitle}>楼层详情</div>
-          {highFloors.map((floor, fi) => (
-            <div key={fi}>
-              <div style={styles.floorRow}>
-                <span style={styles.floorName}>第{floor.index}层</span>
-                <StarDisplay count={floor.star} max={floor.max_star} />
+    <RecordFrame game={d.game} title={title} uid={d.uid}>
+      <div className='battle'>
+        <h2>{d.previous ? '上期' : '本期'}战绩</h2>
+        {d.game === 'gs' ? (
+          <>
+            <Metrics
+              items={[
+                ['最深进度', d.max_floor || '—'],
+                ['渊星', d.total_star],
+                ['战斗次数', d.total_battle_times],
+                ['胜利次数', d.total_win_times]
+              ]}
+            />
+            {!!d.damage_rank?.length && (
+              <div className='box split' style={{ marginTop: 12 }}>
+                最高单次伤害<b className='accent'>{d.damage_rank[0].value.toLocaleString()}</b>
               </div>
-              {floor.levels.map((level, li) => (
-                <div key={li} style={{ padding: '3px 0 3px 16px', fontSize: '12px', color: '#6b5e4f', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>第{level.index}间</span>
-                  <StarDisplay count={level.star} max={level.max_star} />
+            )}
+            <h2>高层记录</h2>
+            <GridRows>
+              {d.floors
+                ?.filter(f => f.index >= 9)
+                .map(f => {
+                  const battles = f.levels?.filter(l => l.battles?.length).at(-1);
+
+                  return (
+                    <div key={f.index} className='box'>
+                      <div className='split'>
+                        <b>第 {f.index} 层</b>
+                        <b className='accent'>
+                          {f.star} / {f.max_star} ✦
+                        </b>
+                      </div>
+                      {!!f.levels?.length && (
+                        <div className='row' style={{ marginTop: 10 }}>
+                          {f.levels.map(l => (
+                            <small key={l.index}>
+                              第 {l.index} 间 {l.star} ★
+                            </small>
+                          ))}
+                        </div>
+                      )}
+                      {battles?.battles.map(b => (
+                        <Squad key={b.index} label={battles.index + ' 间 · ' + (b.index === 1 ? '上半' : '下半')} team={b.avatars} />
+                      ))}
+                    </div>
+                  );
+                })}
+            </GridRows>
+          </>
+        ) : !d.has_data && !d.all_floor_detail?.length ? (
+          <Empty>暂无挑战记录</Empty>
+        ) : (
+          <>
+            <Metrics
+              items={[
+                ['最高关卡', d.max_floor || '—'],
+                ['星数', d.star_num ?? d.total_stars],
+                ['挑战次数', d.battle_num ?? d.total_battles]
+              ]}
+            />
+            <h2>关卡详情</h2>
+            <GridRows>
+              {d.all_floor_detail?.map((floor, i) => (
+                <div key={i} className='box'>
+                  <div className='split'>
+                    <b>{floor.name}</b>
+                    <span className='accent'>
+                      {d.fiction ? fictionScore(floor) : floor.round_num + ' 轮'} {floor.star_num} ★
+                    </span>
+                  </div>
+                  <Squad label='上半' team={floor.node_1?.avatars} sr />
+                  <Squad label='下半' team={floor.node_2?.avatars} sr />
+                  {floor.node_3 && <Squad label='第三队' team={floor.node_3.avatars} sr />}
                 </div>
               ))}
-            </div>
-          ))}
-        </>
-      )}
-    </>
-  );
-}
-
-// ─── 星铁 ────────────────────────────────────────────
-
-function SrContent({ data }: { data: SrAbyssData }) {
-  if (!data.has_data) {
-    return <div style={styles.noData}>本期暂无挑战数据</div>;
-  }
-
-  return (
-    <>
-      <StatRow label='最深抵达' value={data.max_floor} />
-      <StatRow label='总星数' value={`${data.total_stars}★`} />
-      <StatRow label='战斗次数' value={data.total_battles} />
-
-      {data.all_floor_detail.length > 0 && (
-        <>
-          <div style={styles.sectionTitle}>楼层详情</div>
-          {data.all_floor_detail.map((floor, fi) => (
-            <div key={fi} style={styles.floorRow}>
-              <div>
-                <div style={styles.floorName}>{floor.name}</div>
-                <div style={{ fontSize: '11px', color: '#9e8e7e' }}>{floor.round_num}轮</div>
-              </div>
-              <StarDisplay count={floor.star_num} max={3} />
-            </div>
-          ))}
-        </>
-      )}
-    </>
-  );
-}
-
-// ─── 主组件 ──────────────────────────────────────────
-
-const TITLES: Record<string, { name: string; icon: string }> = {
-  gs: { name: '原神 · 深境螺旋', icon: UI_ICONS.abyss },
-  sr: { name: '星穹铁道 · 忘却之庭', icon: UI_ICONS.abyss }
-};
-
-export default function SpiralAbyssCard({ data }: SpiralAbyssCardProps) {
-  const info = TITLES[data.game];
-  const theme = getTheme(data.game);
-  const dateStr = formatDate();
-
-  return (
-    <HTML style={{ width: '600px' }}>
-      <div style={styles.card}>
-        <div style={{ ...styles.header, background: theme.gradient }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img src={info.icon} style={{ width: '24px', height: '24px' }} />
-            <span style={{ fontSize: '18px', fontWeight: 'bold', color: theme.headerText }}>{info.name}</span>
-          </div>
-          <span style={{ fontSize: '13px', color: theme.headerSub }}>UID {data.uid}</span>
-        </div>
-
-        <div style={styles.body}>
-          {data.game === 'gs' && <GsContent data={data} />}
-          {data.game === 'sr' && <SrContent data={data} />}
-        </div>
-
-        <div style={{ textAlign: 'right', padding: '8px 4px 0', fontSize: '11px', color: '#b0a89c' }}>{dateStr}</div>
+            </GridRows>
+          </>
+        )}
       </div>
-    </HTML>
+    </RecordFrame>
   );
+}
+function GridRows({ children }: { children: React.ReactNode }) {
+  return React.Children.count(children) ? <div className='grid'>{children}</div> : <Empty>暂无关卡明细</Empty>;
 }

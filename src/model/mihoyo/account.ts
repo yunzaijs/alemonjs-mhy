@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * 米游社账号服务
  * 管理用户 UID ↔ Cookie 绑定关系（基于 Redis）
@@ -5,7 +6,7 @@
 import { getIoRedis } from '@alemonjs/db';
 import { mihoyoKeys } from '../keys';
 import { buildCookieString, extractGameUids, parseCookieFields } from './cookie';
-import { fetchGameRoles, fetchUserFullInfo } from './mysApi';
+import { fetchGameRoles, fetchUserFullInfo, mysApiFetch } from './mysApi';
 import type { MihoyoGame } from './types';
 
 // ─── 常量 ────────────────────────────────────────────
@@ -39,50 +40,71 @@ export const getUserMainUid = async (userId: string, game: MihoyoGame): Promise<
   return uids[0] ?? null;
 };
 
-/**
- * 添加 UID 到用户绑定列表
- */
-export const addUserUid = async (userId: string, game: MihoyoGame, uid: string): Promise<void> => {
+// Redis 在同一个脚本里比较并写回，避免多个进程基于同一旧列表互相覆盖。
+// 保留原有 JSON 格式。空列表直接删除，只有实际写入才更新 TTL。
+const compareAndSetUids = `
+if (redis.call('GET', KEYS[1]) or '') ~= ARGV[1] then return 0 end
+if ARGV[2] == '' then
+  redis.call('DEL', KEYS[1])
+else
+  redis.call('SETEX', KEYS[1], ARGV[3], ARGV[2])
+end
+return 1
+`;
+
+async function updateUids(userId: string, game: MihoyoGame, change: (uids: string[]) => string[] | false) {
   const redis = getIoRedis();
   const key = mihoyoKeys.uidByUserAndGame(userId, game);
-  const uids = await getUserUids(userId, game);
 
-  if (uids.includes(uid)) {
-    return;
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const raw = await redis.get(key);
+    const uids: string[] = raw ? JSON.parse(raw) : [];
+    const next = change(uids);
+
+    if (next === false) return false;
+    if (next === uids) return true;
+    const written = await redis.eval(compareAndSetUids, 1, key, raw ?? '', next.length ? JSON.stringify(next) : '', String(UID_EXPIRY_SECONDS));
+
+    if (written === 1) return true;
   }
+  throw new Error('角色列表正在更新，请稍后重试');
+}
 
-  uids.push(uid);
-  await redis.setex(key, UID_EXPIRY_SECONDS, JSON.stringify(uids));
-};
+export function validGameUid(game: MihoyoGame, uid: string) {
+  return game === 'zzz' ? /^(?:[1-9]\d{7,8}|1\d{9})$/.test(uid) : /^(?:[1-9]\d{8}|1\d{9})$/.test(uid);
+}
+export async function addUserUid(userId: string, game: MihoyoGame, uid: string): Promise<void> {
+  await updateUids(userId, game, uids => (uids.includes(uid) ? uids : [...uids, uid]));
+}
 
-/**
- * 从用户绑定列表中移除 UID
- */
-export const removeUserUid = async (userId: string, game: MihoyoGame, uid: string): Promise<boolean> => {
-  const redis = getIoRedis();
-  const key = mihoyoKeys.uidByUserAndGame(userId, game);
-  const uids = await getUserUids(userId, game);
-  const index = uids.indexOf(uid);
+export function removeUserUid(userId: string, game: MihoyoGame, uid: string) {
+  return updateUids(userId, game, uids => (uids.includes(uid) ? uids.filter(id => id !== uid) : false));
+}
 
-  if (index < 0) {
-    return false;
-  }
+// 按序号操作必须与用户选择时的列表一致，不能误删重排后的其他角色。
+export function removeSelectedUid(userId: string, game: MihoyoGame, snapshot: string[], index?: number) {
+  const target = snapshot[(index ?? 1) - 1];
 
-  uids.splice(index, 1);
+  if (!target || (index === undefined && snapshot.length !== 1)) return Promise.resolve(false);
 
-  if (uids.length === 0) {
-    await redis.del(key);
-  } else {
-    await redis.setex(key, UID_EXPIRY_SECONDS, JSON.stringify(uids));
-  }
+  return updateUids(userId, game, uids =>
+    uids.length === snapshot.length && uids.every((id, i) => snapshot[i] === id) ? uids.filter(id => id !== target) : false
+  );
+}
 
-  return true;
-};
+export function switchUserUid(userId: string, game: MihoyoGame, uid: string) {
+  return updateUids(userId, game, uids => {
+    if (!uids.includes(uid)) return false;
+
+    return uids[0] === uid ? uids : [uid, ...uids.filter(id => id !== uid)];
+  });
+}
 
 // ─── Cookie 管理 ─────────────────────────────────────
 
 /** 存储在 Redis 中的 cookie 数据 */
 export interface StoredCookieData {
+  sessionId?: string;
   ck: string;
   ltuid: string;
   isV2: boolean;
@@ -120,16 +142,56 @@ const saveUserCookie = async (userId: string, data: StoredCookieData): Promise<v
 export const deleteUserCookie = async (userId: string): Promise<boolean> => {
   const redis = getIoRedis();
   const key = mihoyoKeys.cookieByUser(userId);
-  const existed = await redis.exists(key);
 
-  if (existed === 0) {
-    return false;
+  return (await redis.del(key)) > 0;
+};
+
+export interface CookieCheck {
+  game: MihoyoGame;
+  uid?: string;
+  bound?: boolean;
+  retcode?: number;
+  message?: string;
+}
+
+// 登录时获取的角色集合仅用于核对归属，实际选中的角色始终由 UID 列表决定。
+export async function checkCurrentRoles(userId: string) {
+  const cookie = await getUserCookie(userId);
+
+  if (!cookie) return { bound: false as const };
+  const checks: CookieCheck[] = [];
+
+  for (const game of ['gs', 'sr', 'zzz'] as const) {
+    const uid = await getUserMainUid(userId, game);
+
+    if (!uid) {
+      checks.push({ game, bound: false });
+      continue;
+    }
+    if (!cookie.uids?.[game]?.includes(uid)) {
+      checks.push({ game, uid, bound: false, message: '当前角色不在本次登录的角色列表中，请切换角色或重新登录。' });
+      continue;
+    }
+    const res = await mysApiFetch({ uid, game, cookie: cookie.ck, api: 'index', cached: false });
+    const code = res?.retcode;
+    const message =
+      code === 0
+        ? '正常'
+        : code === undefined
+          ? '请求失败'
+          : [-100, -10001, 10001].includes(code)
+            ? '登录已失效，请重新登录'
+            : code === 10101
+              ? '查询次数已用完'
+              : code === 1034
+                ? '需要验证码'
+                : '查询失败（' + code + '）';
+
+    checks.push({ game, uid, bound: true, ...(code === undefined ? {} : { retcode: code }), message });
   }
 
-  await redis.del(key);
-
-  return true;
-};
+  return { bound: true as const, checks };
+}
 
 // ─── 绑定流程 ────────────────────────────────────────
 
@@ -192,6 +254,7 @@ export const bindUserCookie = async (userId: string, rawCookie: string): Promise
 
   // 5. 存储 cookie 数据
   const storeData: StoredCookieData = {
+    sessionId: randomUUID(),
     ck: cookieResult.ck,
     ltuid: finalLtuid,
     isV2: cookieResult.isV2,
@@ -206,8 +269,6 @@ export const bindUserCookie = async (userId: string, rawCookie: string): Promise
       await addUserUid(userId, game, uid);
     }
   }
-
-  logger.mark(`[米游社绑定] 用户 ${userId} 绑定成功 [ltuid:${finalLtuid}]`);
 
   return {
     success: true,

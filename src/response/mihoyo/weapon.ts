@@ -1,31 +1,12 @@
+import { sendCard, gameHelp, type CardButton, paging } from './cardReply';
 /**
  * 武器查询
  * 命令: #武器 / #五星武器 / #四星武器
  */
-import WeaponCard from '@src/img/views/WeaponCard.js';
+import WeaponCard, { weaponPage, type WeaponCardData } from '@src/img/views/WeaponCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-
-interface CharacterListData {
-  avatars: Array<{
-    id: number;
-    name: string;
-    rarity: number;
-    level: number;
-    weapon: {
-      id: number;
-      name: string;
-      icon: string;
-      type_name: string;
-      rarity: number;
-      level: number;
-      affix_level: number;
-    };
-  }>;
-}
-
-// ─── 入口 ────────────────────────────────────────────
 
 export default async (e: EventsEnum) => {
   const event = createEvent({
@@ -33,7 +14,6 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
   const userId = event.UserId;
   const text = e.MessageText ?? '';
 
@@ -44,21 +24,15 @@ export default async (e: EventsEnum) => {
     body: {}
   });
 
-  const format = Format.create();
+  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp('gs')]], `[武器] ${result.message}`);
 
-  if (!result.success) {
-    const md = Format.createMarkdown();
+  const cardData: WeaponCardData = { uid: result.uid ?? '', avatars: result.data.avatars ?? [], filterText: text };
+  const page = weaponPage(cardData);
+  const command = '/原神' + (page.rarity === 5 ? '五星' : page.rarity === 4 ? '四星' : '') + '武器';
+  const rows: CardButton[][] = [
+    paging(command, page),
+    [['全部', '/原神武器'], ['五星', '/原神五星武器'], ['四星', '/原神四星武器'], ['角色', '/原神角色'], gameHelp('gs')]
+  ];
 
-    md.addText(`[武器] ${result.message}`);
-    format.addMarkdown(md);
-  } else {
-    const data = result.data as CharacterListData;
-    const img = await renderComponentIsHtmlToBuffer(WeaponCard, {
-      data: { uid: result.uid ?? '', avatars: data.avatars, filterText: text }
-    });
-
-    format.addImage(img);
-  }
-
-  void message.send({ format });
+  await sendCard(event, renderComponentIsHtmlToBuffer(WeaponCard, { data: cardData }), rows);
 };

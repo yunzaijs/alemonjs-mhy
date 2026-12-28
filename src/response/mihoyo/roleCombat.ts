@@ -1,10 +1,11 @@
+import { sendCard, gameHelp, type CardButton } from './cardReply';
 /**
  * 幻想真境剧诗
  * 命令: #剧诗 / #幻想真境剧诗
  */
 import RoleCombatCard, { type RoleCombatData } from '@src/img/views/RoleCombatCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 // ─── 入口 ────────────────────────────────────────────
@@ -15,7 +16,6 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
   const userId = event.UserId;
 
   const result = await queryMihoyoApi({
@@ -25,19 +25,10 @@ export default async (e: EventsEnum) => {
     query: { need_detail: true }
   });
 
-  const format = Format.create();
+  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp('gs')]], `[剧诗] ${result.message}`);
 
-  if (!result.success) {
-    const md = Format.createMarkdown();
+  const cardData = { ...result.data, uid: result.uid ?? '' } as RoleCombatData;
+  const rows: CardButton[][] = [[['深境螺旋', '/原神深渊'], ['角色', '/原神角色'], gameHelp('gs')]];
 
-    md.addText(`[剧诗] ${result.message}`);
-    format.addMarkdown(md);
-  } else {
-    const cardData = { ...result.data, uid: result.uid ?? '' } as RoleCombatData;
-    const img = await renderComponentIsHtmlToBuffer(RoleCombatCard, { data: cardData });
-
-    format.addImage(img);
-  }
-
-  void message.send({ format });
+  await sendCard(event, renderComponentIsHtmlToBuffer(RoleCombatCard, { data: cardData }), rows);
 };

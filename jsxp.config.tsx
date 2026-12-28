@@ -1,16 +1,18 @@
 import { defineConfig } from 'jsxp';
-// 自动批量引入 views 下所有 json 和 html 组件
 import CkHelpCard from '@src/img/views/CkHelpCard';
 import MihoyoHelp from '@src/img/views/MihoyoHelp';
+import { ServiceGuide } from '@src/img/views/ServiceHelp';
 import React from 'react';
 
 export default defineConfig({
   routes: {
-    '/mihoyo-help': {
-      component: <MihoyoHelp />
-    },
-    '/ck-help': {
-      component: <CkHelpCard />
-    }
+    '/mihoyo-help': { component: <MihoyoHelp data={{ game: 'hub' }} /> },
+    '/gs-help': { component: <MihoyoHelp data={{ game: 'gs' }} /> },
+    '/gs-full-help': { component: <MihoyoHelp data={{ game: 'gs', full: true }} /> },
+    '/sr-help': { component: <MihoyoHelp data={{ game: 'sr' }} /> },
+    '/zzz-help': { component: <MihoyoHelp data={{ game: 'zzz' }} /> },
+    '/account-help': { component: <MihoyoHelp data={{ game: 'mhy' }} /> },
+    '/ck-help': { component: <CkHelpCard /> },
+    '/pay-help': { component: <ServiceGuide kind='pay' /> }
   }
 });

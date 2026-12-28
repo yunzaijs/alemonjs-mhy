@@ -1,3 +1,4 @@
+import { uidEval } from './uid-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Expose, logger } from 'alemonjs';
@@ -10,6 +11,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
   const store = new Map();
   globalThis.logger = logger;
   globalThis.ioRedis = {
+    eval: uidEval(store),
     get: async key => store.get(key) ?? null,
     setex: async (key, _ttl, value) => {
       store.set(key, value);
@@ -19,6 +21,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     del: async key => Number(store.delete(key))
   };
   const requests = [];
+  let queryGate;
   let qrState = 'Scanned';
   let qrFetchGate;
   let failQrFetch = false;
@@ -30,9 +33,10 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
       if (qrFetchGate) await qrFetchGate;
       if (failQrFetch) throw new Error('fixture network failure');
       data = { url: 'https://example.test/qr?ticket=PRIVATE_TICKET' };
-    } else if (url.pathname.endsWith('/qrcode/query'))
+    } else if (url.pathname.endsWith('/qrcode/query')) {
+      if (queryGate) await queryGate;
       data = { stat: qrState, ...(qrState === 'Confirmed' ? { payload: { raw: JSON.stringify({ uid: '1', token: 'PRIVATE_GAME_TOKEN' }) } } : {}) };
-    else if (url.pathname.endsWith('/getTokenByGameToken')) data = { token: { token: 'PRIVATE_STOKEN' }, user_info: { aid: '1', mid: 'PRIVATE_MID' } };
+    } else if (url.pathname.endsWith('/getTokenByGameToken')) data = { token: { token: 'PRIVATE_STOKEN' }, user_info: { aid: '1', mid: 'PRIVATE_MID' } };
     else if (url.pathname.endsWith('/getCookieAccountInfoByGameToken')) data = { cookie_token: 'PRIVATE_COOKIE' };
     else if (url.pathname.endsWith('/getLTokenBySToken')) data = { ltoken: 'PRIVATE_LTOKEN' };
     else if (url.pathname.includes('getUserGameRolesByCookie'))
@@ -69,6 +73,12 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     await call('bind_uid', { game: 'gs', uid: '100000001' });
     await call('bind_uid', { game: 'gs', uid: '100000002' });
     assert.equal((await call('get_all_uids')).gs.length, 2);
+    assert.equal((await call('switch_uid', { game: 'gs', uid: '100000003' })).success, false);
+    assert.equal((await call('switch_uid', { game: 'gs', uid: '100000002' })).success, true);
+    assert.deepEqual((await call('get_uids', { game: 'gs' })).uids, ['100000002', '100000001']);
+    await call('switch_uid', { game: 'gs', uid: '100000001' });
+    assert.equal((await call('delete_uid_by_index', { game: 'gs' })).success, false);
+    assert.deepEqual((await call('get_uids', { game: 'gs' })).uids, ['100000001', '100000002']);
     await call('delete_uid_by_index', { game: 'gs', index: 1 });
     assert.deepEqual((await call('get_uids', { game: 'gs' })).uids, ['100000002']);
     assert.equal((await call('get_cookie_status')).bound, false);
@@ -77,6 +87,14 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     assert.equal((await call('get_cookie_status')).bound, true);
     assert.equal((await call('get_stoken_status')).bound, true);
     assert.equal((await call('check_cookie')).checks[0].retcode, 0);
+    await call('bind_uid', { game: 'gs', uid: '100000003' });
+    await call('switch_uid', { game: 'gs', uid: '100000003' });
+    const unverified = (await call('check_cookie')).checks[0];
+    assert.equal(unverified.uid, '100000003');
+    assert.equal(unverified.bound, false);
+    assert.equal(unverified.retcode, undefined);
+    await call('delete_uid', { game: 'gs', uid: '100000003' });
+    assert.equal((await call('check_cookie')).checks[0].uid, '100000002');
     assert.equal((await call('get_news', { game: 'gs', index: 1 })).post.post.subject, '公告');
     assert.deepEqual((await call('get_exchange_codes', { game: 'gs' })).codes, ['CODE123']);
     assert.ok((await call('use_exchange_code', { game: 'gs', code: 'CODE123' })).includes('兑换成功'));
@@ -87,6 +105,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     assert.ok(started.qrDataUrl.startsWith('data:image/png;base64,'));
     assert.equal((await call('poll_login', {}, 'other')).status, 'expired');
     assert.equal((await call('poll_login')).status, 'Scanned');
+    assert.deepEqual(await call('start_login'), { status: 'Scanned' });
     qrState = 'Expired';
     assert.equal((await call('poll_login')).status, 'Expired');
     assert.equal(store.has(keys.qrLoginLock('user')), false);
@@ -95,6 +114,23 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     assert.equal((await call('poll_login')).status, 'expired');
     await call('start_login');
     qrState = 'Confirmed';
+    let releaseQuery;
+    queryGate = new Promise(resolve => {
+      releaseQuery = resolve;
+    });
+    const beforeQuery = requests.length;
+    const stale = call('poll_login');
+    for (let i = 0; i < 50 && requests.length === beforeQuery; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.ok(requests.at(-1).url.pathname.endsWith('/qrcode/query'));
+    await call('cancel_login');
+    await call('start_login');
+    const fresh = store.get(keys.qrLoginLock('user'));
+    const requestCount = requests.length;
+    releaseQuery();
+    assert.equal((await stale).status, 'cancelled');
+    assert.equal(requests.length, requestCount);
+    assert.equal(store.get(keys.qrLoginLock('user')), fresh);
+    queryGate = undefined;
     const confirmed = await call('poll_login');
     assert.equal(confirmed.status, 'Confirmed');
     assert.equal(store.has(keys.qrLoginLock('user')), false);
@@ -134,6 +170,10 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     await call('cancel_login');
     // Verify the resolved cross-year month actually reaches the HTTP request through Expose.
     store.set(keys.uidByUserAndGame('user', 'sr'), JSON.stringify(['800000001']));
+    assert.equal((await call('get_pure_fiction', { game: 'sr', scheduleType: 2 })).success, true);
+    const story = requests.findLast(item => item.url.pathname.endsWith('/challenge_story'));
+    assert.equal(story.url.searchParams.get('schedule_type'), '2');
+    assert.equal(story.url.searchParams.get('need_all'), 'true');
     t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 0, 15) });
     try {
       const ledger = await call('get_ledger', { game: 'sr', month: 12 });

@@ -1,8 +1,10 @@
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
-import { fetchAndSavePayData, formatPayData } from '@src/model/mihoyo/payLog';
-import { getIoRedis } from '@alemonjs/db';
-import { mihoyoKeys } from '@src/model/keys';
-import { getUserMainUid } from '@src/model/mihoyo/account';
+import { sendCard } from './cardReply';
+import { sendResult } from './resultReply';
+import { sendHelp } from './helpReply';
+import { ServiceGuide } from '@src/img/views/ServiceHelp';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { createEvent, EventsEnum } from 'alemonjs';
+import { formatPayData, parsePayLink, readPayLog, updatePayLog } from '@src/model/mihoyo/payLog';
 import type { PayLogData } from '@src/model/mihoyo/payLog';
 export default async (e: EventsEnum) => {
   const event = createEvent({
@@ -10,117 +12,51 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
   const userId = event.UserId;
   const text = e.MessageText ?? '';
-  const redis = getIoRedis();
-
-  const sendText = (content: string) => {
-    const md = Format.createMarkdown();
-
-    md.addText(content);
-
-    const format = Format.create();
-
-    format.addMarkdown(md);
-    void message.send({ format });
-  };
 
   // ── 帮助命令 ──
-  if (/帮助/.test(text)) {
-    sendText(
+  if (/帮助$/.test(text)) {
+    const img = await renderComponentIsHtmlToBuffer(ServiceGuide, { kind: 'pay' }).catch(() => false);
+
+    await sendHelp(event, 'pay', img);
+
+    return;
+  }
+
+  if (e.name !== 'private.message.create')
+    return sendCard(event, false, [[['充值教程', '/米游社充值记录帮助']]], '充值记录仅支持私聊，请勿在群中发送客服链接。');
+  const showBill = (data: PayLogData) =>
+    sendResult(event, 'mhy', '充值记录 · 授权链接角色', formatPayData(data), [
       [
-        '【充值记录 使用帮助】',
-        '',
-        '1. 在米游社App中进入客服页面',
-        '2. 复制页面链接(包含authkey)',
-        '3. 私聊发送该链接',
-        '4. 发送 /米游社充值记录 查看统计',
-        '',
-        '安卓教程: https://b23.tv/K5qfLad'
-      ].join('\n')
+        ['更新记录', '/米游社更新充值记录'],
+        ['账号中心', '/米游社帮助']
+      ]
+    ]);
+  const hint = (msg: string) =>
+    sendCard(
+      event,
+      false,
+      [
+        [
+          ['充值教程', '/米游社充值记录帮助'],
+          ['账号中心', '/米游社帮助']
+        ]
+      ],
+      msg
     );
+  const importing = text.includes('authkey=');
+  const key = importing ? parsePayLink(text) : undefined;
 
-    return;
+  if (key === null) return hint('客服链接无效，请重新复制完整链接。');
+  if (!importing && !text.includes('更新')) {
+    const data = await readPayLog(userId);
+
+    return data ? showBill(data) : hint('暂无充值数据，请先在私聊导入客服链接。');
   }
+  const result = await updatePayLog(userId, key);
 
-  // ── 处理 authkey 链接 ──
-  if (/authkey=/.test(text)) {
-    const match = text.match(/authkey=([^&\s\u4e00-\u9fa5]+)/);
+  if ('message' in result) return hint(result.message ?? '请重新导入客服链接。');
 
-    if (!match) {
-      sendText('链接无效，未找到authkey，请重新发送');
-
-      return;
-    }
-
-    const authkey = decodeURIComponent(match[1]);
-
-    sendText('正在获取充值数据，可能需要30秒...');
-
-    const payData = await fetchAndSavePayData(authkey, userId, sendText);
-
-    if (payData) {
-      sendText(formatPayData(payData));
-    }
-
-    return;
-  }
-
-  // ── 更新命令 ──
-  if (/更新/.test(text)) {
-    const uid = await getUserMainUid(userId, 'gs');
-
-    if (uid) {
-      const savedKey = await redis.get(mihoyoKeys.authKeyByUser(userId));
-
-      if (savedKey) {
-        sendText('正在更新充值数据...');
-
-        const payData = await fetchAndSavePayData(savedKey, userId, sendText);
-
-        if (payData) {
-          sendText(formatPayData(payData));
-        }
-
-        return;
-      }
-    }
-
-    sendText('请先私聊发送米游社客服页面链接\n可发送 /米游社充值记录帮助 查看教程');
-
-    return;
-  }
-
-  // ── 查看记录 ──
-  const cached = await redis.get(mihoyoKeys.payLogByUser(userId));
-
-  if (cached) {
-    const payData = JSON.parse(cached) as PayLogData;
-
-    sendText(formatPayData(payData) + '\n\n发送 #更新充值记录 可刷新数据');
-
-    return;
-  }
-
-  // 尝试使用已有 authkey
-  const uid = await getUserMainUid(userId, 'gs');
-
-  if (uid) {
-    const savedKey = await redis.get(mihoyoKeys.authKeyByUser(userId));
-
-    if (savedKey) {
-      sendText('正在获取充值数据...');
-
-      const payData = await fetchAndSavePayData(savedKey, userId, sendText);
-
-      if (payData) {
-        sendText(formatPayData(payData));
-
-        return;
-      }
-    }
-  }
-
-  sendText('暂无充值数据，请私聊发送米游社客服页面链接\n可发送 /米游社充值记录帮助 查看教程');
+  return result.data ? showBill(result.data) : hint(result.errors.join('\n') || '暂时无法获取账单，请稍后重试。');
 };

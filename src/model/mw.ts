@@ -1,20 +1,15 @@
+import { gameCommand, gameNames } from '@src/constants/mihoyo';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 
 // ─── 游戏类型检测 ────────────────────────────────────
 
-const SR_REG = /星铁|星穹铁道|崩铁|崩坏星穹铁道/;
-const ZZZ_REG = /绝区零|zzz/i;
+const sr = new RegExp('^' + gameNames.sr + '$', 'i');
+const zzz = new RegExp('^' + gameNames.zzz + '$', 'i');
 
 export const resolveGame = (text: string): MihoyoGame => {
-  if (SR_REG.test(text)) {
-    return 'sr';
-  }
+  const name = gameCommand.exec(text)?.[1] ?? text;
 
-  if (ZZZ_REG.test(text)) {
-    return 'zzz';
-  }
-
-  return 'gs';
+  return sr.test(name) ? 'sr' : zzz.test(name) ? 'zzz' : 'gs';
 };
 
 // ─── Mihoyo 挂载数据（纯可序列化对象） ──────────────

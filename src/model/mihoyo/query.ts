@@ -59,7 +59,7 @@ export const queryMihoyoApi = async (params: {
   if (!cookieData) {
     return {
       success: false,
-      message: '尚未绑定Cookie，请先发送Cookie进行绑定'
+      message: '尚未绑定 Cookie，请私聊发送 /米游社扫码登录。'
     };
   }
 
@@ -77,6 +77,8 @@ export const queryMihoyoApi = async (params: {
   const res = await mysApiFetch({
     uid,
     cookie: cookieData.ck,
+    userId,
+    sessionId: cookieData.sessionId,
     api,
     game,
     query,

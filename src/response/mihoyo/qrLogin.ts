@@ -1,33 +1,20 @@
 /**
  * 扫码登录 响应处理
- * 命令: #扫码登录 / #二维码登录
+ * 命令: /米游社扫码登录 / /米游社扫码状态 / /米游社取消扫码
  */
 import QrLoginCard, { type QrStatus } from '@src/img/views/QrLoginCard';
-import { addUserUid, bindUserCookie } from '@src/model/mihoyo/account';
-import {
-  clearQrSession,
-  fetchTokenByGameToken,
-  getQrSession,
-  qrCodeFetch,
-  qrCodeQuery,
-  saveUserStoken,
-  setQrSession,
-  type StokenData
-} from '@src/model/mihoyo/stoken';
+import { startLogin, cancelLogin, pollLogin } from '@src/model/mihoyo/exposeLogin';
+import { getQrSession } from '@src/model/mihoyo/stoken';
+import { ExposeError } from 'alemonjs';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
-import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { createEvent, EventsEnum } from 'alemonjs';
+import { sendCard, type CardEvent, type CardButton } from './cardReply';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-import QRCode from 'qrcode';
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = 60;
+const watchers = new Map<string, string>();
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-const QR_OPTIONS: QRCode.QRCodeToDataURLOptions = {
-  width: 300,
-  margin: 2,
-  color: { dark: '#4a3a20', light: '#ffffff' }
-};
 
 const gameNames: Record<MihoyoGame, string> = {
   gs: '原神',
@@ -35,39 +22,36 @@ const gameNames: Record<MihoyoGame, string> = {
   zzz: '绝区零'
 };
 
-const randomDeviceId = (len: number): string => {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let result = '';
-
-  for (let i = 0; i < len; i++) {
-    result += chars[Math.floor(Math.random() * chars.length)];
-  }
-
-  return result;
-};
-
 /** 渲染扫码卡片并发送图片 */
-const sendQrCard = async (message: ReturnType<typeof useMessage>[0], qrDataUrl: string, status: QrStatus, uidLines?: string[]) => {
-  const img = await renderComponentIsHtmlToBuffer(
-    QrLoginCard,
-    {
-      data: { qrDataUrl, status, uidLines }
-    },
-    {}
-  );
+const sendQrCard = async (event: CardEvent, qrDataUrl: string, status: QrStatus, uidLines?: string[]) => {
+  const rows: CardButton[][] = [
+    [
+      ['账号中心', '/米游社帮助'],
+      ['游戏导航', '/米哈游帮助']
+    ]
+  ];
 
-  const format = Format.create();
+  if (status === 'waiting' || status === 'scanned')
+    rows.unshift([
+      ['扫码状态', '/米游社扫码状态'],
+      ['取消扫码', '/米游社取消扫码']
+    ]);
+  if (status === 'expired' || status === 'error') rows.unshift([['重新登录', '/米游社扫码登录']]);
+  if (status === 'confirmed')
+    rows.unshift([
+      ['原神', '/原神帮助'],
+      ['星铁', '/星铁帮助'],
+      ['绝区零', '/绝区零帮助']
+    ]);
+  const fallback = {
+    confirmed: '扫码登录成功',
+    scanned: '请在手机上确认登录',
+    expired: '扫码会话已过期，请重新登录。',
+    error: '登录失败，请重新发送 /米游社扫码登录',
+    waiting: '二维码加载失败，请重新发送 /米游社扫码登录'
+  }[status];
 
-  if (typeof img === 'boolean') {
-    const md = Format.createMarkdown();
-
-    md.addText(status === 'confirmed' ? '扫码登录成功！' : '图片渲染失败');
-    format.addMarkdown(md);
-  } else {
-    format.addImage(img);
-  }
-
-  void message.send({ format });
+  await sendCard(event, renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines } }), rows, fallback);
 };
 
 export default async (e: EventsEnum) => {
@@ -76,117 +60,76 @@ export default async (e: EventsEnum) => {
     selects: ['message.create', 'private.message.create']
   });
 
-  const [message] = useMessage(event);
+  if (event.name !== 'private.message.create') {
+    await sendCard(event, false, [[['登录教程', '/米游社ck帮助']]], '为了保护账号，请私聊机器人发送 /米游社扫码登录。');
+
+    return;
+  }
   const userId = event.UserId;
 
-  // 检查是否有未过期的 QR 会话，有则直接重发缓存的二维码
-  const cached = await getQrSession(userId);
-
-  if (cached) {
-    await sendQrCard(message, cached.qrDataUrl, 'waiting');
-
-    return;
-  }
-
-  // 生成设备 ID 并请求二维码
-  const device = randomDeviceId(64);
-  const qrResult = await qrCodeFetch(device);
-
-  if (!qrResult) {
-    await sendQrCard(message, '', 'error');
-
-    return;
-  }
-
-  // 生成二维码 DataURL 并发送图片卡
-  const qrDataUrl = await QRCode.toDataURL(qrResult.url, QR_OPTIONS);
-
-  await sendQrCard(message, qrDataUrl, 'waiting');
-
-  // 缓存 QR 会话
-  await setQrSession(userId, { device, ticket: qrResult.ticket, qrDataUrl });
-
-  // 轮询二维码扫描状态
-  let hasNotifiedScan = false;
+  const links: CardButton[][] = [
+    [
+      ['重新登录', '/米游社扫码登录'],
+      ['账号中心', '/米游社帮助']
+    ]
+  ];
 
   try {
-    for (let i = 0; i < MAX_POLLS; i++) {
-      await sleep(POLL_INTERVAL_MS);
+    if (e.MessageText === '/米游社取消扫码') {
+      const device = watchers.get(userId);
 
-      const status = await qrCodeQuery(device, qrResult.ticket);
+      await cancelLogin(userId);
+      if (watchers.get(userId) === device) watchers.delete(userId);
 
-      if (!status) {
-        continue;
-      }
-
-      if (status.stat === 'Scanned' && !hasNotifiedScan) {
-        hasNotifiedScan = true;
-        await sendQrCard(message, qrDataUrl, 'scanned');
-      }
-
-      if (status.stat === 'Confirmed' && status.raw) {
-        // 扫码成功，通过 game_token 获取 stoken 和 cookie
-        const tokens = await fetchTokenByGameToken(status.raw.uid, status.raw.token);
-
-        if (!tokens) {
-          await sendQrCard(message, qrDataUrl, 'error');
-
-          return;
-        }
-
-        // 构建 cookie 并绑定
-        const fullCookie = `ltoken=${tokens.ltoken};ltuid=${tokens.stuid};cookie_token=${tokens.cookieToken};account_id=${tokens.stuid};`;
-        const ckResult = await bindUserCookie(userId, fullCookie);
-
-        // 保存 stoken
-        const mainUid = ckResult.uids ? (ckResult.uids.gs[0] ?? ckResult.uids.sr[0] ?? ckResult.uids.zzz[0] ?? '') : '';
-
-        const stData: StokenData = {
-          stuid: tokens.stuid,
-          stoken: tokens.stoken,
-          ltoken: tokens.ltoken,
-          mid: tokens.mid,
-          uid: mainUid,
-          userId
-        };
-
-        await saveUserStoken(userId, stData);
-
-        // 同步 UID
-        if (ckResult.uids) {
-          for (const game of ['gs', 'sr', 'zzz'] as MihoyoGame[]) {
-            for (const uid of ckResult.uids[game]) {
-              await addUserUid(userId, game, uid);
-            }
-          }
-        }
-
-        // 发送结果图片
-        const uidLines: string[] = [];
-
-        if (ckResult.uids) {
-          for (const game of ['gs', 'sr', 'zzz'] as MihoyoGame[]) {
-            if (ckResult.uids[game].length > 0) {
-              uidLines.push(`【${gameNames[game]}】: ${ckResult.uids[game].join(', ')}`);
-            }
-          }
-        }
-
-        await sendQrCard(message, qrDataUrl, 'confirmed', uidLines);
-
-        logger.mark(`[扫码登录] 用户 ${userId} 登录成功 [stuid:${tokens.stuid}]`);
-
-        return;
-      }
-
-      if (status.stat === 'Expired') {
-        break;
-      }
+      return sendCard(event, false, links, '扫码会话已关闭。');
     }
+    const statusOnly = e.MessageText === '/米游社扫码状态';
+    const session = statusOnly ? await getQrSession(userId) : await startLogin(userId);
 
-    // 超时
-    await sendQrCard(message, qrDataUrl, 'expired');
-  } finally {
-    await clearQrSession(userId);
+    if (!session) return sendQrCard(event, '', statusOnly ? 'expired' : 'error');
+    if (session.phase === 'starting' || session.phase === 'confirming')
+      return sendCard(event, false, [[['扫码状态', '/米游社扫码状态']]], '登录正在处理中，请稍后查看。');
+    let scanned = session.phase === 'scanned';
+
+    await sendQrCard(event, scanned ? '' : session.qrDataUrl, scanned ? 'scanned' : 'waiting');
+    if (statusOnly || !session.device || !session.ticket || watchers.get(userId) === session.device) return;
+    watchers.set(userId, session.device);
+    try {
+      for (let i = 0; i < MAX_POLLS; i++) {
+        await sleep(POLL_INTERVAL_MS);
+        if (watchers.get(userId) !== session.device) return;
+        const result = await pollLogin(userId, session);
+
+        if (result.status === 'cancelled') return;
+        if (result.status === 'error') {
+          if (result.retry) continue;
+
+          return sendQrCard(event, '', 'error');
+        }
+        if (result.status === 'expired' || result.status === 'Expired') return sendQrCard(event, '', 'expired');
+        if (result.status === 'Scanned' && !scanned) {
+          scanned = true;
+          await sendQrCard(event, '', 'scanned');
+        }
+        if (result.status === 'Confirmed') {
+          const lines: string[] = [];
+
+          for (const game of ['gs', 'sr', 'zzz'] as const) {
+            const ids = result.uids?.[game];
+
+            if (ids?.length) lines.push(gameNames[game] + ' · ' + ids.join(', '));
+          }
+
+          return sendQrCard(event, '', 'confirmed', lines);
+        }
+      }
+
+      return sendQrCard(event, '', 'expired');
+    } finally {
+      if (watchers.get(userId) === session.device) watchers.delete(userId);
+    }
+  } catch (error) {
+    if (error instanceof ExposeError) return sendCard(event, false, [[['扫码状态', '/米游社扫码状态']]], '登录正在处理中，请稍后查看。');
+    throw error;
   }
 };

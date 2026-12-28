@@ -1,7 +1,7 @@
 import { resolveLedgerMonth, formatLedgerMonth } from '../model/mihoyo/ledger';
 import { extraActions } from './extra';
 import { Expose, ExposeError, type ExposeValueSchema } from 'alemonjs';
-import { addUserUid, removeUserUid, getUserUids, bindUserCookie, deleteUserCookie } from '../model/mihoyo/account';
+import { addUserUid, validGameUid, switchUserUid, removeUserUid, getUserUids, bindUserCookie, deleteUserCookie } from '../model/mihoyo/account';
 import { bindStoken, deleteUserStoken } from '../model/mihoyo/stoken';
 import { queryMihoyoApi } from '../model/mihoyo/query';
 import { performGameSign, performBbsSign } from '../model/mihoyo/sign';
@@ -33,14 +33,14 @@ function queryAction(description: string, api: string, games: string[], extra: R
         game: input.game,
         api,
         query:
-          api === 'spiralAbyss'
-            ? { schedule_type: input.scheduleType ?? 1 }
+          api === 'spiralAbyss' || api === 'pureFiction'
+            ? { schedule_type: input.scheduleType ?? 1, ...(input.game === 'sr' ? { need_all: true } : {}) }
             : api === 'roleCombat'
               ? { need_detail: true }
               : api === 'ys_ledger'
                 ? { month: formatLedgerMonth(period!, input.game) }
                 : undefined,
-        cached: api !== 'ys_ledger',
+        cached: !['ys_ledger', 'dailyNote', 'spiralAbyss', 'pureFiction'].includes(api),
         body: api === 'character' && input.game === 'gs' ? {} : undefined
       });
 
@@ -75,12 +75,24 @@ export const mhyExpose = Expose.create().provide({
       uidInput,
       resultSchema,
       async (input, userId) => {
-        if (!/^\d{8,10}$/.test(input.uid)) {
-          throw new ExposeError('INVALID_INPUT', 'UID必须为8至10位数字');
+        if (!validGameUid(input.game, input.uid)) {
+          throw new ExposeError('INVALID_INPUT', '请输入该游戏有效的完整 UID');
         }
         await addUserUid(userId, input.game, input.uid);
 
         return { success: true, message: 'UID已绑定' };
+      },
+      'write'
+    ),
+    switch_uid: action<UidInput, { success: boolean; message: string }>(
+      '将本人已绑定的指定游戏 UID 设为当前角色',
+      uidInput,
+      resultSchema,
+      async (input, userId) => {
+        if (!/^\d{8,10}$/.test(input.uid)) throw new ExposeError('INVALID_INPUT', 'UID必须为8至10位数字');
+        const success = await switchUserUid(userId, input.game, input.uid);
+
+        return { success, message: success ? '已切换角色' : 'UID未绑定' };
       },
       'write'
     ),
@@ -131,18 +143,20 @@ export const mhyExpose = Expose.create().provide({
 
         return { success, message: success ? 'Cookie已删除' : '尚未绑定Cookie' };
       },
-      'write'
+      'write',
+      true
     ),
     delete_stoken: action(
       '删除当前用户 Stoken',
       object({}),
       resultSchema,
       async (_input, userId) => {
-        await deleteUserStoken(userId);
+        const success = await deleteUserStoken(userId);
 
-        return { success: true, message: 'Stoken已清除' };
+        return { success, message: success ? 'Stoken已清除' : '尚未绑定 Stoken' };
       },
-      'write'
+      'write',
+      true
     ),
     get_daily_note: queryAction('查询实时便笺', 'dailyNote', ['gs', 'sr', 'zzz']),
     get_player_index: queryAction('查询玩家总览（含探索数据）', 'index', ['gs', 'sr', 'zzz']),
@@ -150,6 +164,7 @@ export const mhyExpose = Expose.create().provide({
     get_spiral_abyss: queryAction('查询深渊/混沌回忆', 'spiralAbyss', ['gs', 'sr'], {
       scheduleType: { type: 'integer', minimum: 1, maximum: 2 }
     }),
+    get_pure_fiction: queryAction('查询星铁虚构叙事', 'pureFiction', ['sr'], { scheduleType: { type: 'integer', minimum: 1, maximum: 2 } }),
     get_role_combat: queryAction('查询幻想真境剧诗', 'roleCombat', ['gs']),
     get_ledger: queryAction('查询原石/星琼月度札记', 'ys_ledger', ['gs', 'sr'], {
       month: { type: 'integer', minimum: 1, maximum: 12 }

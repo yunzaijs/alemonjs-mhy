@@ -99,15 +99,8 @@ export const saveUserStoken = async (userId: string, data: StokenData): Promise<
 export const deleteUserStoken = async (userId: string): Promise<boolean> => {
   const redis = getIoRedis();
   const key = mihoyoKeys.stokenByUser(userId);
-  const existed = await redis.exists(key);
 
-  if (existed === 0) {
-    return false;
-  }
-
-  await redis.del(key);
-
-  return true;
+  return (await redis.del(key)) > 0;
 };
 
 // ─── 构建 stoken cookie ─────────────────────────────
@@ -306,8 +299,6 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
       }
     }
 
-    logger.mark(`[stoken绑定] 用户 ${userId} 绑定成功 [stuid:${stuid}]`);
-
     return { success: true, message: 'stoken绑定成功', uids: retryResult.uids };
   }
 
@@ -323,8 +314,6 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
       await addUserUid(userId, game, uid);
     }
   }
-
-  logger.mark(`[stoken绑定] 用户 ${userId} 绑定成功 [stuid:${stuid}]`);
 
   return { success: true, message: 'stoken绑定成功', uids: result.uids };
 };
@@ -370,7 +359,13 @@ export const qrCodeQuery = async (device: string, ticket: string): Promise<{ sta
   let raw: { uid: string; token: string } | undefined;
 
   if (stat === 'Confirmed' && res.data.payload?.raw) {
-    raw = JSON.parse(res.data.payload.raw as string) as { uid: string; token: string };
+    try {
+      const parsed = JSON.parse(res.data.payload.raw as string);
+
+      if (parsed?.uid && typeof parsed.token === 'string' && parsed.token) raw = { uid: String(parsed.uid), token: parsed.token };
+    } catch {
+      return null;
+    }
   }
 
   return { stat, raw };
@@ -404,6 +399,8 @@ export const fetchTokenByGameToken = async (
   }
 
   const stoken = tokenRes.data.token?.token as string;
+
+  if (!stoken) return null;
   const stuid = String(tokenRes.data.user_info?.aid ?? gameUid);
   const mid = (tokenRes.data.user_info?.mid as string) ?? '';
 
@@ -425,12 +422,14 @@ export const fetchTokenByGameToken = async (
 
 // ─── QR 登录会话 ───────────────────────────────────
 
-const QR_SESSION_SECONDS = 300; // 5 分钟
+export const QR_SESSION_SECONDS = 300; // 5 分钟
 
 export interface QrSession {
   device: string;
   ticket: string;
   qrDataUrl: string;
+  expiresAt?: number;
+  phase?: 'starting' | 'scanned' | 'confirming';
 }
 
 export const getQrSession = async (userId: string): Promise<QrSession | null> => {
@@ -444,14 +443,32 @@ export const getQrSession = async (userId: string): Promise<QrSession | null> =>
   return JSON.parse(raw) as QrSession;
 };
 
-export const setQrSession = async (userId: string, session: QrSession): Promise<void> => {
-  const redis = getIoRedis();
+// 单键比较后更新。旧请求不能覆盖新会话，已扫码时保留原先的过期时间。
+const updateQrScript = `
+if (redis.call('GET',KEYS[1]) or '') ~= ARGV[1] then return 0 end
+if ARGV[2] == '' then
+  redis.call('DEL',KEYS[1])
+elseif ARGV[3] == '0' then
+  local ttl = redis.call('PTTL',KEYS[1])
+  if ttl <= 0 then return 0 end
+  redis.call('PSETEX',KEYS[1],ttl,ARGV[2])
+else
+  redis.call('SETEX',KEYS[1],ARGV[3],ARGV[2])
+end
+return 1
+`;
 
-  await redis.setex(mihoyoKeys.qrLoginLock(userId), QR_SESSION_SECONDS, JSON.stringify(session));
-};
+export async function replaceQrSession(userId: string, previous: QrSession | null, next: QrSession | null) {
+  const ttl = !next || next.phase === 'scanned' ? 0 : next.phase ? 90 : QR_SESSION_SECONDS;
 
-export const clearQrSession = async (userId: string): Promise<void> => {
-  const redis = getIoRedis();
-
-  await redis.del(mihoyoKeys.qrLoginLock(userId));
-};
+  return (
+    (await getIoRedis().eval(
+      updateQrScript,
+      1,
+      mihoyoKeys.qrLoginLock(userId),
+      previous ? JSON.stringify(previous) : '',
+      next ? JSON.stringify(next) : '',
+      String(ttl)
+    )) === 1
+  );
+}

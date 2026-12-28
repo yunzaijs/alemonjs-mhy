@@ -1,21 +1,21 @@
 import { extraSchemas, projectOutput } from './schemas';
-import type { CookieCheck, BirthdayClaim } from './types';
+import type { BirthdayClaim } from './types';
 import { readFileSync } from 'node:fs';
-import { getIoRedis } from '@alemonjs/db';
+
 import { ExposeError } from 'alemonjs';
 import { action, object } from './shared';
-import { getUserCookie, getUserMainUid, getUserUids, removeUserUid } from '../model/mihoyo/account';
+import { getUserCookie, getUserMainUid, getUserUids, removeSelectedUid, checkCurrentRoles } from '../model/mihoyo/account';
 import { getUserStoken } from '../model/mihoyo/stoken';
-import { mysApiFetch } from '../model/mihoyo/mysApi';
+
 import { queryMihoyoApi } from '../model/mihoyo/query';
 import { resolveMihoyoRegion } from '../model/mihoyo/region';
 import { getActIdFromPosts, getActIdFromNav, fetchCodesFromMiyolive } from '../model/mihoyo/exchange';
 import { fetchNewsList } from '../model/mihoyo/mysNews';
 import { getEHk4eToken, getBirthdayStars, claimBirthdayDraw } from '../model/mihoyo/birthday';
-import { fetchAndSavePayData } from '../model/mihoyo/payLog';
+import { parsePayLink, readPayLog, updatePayLog } from '../model/mihoyo/payLog';
 import { redeemCode } from '../model/mihoyo/useCode';
 import { login } from '../model/mihoyo/exposeLogin';
-import { mihoyoKeys } from '../model/keys';
+
 import type { MihoyoGame } from '../model/mihoyo/types';
 
 const string = { type: 'string' } as const;
@@ -62,11 +62,18 @@ export const extraActions = {
     zzz: await getUserUids(userId, 'zzz'),
     cookieBound: Boolean(await getUserCookie(userId))
   })),
-  get_cookie_status: dataAction('get_cookie_status', '查询Cookie绑定信息，隐藏全部凭据', empty, async (_input, userId) => {
-    const value = await getUserCookie(userId);
+  get_cookie_status: dataAction(
+    'get_cookie_status',
+    '查询Cookie绑定信息，隐藏全部凭据',
+    empty,
+    async (_input, userId) => {
+      const value = await getUserCookie(userId);
 
-    return value ? { bound: true, ltuid: value.ltuid, isV2: value.isV2, uids: value.uids } : { bound: false };
-  }),
+      return value ? { bound: true, ltuid: value.ltuid, isV2: value.isV2, uids: value.uids } : { bound: false };
+    },
+    'read',
+    true
+  ),
   get_stoken_status: dataAction(
     'get_stoken_status',
     '私聊查询Stoken绑定信息，隐藏全部凭据',
@@ -79,37 +86,15 @@ export const extraActions = {
     'read',
     true
   ),
-  check_cookie: dataAction('check_cookie', '实时验证各游戏Cookie状态', empty, async (_input, userId) => {
-    const cookie = await getUserCookie(userId);
-
-    if (!cookie) {
-      return { bound: false };
-    }
-    const checks: CookieCheck[] = [];
-
-    for (const game of ['gs', 'sr', 'zzz'] as const) {
-      const uid = cookie.uids[game]?.[0];
-
-      if (!uid) {
-        checks.push({ game, bound: false });
-        continue;
-      }
-      const res = await mysApiFetch({ uid, game, cookie: cookie.ck, api: 'index', cached: false });
-
-      checks.push({ game, uid, retcode: res?.retcode ?? null, message: res?.message ?? '请求失败' });
-    }
-
-    return { bound: true, checks };
-  }),
+  check_cookie: dataAction('check_cookie', '私聊验证各游戏当前角色的登录状态', empty, (_input, userId) => checkCurrentRoles(userId), 'read', true),
   delete_uid_by_index: dataAction<{ game: MihoyoGame; index?: number }>(
     'delete_uid_by_index',
-    '按1起始序号删除UID，省略时删除最后一个',
+    '按1起始序号删除UID，仅有一个角色时可省略序号',
     object({ game, index: { type: 'integer', minimum: 1 } }, ['game']),
     async (input, userId) => {
       const uids = await getUserUids(userId, input.game);
-      const uid = uids[(input.index ?? uids.length) - 1];
 
-      return { success: uid ? await removeUserUid(userId, input.game, uid) : false };
+      return { success: await removeSelectedUid(userId, input.game, uids, input.index) };
     },
     'write'
   ),
@@ -118,12 +103,19 @@ export const extraActions = {
 
     return act ? fetchCodesFromMiyolive(act) : { codes: [], message: '暂未获取到直播活动信息' };
   }),
-  get_news: dataAction<{ game: MihoyoGame; type?: number; index?: number }>(
+  get_news: dataAction<{ game: MihoyoGame | 'bh3'; type?: number; index?: number }>(
     'get_news',
     '查询公告/活动/资讯，type为1/2/3；可按1起始序号查看正文',
-    object({ game, type: { type: 'integer', minimum: 1, maximum: 3 }, index: { type: 'integer', minimum: 1, maximum: 10 } }, ['game']),
+    object(
+      {
+        game: { ...game, enum: [...game.enum, 'bh3'] },
+        type: { type: 'integer', minimum: 1, maximum: 3 },
+        index: { type: 'integer', minimum: 1, maximum: 10 }
+      },
+      ['game']
+    ),
     async input => {
-      const posts = await fetchNewsList({ gs: 2, sr: 6, zzz: 8 }[input.game], input.type ?? 1, 10);
+      const posts = await fetchNewsList({ gs: 2, sr: 6, zzz: 8, bh3: 1 }[input.game], input.type ?? 1, 10);
 
       return input.index ? { post: posts[input.index - 1] ?? null } : { posts };
     }
@@ -221,25 +213,12 @@ export const extraActions = {
     'import_pay_log',
     '私聊导入含authkey的客服链接，获取并保存充值统计',
     object({ link: { type: 'string', minLength: 1, maxLength: 20000 } }, ['link']),
-    async (input, userId) => {
-      const match = input.link.match(/authkey=([^&\s\u4e00-\u9fa5]+)/);
+    (input, userId) => {
+      const key = parsePayLink(input.link);
 
-      if (!match) {
-        throw new ExposeError('INVALID_INPUT', '链接中没有authkey');
-      }
-      let key: string;
+      if (!key) throw new ExposeError('INVALID_INPUT', '链接中缺少有效的 authkey');
 
-      try {
-        key = decodeURIComponent(match[1]);
-      } catch {
-        throw new ExposeError('INVALID_INPUT', 'authkey编码无效');
-      }
-      const errors: string[] = [];
-      const data = await fetchAndSavePayData(key, userId, text => {
-        errors.push(text);
-      });
-
-      return { data, errors };
+      return updatePayLog(userId, key);
     },
     'write',
     true
@@ -249,9 +228,7 @@ export const extraActions = {
     '私聊读取当前用户已保存的充值统计',
     empty,
     async (_input, userId) => {
-      const raw = await getIoRedis().get(mihoyoKeys.payLogByUser(userId));
-
-      return raw ? JSON.parse(raw) : { message: '暂无充值数据，请导入客服链接' };
+      return (await readPayLog(userId)) ?? { message: '暂无充值数据，请导入客服链接' };
     },
     'read',
     true
@@ -260,27 +237,8 @@ export const extraActions = {
     'refresh_pay_log',
     '私聊使用当前用户已导入的凭据刷新充值统计',
     empty,
-    async (_input, userId) => {
-      // Only use credentials imported by this user, never another holder of the same UID.
-      const redis = getIoRedis();
-      const raw = await redis.get(mihoyoKeys.payLogByUser(userId));
-
-      if (!raw) {
-        return { message: '请先导入客服链接' };
-      }
-      const key = await redis.get(mihoyoKeys.authKeyByUser(userId));
-
-      if (!key) {
-        return { message: '链接已过期，请重新导入' };
-      }
-      const errors: string[] = [];
-
-      return {
-        data: await fetchAndSavePayData(key, userId, text => {
-          errors.push(text);
-        }),
-        errors
-      };
+    (_input, userId) => {
+      return updatePayLog(userId);
     },
     'write',
     true

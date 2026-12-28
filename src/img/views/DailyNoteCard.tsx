@@ -1,9 +1,6 @@
-import { BG_IMAGES, UI_ICONS } from '@src/assets/img/index.js';
 import React from 'react';
-import HTML from './HTML.js';
-import { formatDate, getTheme } from './shared.js';
-
-// ─── 类型定义 ────────────────────────────────────────
+import { RecordFrame, Meter } from './RecordFrame.js';
+import { UI_ICONS, SR_ICONS } from '@src/assets/img/index.js';
 
 export interface GsDailyNoteData {
   game: 'gs';
@@ -52,13 +49,9 @@ export type DailyNoteData = GsDailyNoteData | SrDailyNoteData | ZzzDailyNoteData
 export interface DailyNoteCardProps {
   data: DailyNoteData;
 }
-
-// ─── 工具函数 ────────────────────────────────────────
-
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86400;
-const PERCENT_100 = 100;
 
 const formatTime = (seconds: number): string => {
   if (seconds <= 0) {
@@ -83,291 +76,169 @@ const formatRecoverAt = (seconds: number): string => {
   const target = new Date(Date.now() + seconds * 1000);
   const now = new Date();
   const isToday = target.getDate() === now.getDate();
-  const prefix = isToday ? '今天' : '明天';
+  const prefix = isToday
+    ? '今天'
+    : target.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString()
+      ? '明天'
+      : target.getMonth() + 1 + '月' + target.getDate() + '日';
   const hh = String(target.getHours()).padStart(2, '0');
   const mm = String(target.getMinutes()).padStart(2, '0');
 
   return `${prefix} ${hh}:${mm}`;
 };
 
-const percent = (cur: number, max: number): number => (max > 0 ? (cur / max) * PERCENT_100 : 0);
-
-const GAME_LABELS: Record<string, { name: string; color: string; icon: string }> = {
-  gs: { name: '原神', color: '#8b6d3f', icon: BG_IMAGES.genshinLogo },
-  sr: { name: '星穹铁道', color: '#5c6bc0', icon: UI_ICONS.role },
-  zzz: { name: '绝区零', color: '#e65100', icon: UI_ICONS.role }
-};
-
-// ─── 子组件 ──────────────────────────────────────────
-
-const styles = {
-  card: {
-    padding: '24px',
-    background: 'linear-gradient(180deg, #f0ebe3 0%, #f5f6fb 40%)',
-    fontFamily: '"tttgbnumber", system-ui, sans-serif',
-    fontSize: '14px',
-    color: '#1e1f20'
-  },
-  header: {
-    background: 'linear-gradient(135deg, #e8d5b0, #d3bc8e)',
-    borderRadius: '12px 12px 0 0',
-    padding: '14px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-  },
-  body: {
-    background: '#fff',
-    borderRadius: '0 0 12px 12px',
-    padding: '16px 20px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  row: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '10px 0',
-    borderBottom: '1px solid #f0ede8'
-  },
-  rowLast: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '10px 0'
-  },
-  label: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    color: '#6b5e4f',
-    fontSize: '14px'
-  },
-  value: {
-    fontWeight: 'bold' as const,
-    fontSize: '16px',
-    color: '#1e1f20'
-  },
-  valueFull: {
-    fontWeight: 'bold' as const,
-    fontSize: '16px',
-    color: '#c62828'
-  },
-  sub: {
-    fontSize: '12px',
-    color: '#9e8e7e',
-    marginTop: '2px'
-  },
-  progressBg: {
-    width: '100%',
-    height: '8px',
-    borderRadius: '4px',
-    background: '#f0ede8',
-    marginTop: '8px'
-  }
-};
-
-function ProgressBar({ value, max, color }: { value: number; max: number; color: string }) {
-  const pct = percent(value, max);
-
+function DailyItem({ name, value, hint, icon }: { name: string; value: string; hint?: string; icon?: string }) {
   return (
-    <div style={styles.progressBg}>
-      <div
-        style={{
-          width: `${pct}%`,
-          height: '8px',
-          borderRadius: '4px',
-          background: `linear-gradient(90deg, ${color}, ${color}cc)`
-        }}
-      />
+    <div className='item split'>
+      <div>
+        <div className='row' style={{ gap: 7 }}>
+          {icon && <img src={icon} width={31} height={31} />}
+          <b>{name}</b>
+        </div>
+        {hint && <small>{hint}</small>}
+      </div>
+      <b className='accent'>{value}</b>
     </div>
   );
 }
+export default function DailyNoteCard({ data: d }: DailyNoteCardProps) {
+  const [label, icon, cur, max, time] =
+    d.game === 'gs'
+      ? (['原粹树脂', UI_ICONS.resin, d.current_resin, d.max_resin, Number(d.resin_recovery_time)] as const)
+      : d.game === 'sr'
+        ? (['开拓力', SR_ICONS.power, d.current_stamina, d.max_stamina, d.stamina_recover_time] as const)
+        : (['电量', '', d.energy.progress.current, d.energy.progress.max, d.energy.restore] as const);
+  const jobs = d.game === 'zzz' ? [] : (d.expeditions ?? []);
+  const done = jobs.filter(job => Number('remaining_time' in job ? job.remaining_time : job.remained_time) <= 0).length;
+  const trans = d.game === 'gs' && d.transformer?.obtained ? d.transformer.recovery_time : null;
 
-function Row({ icon, label, value, sub, isFull, isLast }: { icon: string; label: string; value: string; sub?: string; isFull?: boolean; isLast?: boolean }) {
-  const isUrl = icon.startsWith('/') || icon.startsWith('http');
+  const recover = cur >= max ? '已回满' : time > 0 ? formatRecoverAt(time) + ' 回满' : '暂无恢复时间';
 
-  return (
-    <div style={isLast ? styles.rowLast : styles.row}>
-      <div style={styles.label}>
-        {isUrl ? <img src={icon} style={{ width: '20px', height: '20px' }} /> : <span>{icon}</span>}
-        <span>{label}</span>
-      </div>
-      <div style={{ textAlign: 'right' }}>
-        <div style={isFull ? styles.valueFull : styles.value}>{value}</div>
-        {sub && <div style={styles.sub}>{sub}</div>}
-      </div>
-    </div>
-  );
-}
-
-// ─── 原神卡片 ────────────────────────────────────────
-
-function GsCard({ data }: { data: GsDailyNoteData }) {
-  const resinSec = Number(data.resin_recovery_time);
-  const coinSec = Number(data.home_coin_recovery_time);
-  const resinFull = data.current_resin >= data.max_resin;
-  const coinFull = data.current_home_coin >= data.max_home_coin;
-
-  const expDone = data.expeditions.filter(e => Number(e.remained_time) <= 0).length;
-  const expTotal = data.expeditions.length;
-
-  let transformerText = '';
-
-  if (data.transformer) {
-    if (!data.transformer.obtained) {
-      transformerText = '尚未获得';
-    } else if (data.transformer.recovery_time.reached) {
-      transformerText = '可使用';
-    } else {
-      const t = data.transformer.recovery_time;
-      const parts: string[] = [];
-
-      if (t.Day > 0) {
-        parts.push(`${t.Day}天`);
-      }
-      if (t.Hour > 0) {
-        parts.push(`${t.Hour}时`);
-      }
-      if (t.Minute > 0) {
-        parts.push(`${t.Minute}分`);
-      }
-      transformerText = parts.join('') || '冷却中';
-    }
-  }
-
-  return (
-    <>
-      <Row
-        icon={UI_ICONS.resin}
-        label='原粹树脂'
-        value={`${data.current_resin} / ${data.max_resin}`}
-        sub={resinFull ? '已满' : `${formatTime(resinSec)} · ${formatRecoverAt(resinSec)}`}
-        isFull={resinFull}
-      />
-      <ProgressBar value={data.current_resin} max={data.max_resin} color='#8b6d3f' />
-
-      <div style={{ height: '8px' }} />
-
-      <Row
-        icon={UI_ICONS.checkin}
-        label='每日委托'
-        value={`${data.finished_task_num} / ${data.total_task_num}`}
-        isFull={data.finished_task_num >= data.total_task_num}
-      />
-      <Row
-        icon={UI_ICONS.primogem}
-        label='洞天宝钱'
-        value={`${data.current_home_coin} / ${data.max_home_coin}`}
-        sub={coinFull ? '已满' : formatTime(coinSec)}
-        isFull={coinFull}
-      />
-      <Row icon='🧭' label='探索派遣' value={`${expDone} / ${expTotal} 完成`} sub={expDone < expTotal ? '进行中' : '全部完成'} isFull={expDone >= expTotal} />
-      {data.transformer && <Row icon='🔮' label='参量质变仪' value={transformerText} isFull={data.transformer.recovery_time?.reached} isLast />}
-    </>
-  );
-}
-
-// ─── 星铁卡片 ────────────────────────────────────────
-
-function SrCard({ data }: { data: SrDailyNoteData }) {
-  const staminaFull = data.current_stamina >= data.max_stamina;
-  const expDone = data.expeditions.filter(e => e.remaining_time <= 0).length;
-
-  return (
-    <>
-      <Row
-        icon='⚡'
-        label='开拓力'
-        value={`${data.current_stamina} / ${data.max_stamina}`}
-        sub={staminaFull ? '已满' : `${formatTime(data.stamina_recover_time)} · ${formatRecoverAt(data.stamina_recover_time)}`}
-        isFull={staminaFull}
-      />
-      <ProgressBar value={data.current_stamina} max={data.max_stamina} color='#5c6bc0' />
-
-      <div style={{ height: '8px' }} />
-
-      <Row icon='🔋' label='后备开拓力' value={`${data.current_reserve_stamina}`} />
-      <Row
-        icon='📋'
-        label='每日实训'
-        value={`${data.current_train_score} / ${data.max_train_score}`}
-        isFull={data.current_train_score >= data.max_train_score}
-      />
-      <Row
-        icon='🧭'
-        label='委托派遣'
-        value={`${expDone} / ${data.expeditions.length} 完成`}
-        sub={expDone < data.expeditions.length ? '进行中' : '全部完成'}
-        isLast
-      />
-    </>
-  );
-}
-
-// ─── 绝区零卡片 ──────────────────────────────────────
-
-function ZzzCard({ data }: { data: ZzzDailyNoteData }) {
-  const cur = data.energy.progress.current;
-  const max = data.energy.progress.max;
-  const full = cur >= max;
-
-  return (
-    <>
-      <Row
-        icon='🔋'
-        label='电量'
-        value={`${cur} / ${max}`}
-        sub={full ? '已满' : `${formatTime(data.energy.restore)} · ${formatRecoverAt(data.energy.restore)}`}
-        isFull={full}
-      />
-      <ProgressBar value={cur} max={max} color='#e65100' />
-
-      <div style={{ height: '8px' }} />
-
-      <Row icon='🔥' label='活跃度' value={`${data.vitality.current} / ${data.vitality.max}`} isFull={data.vitality.current >= data.vitality.max} isLast />
-    </>
-  );
-}
-
-// ─── 主组件 ──────────────────────────────────────────
-
-export default function DailyNoteCard({ data }: DailyNoteCardProps) {
-  const gameInfo = GAME_LABELS[data.game];
-  const theme = getTheme(data.game);
-  const dateStr = formatDate();
-
-  return (
-    <HTML style={{ width: '500px' }}>
-      <div style={styles.card}>
-        {/* 标题 */}
-        <div style={{ ...styles.header, background: theme.gradient }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img src={gameInfo.icon} style={{ width: '24px', height: '24px' }} />
-            <span style={{ fontSize: '18px', fontWeight: 'bold', color: theme.headerText }}>{gameInfo.name} · 实时便笺</span>
+  if (d.game === 'zzz')
+    return (
+      <RecordFrame
+        title='实时便笺'
+        game='zzz'
+        uid={d.uid}
+        overview={
+          <>
+            <div className='box split'>
+              <div className='metric'>
+                <strong>
+                  {d.vitality.current} / {d.vitality.max}
+                </strong>
+                <small>今日活跃度</small>
+              </div>
+              {d.card_sign && (
+                <div className='metric'>
+                  <strong>{d.card_sign === 'Done' ? '已完成' : d.card_sign === 'NotDone' ? '未完成' : '—'}</strong>
+                  <small>刮刮卡</small>
+                </div>
+              )}
+            </div>
+            <div className='tear' />
+            <div className='battery row'>
+              <svg width='75' height='88' viewBox='0 0 75 88'>
+                <g transform='rotate(21 37 44)' stroke='#101726' strokeWidth='3'>
+                  <rect x='28' y='4' width='19' height='10' rx='4' fill='#bcc9d2' />
+                  <rect x='14' y='10' width='47' height='71' rx='12' fill='#222b40' />
+                  <path d='M15 23H60V66H15Z' fill='#228ffe' />
+                  <path d='M19 27H25V62H19Z' fill='#7dd6ff' stroke='none' />
+                  <ellipse cx='37' cy='16' rx='19' ry='5' fill='#8297ad' />
+                  <path d='M38 30L26 48H36L31 62L51 40H41L47 30Z' fill='#ffdd07' strokeWidth='1.5' />
+                </g>
+              </svg>
+              <div>
+                <b style={{ fontSize: 32 }}>
+                  {cur}/{max}
+                </b>
+                <div>{recover}</div>
+              </div>
+              <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
+                {cur < max && time > 0 ? (
+                  <>
+                    <b>距回满</b>
+                    <div>{formatTime(time)}</div>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          </>
+        }
+      >
+        <div className='box'>
+          <div className='split'>
+            <b>今日进度</b>
+            <b className='accent'>
+              {d.vitality.max > 0 ? (d.vitality.current >= d.vitality.max ? '活跃度已满' : '还差 ' + (d.vitality.max - d.vitality.current) + ' 活跃度') : '—'}
+            </b>
           </div>
-          <span style={{ fontSize: '13px', color: theme.headerSub }}>UID {data.uid}</span>
+          <Meter value={d.vitality.current} max={d.vitality.max} />
         </div>
+      </RecordFrame>
+    );
 
-        {/* 内容 */}
-        <div style={styles.body}>
-          {data.game === 'gs' && <GsCard data={data} />}
-          {data.game === 'sr' && <SrCard data={data} />}
-          {data.game === 'zzz' && <ZzzCard data={data} />}
+  return (
+    <RecordFrame title='实时便笺' game={d.game} uid={d.uid}>
+      <div className='box note'>
+        <div className='resource'>
+          <div className='charge'>
+            <img src={icon} width={78} height={78} />
+            <div>
+              <b>{label}</b>
+              <div className='accent'>
+                <strong className='big'>{cur}</strong>
+                <span style={{ fontSize: 26 }}>/{max}</span>
+              </div>
+              <small>{recover}</small>
+            </div>
+          </div>
+          {d.game === 'sr' && (
+            <div className='charge'>
+              <img src={SR_ICONS.daily} width={66} />
+              <div>
+                后备开拓力<div style={{ fontSize: 32, fontWeight: 800 }}>{d.current_reserve_stamina}</div>
+              </div>
+            </div>
+          )}
         </div>
-
-        {/* 底部 */}
-        <div
-          style={{
-            textAlign: 'right',
-            padding: '8px 4px 0',
-            fontSize: '11px',
-            color: '#b0a89c'
-          }}
-        >
-          {dateStr}
+        <div style={{ flex: 1 }}>
+          {d.game === 'gs' && (
+            <>
+              <DailyItem icon={UI_ICONS.sign} name='每日委托' value={d.finished_task_num + ' / ' + d.total_task_num} />
+              <DailyItem
+                icon={UI_ICONS.starglitter}
+                name='洞天宝钱'
+                value={d.current_home_coin + ' / ' + d.max_home_coin}
+                hint={Number(d.home_coin_recovery_time) > 0 ? formatTime(Number(d.home_coin_recovery_time)) + '后存满' : undefined}
+              />
+            </>
+          )}
+          {d.game === 'sr' && (
+            <>
+              <DailyItem name='每日实训' value={d.current_train_score + ' / ' + d.max_train_score} />
+            </>
+          )}
+          <DailyItem
+            icon={d.game === 'gs' ? UI_ICONS.team : undefined}
+            name={d.game === 'gs' ? '探索派遣' : '委托派遣'}
+            value={
+              d.game === 'gs'
+                ? (d.current_expedition_num ?? jobs.length) + ' / ' + (d.max_expedition_num ?? '—')
+                : (d.accepted_expedition_num ?? jobs.length) + ' / ' + (d.total_expedition_num ?? '—')
+            }
+            hint={jobs.length ? (done === jobs.length ? '可领取奖励' : done + ' 项已完成') : undefined}
+          />
+          {trans && (
+            <DailyItem
+              icon={UI_ICONS.guide}
+              name='参量质变仪'
+              value={trans.reached ? '可使用' : trans.Day + '天 ' + trans.Hour + '小时 ' + trans.Minute + '分'}
+            />
+          )}
+          {cur < max && time > 0 && <DailyItem name='距回满' value={formatTime(time)} />}
         </div>
       </div>
-    </HTML>
+    </RecordFrame>
   );
 }

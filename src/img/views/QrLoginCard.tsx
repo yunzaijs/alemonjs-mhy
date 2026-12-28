@@ -1,7 +1,7 @@
 import React from 'react';
 import HTML from './HTML.js';
+import { UI_ICONS } from '@src/assets/img/index.js';
 
-/** 扫码状态 */
 export type QrStatus = 'waiting' | 'scanned' | 'confirmed' | 'expired' | 'error';
 
 export interface QrLoginCardProps {
@@ -14,265 +14,59 @@ export interface QrLoginCardProps {
     uidLines?: string[];
   };
 }
-
-const STATUS_CONFIG: Record<QrStatus, { label: string; color: string; bg: string; icon: string }> = {
-  waiting: { label: '等待扫码', color: '#8b6d3f', bg: '#fdf6e3', icon: '📱' },
-  scanned: { label: '已扫码 · 请在手机上确认', color: '#2d7d46', bg: '#e8f5e9', icon: '✅' },
-  confirmed: { label: '登录成功', color: '#1565c0', bg: '#e3f2fd', icon: '🎉' },
-  expired: { label: '二维码已过期', color: '#c62828', bg: '#fce4ec', icon: '⏰' },
-  error: { label: '获取失败', color: '#c62828', bg: '#fce4ec', icon: '❌' }
+const states = {
+  waiting: ['等待扫码', '打开米游社 App，使用「扫一扫」登录。', '扫码'],
+  scanned: ['已扫码', '请在手机上核对登录请求并确认。', '确认'],
+  confirmed: ['登录成功', '可发送 /米哈游帮助 选择游戏。', '完成'],
+  expired: ['二维码已过期', '发送 /米游社扫码登录 获取新二维码。', '过期'],
+  error: ['登录未完成', '请重新发送 /米游社扫码登录。', '重试']
 };
 
-export default function QrLoginCard({ data }: QrLoginCardProps) {
-  const { qrDataUrl, status, uidLines } = data;
-  const cfg = STATUS_CONFIG[status];
+export default function QrLoginCard({ data: d }: QrLoginCardProps) {
+  const [title, hint, mark] = states[d.status];
+  const color = d.status === 'error' || d.status === 'expired' ? '#b24b24' : d.status === 'confirmed' ? '#008966' : '#1567ce';
 
   return (
-    <HTML style={{ width: '380px' }}>
-      <div
-        style={{
-          padding: '20px',
-          background: 'linear-gradient(180deg, #f0ebe3 0%, #f5f6fb 40%)',
-          fontFamily: '"tttgbnumber", system-ui, sans-serif',
-          fontSize: '16px',
-          color: '#1e1f20'
-        }}
-      >
-        {/* ═══ 标题栏 ═══ */}
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #e8d5b0, #d3bc8e)',
-            borderRadius: '12px 12px 0 0',
-            padding: '16px 24px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-          }}
-        >
-          <span style={{ fontSize: '28px' }}>🔐</span>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '20px', fontWeight: 'bold', color: '#4a3a20' }}>米游社 · 扫码登录</span>
-            <span style={{ fontSize: '12px', color: '#6b5838', marginTop: '2px' }}>Cookie & Stoken 一键绑定</span>
-          </div>
+    <HTML style={{ width: '620px', margin: 0 }}>
+      <div style={{ background: 'linear-gradient(160deg,#d5f3ff,#f5faff 55%)', padding: '26px', borderRadius: 28, fontSize: 22, color: '#203858' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, color: '#173451', fontWeight: 800, fontSize: 32, marginBottom: 22 }}>
+          <img src={UI_ICONS.miyoushe} width={66} style={{ borderRadius: 16 }} />
+          米游社 · 账号登录
         </div>
-
-        {/* ═══ 主体卡片 ═══ */}
-        <div
-          style={{
-            background: '#fff',
-            borderRadius: '0 0 12px 12px',
-            padding: '24px',
-            boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '16px'
-          }}
-        >
-          {/* ─── 二维码区域 ─── */}
-          <div
-            style={{
-              background: '#fff',
-              border: '3px solid #e8d5b0',
-              borderRadius: '16px',
-              padding: '12px',
-              boxShadow: '0 2px 12px rgba(211,188,142,0.25)',
-              position: 'relative'
-            }}
-          >
-            <img
-              src={qrDataUrl}
-              style={{
-                width: '220px',
-                height: '220px',
-                borderRadius: '8px',
-                display: 'block',
-                opacity: status === 'expired' || status === 'error' ? 0.3 : 1
-              }}
-            />
-            {/* 过期/错误时的遮罩文字 */}
-            {(status === 'expired' || status === 'error') && (
-              <div
+        <div style={{ background: 'white', padding: '30px 20px', borderRadius: 22, boxShadow: '0 6px 24px #197fbd10' }}>
+          <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginBottom: 21 }}>
+            {['扫码', '手机确认', '登录完成'].map((label, i) => (
+              <b
+                key={label}
                 style={{
-                  position: 'absolute',
-                  top: '50%',
-                  left: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  background: 'rgba(0,0,0,0.6)',
-                  color: '#fff',
-                  padding: '8px 16px',
-                  borderRadius: '8px',
-                  fontSize: '16px',
-                  fontWeight: 'bold',
-                  whiteSpace: 'nowrap'
+                  color: i <= ['waiting', 'scanned', 'confirmed'].indexOf(d.status) ? color : '#8594a1',
+                  fontSize: 19,
+                  borderBottom: '4px solid',
+                  padding: '6px 16px'
                 }}
               >
-                {status === 'expired' ? '已过期' : '获取失败'}
-              </div>
-            )}
+                {i + 1} {label}
+              </b>
+            ))}
           </div>
-
-          {/* ─── 状态指示器 ─── */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: cfg.bg,
-              padding: '10px 20px',
-              borderRadius: '24px',
-              border: `1px solid ${cfg.color}20`
-            }}
-          >
-            <span style={{ fontSize: '18px' }}>{cfg.icon}</span>
-            <span style={{ fontSize: '15px', fontWeight: 'bold', color: cfg.color }}>{cfg.label}</span>
-          </div>
-
-          {/* ─── 操作说明 ─── */}
-          {(status === 'waiting' || status === 'scanned') && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-                width: '100%',
-                padding: '0 8px'
-              }}
-            >
-              {[
-                { step: '1', text: '打开 米游社App', highlight: '米游社App' },
-                { step: '2', text: '点击右下角 我的', highlight: '我的' },
-                { step: '3', text: '点击左上角 扫一扫', highlight: '扫一扫' },
-                { step: '4', text: '扫描上方二维码并确认登录', highlight: '确认登录' }
-              ].map((item, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    background: '#faf8f4',
-                    padding: '10px 14px',
-                    borderRadius: '10px'
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '24px',
-                      height: '24px',
-                      borderRadius: '50%',
-                      background: 'linear-gradient(135deg, #d3bc8e, #c4a870)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      color: '#fff',
-                      flexShrink: 0
-                    }}
-                  >
-                    {item.step}
-                  </div>
-                  <span style={{ fontSize: '14px', color: '#4a3a20' }}>{item.text}</span>
-                </div>
-              ))}
+          {d.status === 'waiting' && d.qrDataUrl ? (
+            <img src={d.qrDataUrl} width={300} height={300} style={{ margin: '0 auto 20px' }} />
+          ) : (
+            <div style={{ color, background: color + '12', padding: '12px 24px', borderRadius: 36, display: 'inline-block', fontSize: 24, marginBottom: 12 }}>
+              {mark}
             </div>
           )}
-
-          {/* ─── 登录成功 UID 展示 ─── */}
-          {status === 'confirmed' && uidLines && uidLines.length > 0 && (
-            <div
-              style={{
-                width: '100%',
-                background: '#f0f7ff',
-                borderRadius: '12px',
-                padding: '14px 18px',
-                border: '1px solid #bbdefb'
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '14px',
-                  fontWeight: 'bold',
-                  color: '#1565c0',
-                  marginBottom: '8px'
-                }}
-              >
-                已绑定角色
+          <div style={{ fontSize: 36, fontWeight: 800, color }}>{title}</div>
+          <div style={{ marginTop: 12 }}>{hint}</div>
+          {d.status === 'confirmed' &&
+            d.uidLines?.map(line => (
+              <div key={line} style={{ background: '#edf6ff', borderRadius: 12, padding: 12, marginTop: 12, overflowWrap: 'anywhere' }}>
+                {line}
               </div>
-              {uidLines.map((line, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    fontSize: '13px',
-                    color: '#37474f',
-                    padding: '4px 0',
-                    borderBottom: idx < uidLines.length - 1 ? '1px dashed #e0e0e0' : 'none'
-                  }}
-                >
-                  {line}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* ─── 登录成功指令提示 ─── */}
-          {status === 'confirmed' && (
-            <div
-              style={{
-                width: '100%',
-                background: '#faf8f4',
-                borderRadius: '12px',
-                padding: '14px 18px',
-                border: '1px solid #e8d5b0'
-              }}
-            >
-              <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#8b6d3f', marginBottom: '6px' }}>可用指令</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {['#原神签到', '#星铁签到', '#米游社签到', '#体力', '#深渊', '#我的stoken'].map((cmd, idx) => (
-                  <span
-                    key={idx}
-                    style={{
-                      background: '#e8d5b0',
-                      color: '#4a3a20',
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 'bold'
-                    }}
-                  >
-                    {cmd}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ─── 过期时的重新操作提示 ─── */}
-          {status === 'expired' && (
-            <div style={{ fontSize: '13px', color: '#877254', textAlign: 'center' }}>
-              请重新发送 <span style={{ fontWeight: 'bold', color: '#8b6d3f' }}>#扫码登录</span> 获取新的二维码
-            </div>
-          )}
+            ))}
         </div>
-
-        {/* ═══ 底部免责声明 ═══ */}
-        <div
-          style={{
-            marginTop: '12px',
-            padding: '10px 16px',
-            background: 'rgba(255,255,255,0.7)',
-            borderRadius: '10px',
-            fontSize: '11px',
-            color: '#b0a18a',
-            lineHeight: '1.6',
-            textAlign: 'center'
-          }}
-        >
-          ⚠️ 仅用于米游社查询及游戏服务 · 开发者不会保存登录状态
-          <br />
-          账号安全问题与开发者无关 · Powered by alemonjs
+        <div style={{ background: '#f1faff', textAlign: 'left', marginTop: 16, padding: '16px 20px', fontSize: 19, borderRadius: 16 }}>
+          仅限本人私聊使用，请勿转发二维码。登录后机器人会保存 Cookie 和 Stoken，可在 /米游社帮助 查看解绑指令。
         </div>
       </div>
     </HTML>

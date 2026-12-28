@@ -18,6 +18,10 @@ export default defineRouter([
         handler: lazy(() => import('@src/response/mihoyo/bindUid'))
       },
       {
+        regular: gsRouteRules.switchUid,
+        handler: lazy(() => import('@src/response/mihoyo/showUid'))
+      },
+      {
         regular: gsRouteRules.showUid,
         handler: lazy(() => import('@src/response/mihoyo/showUid'))
       },
@@ -87,6 +91,10 @@ export default defineRouter([
         handler: lazy(() => import('@src/response/mihoyo/bindUid'))
       },
       {
+        regular: srRouteRules.switchUid,
+        handler: lazy(() => import('@src/response/mihoyo/showUid'))
+      },
+      {
         regular: srRouteRules.showUid,
         handler: lazy(() => import('@src/response/mihoyo/showUid'))
       },
@@ -117,6 +125,10 @@ export default defineRouter([
       {
         regular: srRouteRules.useCode,
         handler: lazy(() => import('@src/response/mihoyo/useCode'))
+      },
+      {
+        regular: srRouteRules.roleExplore,
+        handler: lazy(() => import('@src/response/mihoyo/roleExplore'))
       },
       {
         regular: srRouteRules.mysNews,
@@ -161,6 +173,10 @@ export default defineRouter([
         handler: lazy(() => import('@src/response/mihoyo/bindUid'))
       },
       {
+        regular: mihoyoRouteRules.switchUid,
+        handler: lazy(() => import('@src/response/mihoyo/showUid'))
+      },
+      {
         regular: mihoyoRouteRules.showUid,
         handler: lazy(() => import('@src/response/mihoyo/showUid'))
       },
@@ -187,6 +203,10 @@ export default defineRouter([
       {
         regular: mihoyoRouteRules.exchange,
         handler: lazy(() => import('@src/response/mihoyo/exchange'))
+      },
+      {
+        regular: mihoyoRouteRules.bh3News,
+        handler: lazy(() => import('@src/response/mihoyo/mysNews'))
       },
       {
         regular: mihoyoRouteRules.mysNews,
