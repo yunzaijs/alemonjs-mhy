@@ -56,10 +56,13 @@ export interface SrAbyssData {
   }>;
 }
 
+export function highFloors(d: GsAbyssData) {
+  return (d.floors ?? []).filter(f => f.index >= 9).map(f => ({ floor: f, battles: f.levels?.filter(l => l.battles?.length).at(-1) }));
+}
 export type SpiralAbyssData = GsAbyssData | SrAbyssData;
 
 export interface SpiralAbyssCardProps {
-  data: SpiralAbyssData & { previous?: boolean };
+  data: SpiralAbyssData & { previous?: boolean; page?: number; pages?: number };
 }
 function fictionScore(floor: SrAbyssData['all_floor_detail'][number]) {
   const scores = [floor.node_1?.score, floor.node_2?.score, floor.node_3?.score]
@@ -73,19 +76,29 @@ function Squad({ label, team, sr = false }: { label: string; team: Array<{ id: n
   if (!team?.length) return null;
 
   return (
-    <div className='row' style={{ marginTop: 12 }}>
+    <div className='row' style={{ marginTop: 14, display: 'grid', gap: 6, gridTemplateColumns: '76px repeat(' + team.length + ',minmax(0,1fr))' }}>
       <small style={{ flexShrink: 0 }}>{label}</small>
       {team.map(a => (
         <div key={a.id} className='row' style={{ gap: 4 }}>
-          <Portrait size={42} src={a.icon} fallback={sr ? SR_ICONS.avatar : UI_ICONS.role} />
-          <small className='cut'>{a.name || 'Lv.' + a.level}</small>
+          {a.icon && <Portrait size={38} src={a.icon} fallback={sr ? SR_ICONS.avatar : UI_ICONS.role} />}
+          <small
+            style={{
+              fontSize: 19,
+              lineHeight: 1.25,
+              overflowWrap: 'anywhere',
+              textAlign: 'center',
+              ...(!a.icon && { width: '100%', background: '#ffffff10', padding: '5px 0', borderRadius: 6 })
+            }}
+          >
+            {a.name || (a.level ? 'Lv.' + a.level : '—')}
+          </small>
         </div>
       ))}
     </div>
   );
 }
 export default function SpiralAbyssCard({ data: d }: SpiralAbyssCardProps) {
-  const title = d.game === 'gs' ? '深境螺旋' : d.fiction ? '虚构叙事' : '忘却之庭';
+  const title = d.game === 'gs' ? '深境螺旋' : d.fiction ? '虚构叙事' : '忘却之庭 · 混沌回忆';
 
   return (
     <RecordFrame game={d.game} title={title} uid={d.uid}>
@@ -108,34 +121,30 @@ export default function SpiralAbyssCard({ data: d }: SpiralAbyssCardProps) {
             )}
             <h2>高层记录</h2>
             <GridRows>
-              {d.floors
-                ?.filter(f => f.index >= 9)
-                .map(f => {
-                  const battles = f.levels?.filter(l => l.battles?.length).at(-1);
-
-                  return (
-                    <div key={f.index} className='box'>
-                      <div className='split'>
-                        <b>第 {f.index} 层</b>
-                        <b className='accent'>
-                          {f.star} / {f.max_star} ✦
-                        </b>
-                      </div>
-                      {!!f.levels?.length && (
-                        <div className='row' style={{ marginTop: 10 }}>
-                          {f.levels.map(l => (
-                            <small key={l.index}>
-                              第 {l.index} 间 {l.star} ★
-                            </small>
-                          ))}
-                        </div>
-                      )}
-                      {battles?.battles.map(b => (
-                        <Squad key={b.index} label={battles.index + ' 间 · ' + (b.index === 1 ? '上半' : '下半')} team={b.avatars} />
-                      ))}
+              {highFloors(d).map(({ floor: f, battles }) => {
+                return (
+                  <div key={f.index} className='box'>
+                    <div className='split'>
+                      <b>第 {f.index} 层</b>
+                      <b className='accent'>
+                        {f.star} / {f.max_star} ✦
+                      </b>
                     </div>
-                  );
-                })}
+                    {!!f.levels?.length && (
+                      <div className='row' style={{ marginTop: 10 }}>
+                        {f.levels.map(l => (
+                          <small key={l.index}>
+                            第 {l.index} 间 {l.star} ★
+                          </small>
+                        ))}
+                      </div>
+                    )}
+                    {battles?.battles.map(b => (
+                      <Squad key={b.index} label={battles.index + '间' + (b.index === 1 ? '上半' : '下半')} team={b.avatars} />
+                    ))}
+                  </div>
+                );
+              })}
             </GridRows>
           </>
         ) : !d.has_data && !d.all_floor_detail?.length ? (
@@ -149,7 +158,14 @@ export default function SpiralAbyssCard({ data: d }: SpiralAbyssCardProps) {
                 ['挑战次数', d.battle_num ?? d.total_battles]
               ]}
             />
-            <h2>关卡详情</h2>
+            <h2>
+              关卡详情
+              {(d.pages ?? 1) > 1 && (
+                <small style={{ marginLeft: 'auto' }}>
+                  第 {d.page} / {d.pages} 页
+                </small>
+              )}
+            </h2>
             <GridRows>
               {d.all_floor_detail?.map((floor, i) => (
                 <div key={i} className='box'>

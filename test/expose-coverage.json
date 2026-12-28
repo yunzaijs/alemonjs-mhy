@@ -1,4 +1,8 @@
 {
+  "archive":["get_bh3_archive"],
+  "cookie":["bind_cookie"],
+  "record":["get_player_index","get_daily_note","get_characters","get_bh3_abyss","get_bh3_old_abyss","get_bh3_battle","get_bh3_realm"],
+  "guide":["get_bh3_guide"],
   "calendar":["get_calendar"],
   "roster":["get_characters"],
   "training":["get_training"],

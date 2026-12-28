@@ -2,9 +2,10 @@
  * 通用查询服务
  * 根据用户 ID 获取 Cookie + UID，发起米游社 API 请求
  */
-import { getUserCookie, getUserMainUid } from './account';
+import { mihoyoConstants } from '@src/constants/mihoyo';
+import { getUserCookie, getUserMainUid, getUserUids } from './account';
 import { type MysApiResponse, mysApiFetch } from './mysApi';
-import type { MihoyoGame } from './types';
+import type { RecordGame } from './types';
 
 export interface QueryResult {
   success: boolean;
@@ -15,6 +16,7 @@ export interface QueryResult {
 }
 
 const RETCODE_MESSAGES: Record<number, string> = {
+  [-51]: '未找到该 UID 的角色，请检查区服或重新扫码登录',
   [-1]: '请求异常，请稍后重试',
   [-100]: 'Cookie已失效，请重新绑定',
   [-10001]: 'Cookie已失效，请重新绑定',
@@ -45,11 +47,12 @@ const formatRetcode = (res: MysApiResponse): string => {
  */
 export const queryMihoyoApi = async (params: {
   userId: string;
-  game: MihoyoGame;
+  game: RecordGame;
   api: string;
   query?: Record<string, string | number | boolean>;
   body?: Record<string, unknown>;
   cached?: boolean;
+  bh3Uid?: string;
 }): Promise<QueryResult> => {
   const { userId, game, api, query, body, cached } = params;
 
@@ -64,12 +67,16 @@ export const queryMihoyoApi = async (params: {
   }
 
   // 2. 获取 UID
-  const uid = await getUserMainUid(userId, game);
+  const requested = game === 'bh3' ? params.bh3Uid : undefined;
+
+  if (requested && (!cookieData.uids?.bh3?.includes(requested) || !(await getUserUids(userId, 'bh3')).includes(requested)))
+    return { success: false, message: '只能查询本次登录且已绑定的崩坏3角色，请查看 /崩三uid。' };
+  const uid = requested ?? (await getUserMainUid(userId, game));
 
   if (!uid) {
     return {
       success: false,
-      message: `尚未绑定${game === 'gs' ? '原神' : game === 'sr' ? '星穹铁道' : '绝区零'}UID`
+      message: `尚未绑定${mihoyoConstants.games[game].name}UID`
     };
   }
 
@@ -81,7 +88,7 @@ export const queryMihoyoApi = async (params: {
     sessionId: cookieData.sessionId,
     api,
     game,
-    query,
+    query: game === 'bh3' && cookieData.bh3Servers?.[uid] ? { ...query, server: cookieData.bh3Servers[uid] } : query,
     body,
     cached: cached ?? true
   });

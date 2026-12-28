@@ -4,19 +4,21 @@ import type { MysNewsData } from '@src/img/views/MysNewsCard.js';
 import MysNewsCard from '@src/img/views/MysNewsCard.js';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-import { fetchNewsList } from '@src/model/mihoyo/mysNews';
-import type { MihoyoGame } from '@src/model/mihoyo/types';
+import { fetchNewsList, newsCover, newsDetail } from '@src/model/mihoyo/mysNews';
+import type { RecordGame } from '@src/model/mihoyo/types';
 
-const GAME_NAMES: Record<MihoyoGame, string> = {
+const GAME_NAMES: Record<RecordGame, string> = {
   gs: '原神',
   sr: '星穹铁道',
-  zzz: '绝区零'
+  zzz: '绝区零',
+  bh3: '崩坏3'
 };
 
-const GAME_GID: Record<MihoyoGame, number> = {
+const GAME_GID: Record<RecordGame, number> = {
   gs: 2,
   sr: 6,
-  zzz: 8
+  zzz: 8,
+  bh3: 1
 };
 
 const formatDate = (timestamp: number): string => {
@@ -35,8 +37,12 @@ export default async (e: EventsEnum) => {
 
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
-  const bh3 = /^[!！/#＃](?:崩坏三|崩坏3|崩三|崩3)/.test(text);
-  const gameName = bh3 ? '崩坏3' : GAME_NAMES[game];
+  const extra = /^[!！/#＃]星布/.test(text)
+    ? { name: '星布谷地', gid: 10, prefix: '/星布' }
+    : text.includes('因缘精灵')
+      ? { name: '崩坏：因缘精灵', gid: 9, prefix: '/因缘精灵' }
+      : undefined;
+  const gameName = extra?.name ?? GAME_NAMES[game];
 
   let type = 1;
   let typeName = '公告';
@@ -53,10 +59,10 @@ export default async (e: EventsEnum) => {
   const pageMatch = text.match(/\d+$/);
   const requestedPage = pageMatch ? Number(pageMatch[0]) : 0;
 
-  const gid = bh3 ? 1 : GAME_GID[game];
+  const gid = extra?.gid ?? GAME_GID[game];
   const posts = await fetchNewsList(gid, type, 10);
 
-  const prefix = bh3 ? '/崩三' : gamePrefix[game];
+  const prefix = extra?.prefix ?? gamePrefix[game];
   const cmd = prefix + typeName;
 
   if (pageMatch && (requestedPage < 1 || requestedPage > posts.length))
@@ -74,10 +80,13 @@ export default async (e: EventsEnum) => {
   let cardData: MysNewsData;
 
   if (requestedPage > 0 && requestedPage <= posts.length) {
-    const post = posts[requestedPage - 1];
-    let content = post.post.content;
+    const post = await newsDetail(gid, posts[requestedPage - 1]);
+    let content = post.post.content ?? '';
 
-    content = content.replace(/<[^>]+>/g, '');
+    content = content
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&');
     content = content.replace(/\s+/g, ' ').trim();
     const maxLen = 500;
 
@@ -87,6 +96,7 @@ export default async (e: EventsEnum) => {
 
     cardData = {
       mode: 'detail',
+      cover: await newsCover(post),
       game: gameName,
       typeName,
       subject: post.post.subject,
@@ -96,6 +106,7 @@ export default async (e: EventsEnum) => {
   } else {
     cardData = {
       mode: 'list',
+      cover: await newsCover(posts[0]),
       game: gameName,
       typeName,
       items: posts.map(p => ({
@@ -112,6 +123,11 @@ export default async (e: EventsEnum) => {
   } else {
     rows.push(paging(cmd, { page: requestedPage, pages: posts.length }), [['返回列表', cmd]]);
   }
-  rows.push([['公告', prefix + '公告'], ['资讯', prefix + '资讯'], ['活动', prefix + '活动'], bh3 ? ['游戏导航', '/米哈游帮助'] : gameHelp(game)]);
+  rows.push([
+    ['公告', prefix + '公告'],
+    ['资讯', prefix + '资讯'],
+    ['活动', prefix + '活动'],
+    extra ? ['帮助', extra.gid === 10 ? '/星布帮助' : '/因缘精灵帮助'] : gameHelp(game)
+  ]);
   await sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data: cardData }), rows);
 };

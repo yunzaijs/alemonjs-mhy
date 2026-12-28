@@ -9,18 +9,20 @@ import { createResult, ResultCode } from 'alemonjs';
 import QRCode from 'qrcode';
 import plugin from '../lib/index.js';
 import { mihoyoKeys as keys } from '../lib/model/keys.js';
-import { accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules } from '../lib/constants/mihoyo.js';
+import { bh3RouteRules, accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules } from '../lib/constants/mihoyo.js';
 import { weaponPage } from '../lib/img/views/WeaponCard.js';
 
-const rules = [accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules].flatMap(r => Object.values(r));
+const rules = [bh3RouteRules, accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules].flatMap(r => Object.values(r));
 const avatars = Array.from({ length: 80 }, (_, id) => ({
   id,
   name: '旅行者',
   level: 90,
   weapon: { name: '天空之刃', level: 90, affix_level: 1, rarity: id % 2 ? 5 : 4 }
 }));
+
 test('武器稀有度和分页共用同一排序', () => {
   const page = filterText => weaponPage({ avatars, filterText });
+
   assert.equal(page('/原神武器').pages, 7);
   assert.equal(page('/原神武器999').items.length, 8);
   assert.ok(page('/原神五星武器2').items.every(a => a.weapon.rarity === 5));
@@ -32,12 +34,13 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     [keys.cookieByUser('test-user'), JSON.stringify({ ck: 'fixture' })],
     [keys.deviceFp('100000001'), 'fixture']
   ]);
+
   for (const game of ['gs', 'sr', 'zzz']) store.set(keys.uidByUserAndGame('test-user', game), '["100000001"]');
   globalThis.ioRedis = {
     eval: uidEval(store),
-    get: async k => store.get(k) ?? null,
-    setex: async (k, _, v) => store.set(k, v),
-    del: async k => Number(store.delete(k))
+    get: k => Promise.resolve(store.get(k) ?? null),
+    setex: (k, _, v) => Promise.resolve(store.set(k, v)),
+    del: k => Promise.resolve(Number(store.delete(k)))
   };
   const urls = [];
   const data = {
@@ -62,7 +65,15 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     avatar_list: [],
     homes: [],
     world_explorations: [],
-    all_floor_detail: [{ name: '第一关', star_num: 3, node_1: { score: '30000', avatars: [] }, node_2: { score: '30500', avatars: [] } }],
+    card_list: Array.from({ length: 36 }, (_, i) => ({ name: '角色' + i, num: 1 })),
+    deck_list: [{ id: 12, action_cards: Array.from({ length: 20 }, (_, i) => ({ name: '行动' + i, num: 1 })) }],
+    all_floor_detail: Array.from({ length: 12 }, (_, i) => ({
+      name: '第' + (i + 1) + '关',
+      star_num: 3,
+      round_num: 3,
+      node_1: { score: '30000', avatars: [] },
+      node_2: { score: '30500', avatars: [] }
+    })),
     total_stars: 3,
     total_battles: 1,
     has_data: true,
@@ -72,8 +83,10 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     month_data: { current_primogems: 100, last_primogems: 25, current_mora: 30, last_mora: 15, group_by: [] },
     data_month: 12
   };
-  globalThis.fetch = async input => {
+
+  globalThis.fetch = input => {
     const url = new URL(String(input));
+
     urls.push(url);
     const list = Array.from({ length: url.pathname.endsWith('getNewsList') ? 10 : 15 }, (_, id) => ({
       id,
@@ -83,22 +96,28 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       star: 3,
       post: { subject: '活动', content: '内容', created_at: 1 }
     }));
-    return Response.json({ retcode: 0, data: { ...data, list } });
+
+    return Promise.resolve(Response.json({ retcode: 0, data: { ...data, list } }));
   };
   const app = createTestApp({ timeoutMs: 20000 });
   const events = createTestEvents();
+
   try {
     await app.mount(plugin, {}, 'alemonjs-mhy');
     const dispatch = async (text, privateChat = false) => {
       await app.clock.advance(1200);
       const r = await app.dispatch((privateChat ? events.privateMessage : events.groupMessage)({ text }));
+
       assert.deepEqual(r.errors, []);
       assert.equal(r.messages.length, 1, text);
+
       return r.messages[0];
     };
+
     await t.test('别名、UID 隔离与切换、错误月份', async () => {
       const key = game => keys.uidByUserAndGame('test-user', game);
       const ids = game => JSON.parse(store.get(key(game)));
+
       await dispatch('/ZZZ绑定uid 12345678');
       await dispatch('/zzz绑定uid 123456789');
       assert.deepEqual(ids('zzz'), ['100000001', '12345678', '123456789']);
@@ -127,6 +146,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.equal(urls.length, 0);
     });
     const denied = await dispatch('/米游社扫码登录');
+
     assert.deepEqual(
       denied.nodes.map(n => n.type),
       ['Text', 'BT.group']
@@ -134,6 +154,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     assert.equal(urls.length, 0);
     store.set(keys.qrLoginLock('test-user'), JSON.stringify({ qrDataUrl: await QRCode.toDataURL('offline-example') }));
     const qr = await dispatch('/米游社扫码登录', true);
+
     assert.deepEqual(
       qr.nodes.map(n => n.type),
       ['Image', 'BT.group']
@@ -145,6 +166,12 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/崩铁混沌回忆', '/星铁深渊上期'],
       ['/崩坏星穹铁道实时便笺', '/星铁角色'],
       ['/原神世界探索', '/原神角色'],
+      ['/原神七圣查询角色牌2', '/原神七圣查询角色牌3'],
+      ['/原神七圣查询行动牌99', '/原神七圣查询行动牌2'],
+      ['/原神七圣查询牌组12', '/原神七圣查询牌组12页2'],
+      ['/原神七圣查询牌组12页2', '/原神七圣查询牌组12页1'],
+      ['/星铁上期混沌回忆2', '/星铁深渊上期3'],
+      ['/星铁虚构叙事本期3', '/星铁虚构叙事本期2'],
       ['/原神七圣查询牌组列表', '/原神七圣查询行动牌'],
       ['/ZZZ代理人', '/邦布'],
       ['/绝区零邦布图鉴', '/绝区零角色'],
@@ -185,12 +212,14 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     ]) {
       await t.test(cmd, async () => {
         const message = await dispatch(cmd);
+
         assert.deepEqual(
           message.nodes.map(n => n.type),
           ['Image', 'BT.group'],
           cmd
         );
         const buttons = message.nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
+
         assert.ok(buttons.includes(button), cmd);
         for (const value of buttons)
           assert.ok(
@@ -221,6 +250,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     });
     await t.test('公告越界时提供可用的列表入口', async () => {
       const m = await dispatch('/崩三公告11');
+
       assert.deepEqual(
         m.nodes.map(n => n.type),
         ['Text', 'BT.group']
@@ -233,9 +263,11 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       const saved = store.get(ck);
       const raw = JSON.stringify({ ltuid: 'fixture-account', ck: 'fake-secret-value', uids: { gs: ['100000001'], sr: [], zzz: [] } });
       const token = JSON.stringify({ stoken: 'fixture-token', stuid: 'fixture-account' });
+
       store.set(ck, raw);
       store.set(st, token);
       const before = urls.length;
+
       for (const cmd of [
         '/米游社我的ck',
         '/米游社检查ck',
@@ -247,6 +279,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         '/米游社绑定stoken'
       ]) {
         const m = await dispatch(cmd);
+
         assert.deepEqual(
           m.nodes.map(n => n.type),
           ['Text', 'BT.group']
@@ -258,6 +291,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.equal(urls.length, before);
       for (const cmd of ['/米游社我的cookie', '/米游社我的stoken']) {
         const m = await dispatch(cmd, true);
+
         assert.doesNotMatch(JSON.stringify(m.nodes), /fixture-account|fake-secret|fixture-token|100000001/);
       }
       for (const cmd of ['/米游社解绑ck', '/米游社删除Cookie']) {
@@ -276,17 +310,20 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       const ck = keys.cookieByUser('test-user'),
         key = keys.uidByUserAndGame('test-user', 'gs');
       const saved = store.get(ck);
+
       store.set(ck, JSON.stringify({ ck: 'fake', uids: { gs: ['100000001', '100000002'], sr: [], zzz: [] } }));
       store.set(keys.deviceFp('100000002'), 'fixture');
       await dispatch('/原神绑定uid 100000002');
       await dispatch('/原神切换uid 2');
       const start = urls.length;
+
       await dispatch('/米游社检查ck', true);
       assert.equal(urls.length, start + 1);
       assert.equal(urls.at(-1).searchParams.get('role_id'), '100000002');
       await dispatch('/原神绑定uid 100000003');
       await dispatch('/原神切换uid 3');
       const m = await dispatch('/米游社验证cookie', true);
+
       assert.match(JSON.stringify(m.nodes), /不在本次登录/);
       assert.equal(urls.length, start + 1);
       store.set(key, '["100000001"]');
@@ -302,17 +339,21 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
           children: React.createElement(Portrait, { src, fallback })
         });
       const empty = await render(undefined);
+
       assert.ok(empty.length > 1000);
       assert.ok(empty.equals(await render('data:image/png;base64,AAAA')));
       assert.ok(!empty.equals(await render(await QRCode.toDataURL('valid'))));
     });
     const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
     let fail = false;
+
     app.actions.on('media.resource.upload', ({ payload }) => {
       assert.equal(payload.params.usage, 'message');
+
       return [fail ? createResult(ResultCode.Fail, 'fixture', null) : createResult(ResultCode.Ok, 'fixture', { reference: 'fixture-file' })];
     });
     const lock = keys.qrLoginLock('test-user');
+
     store.set(lock, JSON.stringify({ device: 'fixture', ticket: 'fixture', phase: 'scanned', qrDataUrl: '' }));
     for (const [mode, command, failed, type, button] of [
       ['groupMessage', '/原神日历', false, 7, '/原神活动'],
@@ -328,12 +369,15 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       await app.clock.advance(1200);
       const result = await app.dispatch(events[mode]({ text: command, platform: 'qq-bot' }));
       const sends = result.actions.filter(a => a.name === 'message.send');
+
       assert.equal(sends.length, 1);
       const sent = [];
-      const record = async (_, body) => {
+      const record = (_, body) => {
         sent.push(body);
-        return { id: 'fixture-reply' };
+
+        return Promise.resolve({ id: 'fixture-reply' });
       };
+
       await handleFrameworkAction({ groupOpenMessages: record, usersOpenMessages: record }, sends[0].request, 'test-bot');
       assert.equal(sent.length, 1);
       assert.equal(sent[0].msg_type, type, command);

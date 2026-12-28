@@ -1,6 +1,6 @@
 import React from 'react';
-import { RecordFrame, Grid, Portrait, Empty } from './RecordFrame.js';
-import { ZZZ_ICONS } from '@src/assets/img/index.js';
+import { UnitBadge, RecordFrame, Grid, Portrait, Empty } from './RecordFrame.js';
+
 import { paginate } from './shared.js';
 
 export interface BuddyItem {
@@ -47,7 +47,7 @@ export default function BuddyCard({ data }: BuddyCardProps) {
                 <small>Lv.{b.level}</small>
               </div>
               <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0' }}>
-                <Portrait src={b.icon || b.avatar} fallback={ZZZ_ICONS.bangboo} size={125} />
+                <Portrait src={b.icon ?? b.avatar} fallback={<UnitBadge name={b.name || b.name_mi18n} high={b.rarity === 'S'} size={125} buddy />} size={125} />
               </div>
               <b>{b.name || b.name_mi18n}</b>
               <div className='accent' style={{ fontSize: 18 }}>

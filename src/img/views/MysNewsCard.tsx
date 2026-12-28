@@ -9,6 +9,7 @@ export interface NewsItem {
 export interface NewsDetailData {
   mode: 'detail';
   game: string;
+  cover?: string;
   typeName: string;
   subject: string;
   date: string;
@@ -18,6 +19,7 @@ export interface NewsDetailData {
 export interface NewsListData {
   mode: 'list';
   game: string;
+  cover?: string;
   typeName: string;
   items: NewsItem[];
 }
@@ -28,15 +30,36 @@ export interface MysNewsCardProps {
   data: MysNewsData;
 }
 export default function MysNewsCard({ data: d }: MysNewsCardProps) {
-  const game = d.game === '崩坏3' ? 'bh3' : d.game.includes('星') ? 'sr' : d.game === '绝区零' ? 'zzz' : 'gs';
-  const prefix = game === 'bh3' ? '崩三' : game === 'sr' ? '星铁' : game === 'zzz' ? '绝区零' : '原神';
+  const game =
+    d.game === '星布谷地'
+      ? 'hyg'
+      : d.game === '崩坏：因缘精灵'
+        ? 'hna'
+        : d.game === '崩坏3'
+          ? 'bh3'
+          : d.game.includes('星穹铁道')
+            ? 'sr'
+            : d.game === '绝区零'
+              ? 'zzz'
+              : 'gs';
+  const prefix = game === 'hyg' ? '星布' : game === 'hna' ? '因缘精灵' : game === 'bh3' ? '崩三' : game === 'sr' ? '星铁' : game === 'zzz' ? '绝区零' : '原神';
+
+  const cover = d.cover && (
+    <img
+      data-optional-image=''
+      alt=''
+      src={d.cover}
+      style={{ display: 'block', width: '100%', maxHeight: 340, objectFit: 'contain', borderRadius: 12, margin: '12px auto' }}
+    />
+  );
 
   return (
     <RecordFrame game={game} title={d.typeName + (d.mode === 'detail' ? '详情' : '速览')} caption={d.game}>
       {d.mode === 'detail' ? (
         <div className='box'>
-          <div style={{ fontSize: 30, fontWeight: 800 }}>{d.subject}</div>
+          <div style={{ fontSize: 30, fontWeight: 800, overflowWrap: 'anywhere' }}>{d.subject}</div>
           <small>{d.date}</small>
+          {cover}
           <div
             style={{ marginTop: 18, paddingTop: 18, borderTop: '1px solid var(--line)', lineHeight: 1.75, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
           >
@@ -47,10 +70,13 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
         <>
           <div className='calendar'>
             {d.items.map((n, i) => (
-              <div className='item row' key={i}>
-                <span className='tag'>{String(i + 1).padStart(2, '0')}</span>
-                <div style={{ flex: 1, overflowWrap: 'anywhere', fontWeight: i === 0 ? 800 : 500 }}>{n.subject}</div>
-                <small style={{ flexShrink: 0 }}>{n.date}</small>
+              <div className='item' key={i}>
+                <div className='row'>
+                  <span className='tag'>{String(i + 1).padStart(2, '0')}</span>
+                  <div style={{ flex: 1, overflowWrap: 'anywhere', fontWeight: i === 0 ? 800 : 500 }}>{n.subject}</div>
+                  <small style={{ flexShrink: 0 }}>{n.date}</small>
+                </div>
+                {i === 0 && cover}
               </div>
             ))}
           </div>

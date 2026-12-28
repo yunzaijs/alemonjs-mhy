@@ -60,6 +60,9 @@ export const extraActions = {
     gs: await getUserUids(userId, 'gs'),
     sr: await getUserUids(userId, 'sr'),
     zzz: await getUserUids(userId, 'zzz'),
+    bh3: await getUserUids(userId, 'bh3'),
+    hyg: await getUserUids(userId, 'hyg'),
+    bh2: await getUserUids(userId, 'bh2'),
     cookieBound: Boolean(await getUserCookie(userId))
   })),
   get_cookie_status: dataAction(
@@ -87,10 +90,10 @@ export const extraActions = {
     true
   ),
   check_cookie: dataAction('check_cookie', '私聊验证各游戏当前角色的登录状态', empty, (_input, userId) => checkCurrentRoles(userId), 'read', true),
-  delete_uid_by_index: dataAction<{ game: MihoyoGame; index?: number }>(
+  delete_uid_by_index: dataAction<{ game: MihoyoGame | 'bh3'; index?: number }>(
     'delete_uid_by_index',
     '按1起始序号删除UID，仅有一个角色时可省略序号',
-    object({ game, index: { type: 'integer', minimum: 1 } }, ['game']),
+    object({ game: { ...game, enum: [...game.enum, 'bh3'] }, index: { type: 'integer', minimum: 1 } }, ['game']),
     async (input, userId) => {
       const uids = await getUserUids(userId, input.game);
 

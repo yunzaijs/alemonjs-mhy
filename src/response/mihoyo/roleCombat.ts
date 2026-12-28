@@ -1,3 +1,4 @@
+import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { sendCard, gameHelp, type CardButton } from './cardReply';
 /**
  * 幻想真境剧诗
@@ -28,6 +29,8 @@ export default async (e: EventsEnum) => {
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp('gs')]], `[剧诗] ${result.message}`);
 
   const cardData = { ...result.data, uid: result.uid ?? '' } as RoleCombatData;
+
+  if (cardData.has_data && cardData.has_detail_data) await prepareIcons(cardData.data?.[0]?.detail?.rounds_data?.flatMap(r => r.avatars ?? []) ?? [], 'gs');
   const rows: CardButton[][] = [[['深境螺旋', '/原神深渊'], ['角色', '/原神角色'], gameHelp('gs')]];
 
   await sendCard(event, renderComponentIsHtmlToBuffer(RoleCombatCard, { data: cardData }), rows);

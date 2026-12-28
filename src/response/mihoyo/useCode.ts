@@ -26,6 +26,8 @@ export default async (e: EventsEnum) => {
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
 
+  if (game === 'bh3') return;
+
   // 提取兑换码
   const cdkCode = rulesByGame[game].useCode.exec(text)?.[1]?.trim();
 

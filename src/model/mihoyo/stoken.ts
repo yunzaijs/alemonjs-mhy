@@ -8,7 +8,7 @@ import { mihoyoKeys } from '../keys';
 import { addUserUid } from './account';
 import { extractGameUids } from './cookie';
 import { fetchGameRoles } from './mysApi';
-import type { MihoyoGame } from './types';
+import type { AccountUids } from './types';
 
 // ─── 常量 ────────────────────────────────────────────
 
@@ -17,7 +17,7 @@ const MHY_WEB_API = 'https://api-takumi.mihoyo.com';
 const MHY_PASS_API = 'https://passport-api.mihoyo.com';
 const MHY_APP_VERSION = '2.70.1';
 const MHY_PASS_SALT = 'JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS';
-const VALID_GAME_BIZ = ['hk4e_cn', 'hk4e_global', 'hkrpg_cn', 'hkrpg_global', 'nap_cn', 'nap_global'];
+const VALID_GAME_BIZ = ['hyg_cn', 'bh3_cn', 'bh2_cn', 'hk4e_cn', 'hk4e_global', 'hkrpg_cn', 'hkrpg_global', 'nap_cn', 'nap_global'];
 
 // ─── 存储类型 ────────────────────────────────────────
 
@@ -177,7 +177,7 @@ export const fetchLtokenByStoken = async (stokenCookie: string): Promise<string 
 export const fetchGameUidsByStoken = async (
   stokenCookie: string
 ): Promise<{
-  uids: Record<MihoyoGame, string[]>;
+  uids: AccountUids;
   roles: Array<{ game_uid: string; game_biz: string; region: string; region_name: string; nickname: string }>;
 } | null> => {
   // 通过 stoken 获取 cookie_token 再获取角色
@@ -218,7 +218,7 @@ export const fetchGameUidsByStoken = async (
 export interface BindStokenResult {
   success: boolean;
   message: string;
-  uids?: Record<MihoyoGame, string[]>;
+  uids?: AccountUids;
 }
 
 const parseCookieMap = (raw: string): Map<string, string> => {
@@ -291,8 +291,8 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
     await saveUserStoken(userId, data);
 
     // 同步 UID 到绑定列表
-    for (const game of ['gs', 'sr', 'zzz'] as MihoyoGame[]) {
-      for (const uid of retryResult.uids[game]) {
+    for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
+      for (const uid of retryResult.uids[game] ?? []) {
         await addUserUid(userId, game, uid);
       }
     }
@@ -307,8 +307,8 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
 
   await saveUserStoken(userId, data);
 
-  for (const game of ['gs', 'sr', 'zzz'] as MihoyoGame[]) {
-    for (const uid of result.uids[game]) {
+  for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
+    for (const uid of result.uids[game] ?? []) {
       await addUserUid(userId, game, uid);
     }
   }

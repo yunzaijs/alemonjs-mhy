@@ -6,13 +6,14 @@ import { resolveGame } from '@src/model/mw';
  * 命令: #绑定uid123456789 / #原神绑定uid / #星铁绑定uid / #绝区零绑定uid
  */
 import { addUserUid, getUserUids, validGameUid } from '@src/model/mihoyo/account';
-import type { MihoyoGame } from '@src/model/mihoyo/types';
+import type { RecordGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
 
-const GAME_NAMES: Record<MihoyoGame, string> = {
+const GAME_NAMES: Record<RecordGame, string> = {
   gs: '原神',
   sr: '星穹铁道',
-  zzz: '绝区零'
+  zzz: '绝区零',
+  bh3: '崩坏3'
 };
 
 export default async (e: EventsEnum) => {

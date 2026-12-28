@@ -100,6 +100,12 @@ import charMarch7 from './character/march7.png';
 import charPaimon from './character/paimon.png';
 import charZzz from './character/zzz.png';
 
+import bh2 from './character/bh2.webp';
+import bh3 from './character/bh3.webp';
+import hyg from './character/planet.webp';
+import hna from './character/hna.webp';
+
+export const GAME_ICONS = { gs: charPaimon, sr: charMarch7, zzz: charZzz, bh2, bh3, hyg, hna } as const;
 export const CHARACTER_ICONS = {
   paimon: charPaimon,
   march7: charMarch7,
@@ -216,3 +222,9 @@ export const REGION_ICONS: Record<string, string> = {
   挪德卡莱: nodKalei,
   远古圣山: ancientMountain
 };
+
+import bh3Art from './other/bg-bh3.webp';
+import bh2Art from './other/bg-bh2.webp';
+import hygArt from './other/bg-hyg.webp';
+import hnaArt from './other/bg-hna.webp';
+export const GUIDE_ART = { bh3: bh3Art, bh2: bh2Art, hyg: hygArt, hna: hnaArt };

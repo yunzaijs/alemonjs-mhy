@@ -1,10 +1,12 @@
+import { games } from '@src/constants/gameDirectory';
 import { Format, ResultCode, useMedia, useMessage } from 'alemonjs';
-import type { MihoyoGame } from '@src/model/mihoyo/types';
+import type { RecordGame } from '@src/model/mihoyo/types';
 
 export type CardButton = readonly [label: string, data: string];
 export type CardEvent = Parameters<typeof useMedia>[0] & { name: string };
-export const gamePrefix = { gs: '/原神', sr: '/星铁', zzz: '/绝区零' };
-export const gameHelp = (game: MihoyoGame): CardButton => ['帮助', gamePrefix[game] + '帮助'];
+export const gameRows: CardButton[][] = [games.slice(0, 3), games.slice(3)].map(row => row.map(g => [g.name, g.command] as const));
+export const gamePrefix = { bh3: '/崩三', gs: '/原神', sr: '/星铁', zzz: '/绝区零' };
+export const gameHelp = (game: RecordGame): CardButton => ['帮助', gamePrefix[game] + '帮助'];
 export function paging(command: string, { page, pages }: { page: number; pages: number }): CardButton[] {
   const row: CardButton[] = [];
 

@@ -1,3 +1,4 @@
+import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer as render } from 'jsxp';
 import { gameCommand, rulesByGame } from '@src/constants/mihoyo';
@@ -12,6 +13,8 @@ export default async (e: EventsEnum) => {
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
+
+  if (game === 'bh3') return;
   const prefix = gamePrefix[game];
   const help = gameHelp(game);
   const userId = event.UserId;
@@ -24,6 +27,8 @@ export default async (e: EventsEnum) => {
 
     if (!all) return sendCard(event, false, [buttons], '活动日历暂时无法加载，请稍后重试。');
     const page = paginate(all, text, 6);
+
+    await prepareIcons(page.items, 'banner');
     const active = all.filter(a => a.active).length;
 
     return sendCard(event, render(CalendarCard, { data: { game, ...page, active, pending: all.length - active, pools: all.filter(a => a.pool).length } }), [
@@ -33,6 +38,11 @@ export default async (e: EventsEnum) => {
   }
   if ('materials' in rules && rules.materials.test(text)) {
     const data = materials(body);
+
+    await prepareIcons(
+      data.domains.flatMap(row => [...row.books, ...row.ores]),
+      'material'
+    );
 
     return sendCard(event, render(MaterialCard, { data }), [
       [['今日', '/原神今日素材'], ['明日', '/原神明日素材'], ['周日', '/原神周日素材'], help],
@@ -70,6 +80,14 @@ export default async (e: EventsEnum) => {
       }
     }
 
+    await Promise.all([
+      prepareIcons(data.fights, 'monster'),
+      prepareIcons(
+        data.fights.flatMap(f => f.team),
+        'gs'
+      )
+    ]);
+
     return sendCard(event, render(ChallengeCard, { data: { ...data, uid } }), [[['深境螺旋', '/原神深渊'], ['剧诗', '/原神剧诗'], help]]);
   }
   const members = roster(result.data, game);
@@ -78,10 +96,13 @@ export default async (e: EventsEnum) => {
   const name = agent ? '代理人' : '角色';
   const list = prefix + name + '列表';
 
-  if (rules.training.test(text))
+  if (rules.training.test(text)) {
+    await prepareIcons(members.slice(0, 5), game);
+
     return sendCard(event, render(TrainingCard, { data: { game, uid, stats, top: members.slice(0, 5) } }), [
       [['全部' + name, list], ['总览', prefix + '角色'], help]
     ]);
+  }
   const high = agent ? 'S级' : '五星';
   const standard = agent ? 'A级' : '四星';
   const filter = /^(五星|5星|S级)/i.test(body) ? high : /^(四星|4星|A级)/i.test(body) ? standard : '';
@@ -89,6 +110,8 @@ export default async (e: EventsEnum) => {
     members.filter(m => !filter || m.rarity === (filter === high ? 5 : 4)),
     text
   );
+
+  await prepareIcons(page.items, game);
   const cmd = filter ? prefix + filter + name : list;
 
   return sendCard(event, render(RosterCard, { data: { game, uid, ...page, filter, total: stats.total, high: stats.high, standard: stats.standard } }), [

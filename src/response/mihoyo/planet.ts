@@ -1,0 +1,77 @@
+import { sendGuide } from './helpReply';
+import { createEvent, EventsEnum } from 'alemonjs';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { planetCommand } from '@src/constants/mihoyo';
+import { getUserUids, getUserCookie, addUserUid, switchUserUid, removeSelectedUid } from '@src/model/mihoyo/account';
+import { prepareIcons } from '@src/model/mihoyo/artwork';
+import { queryPlanet } from '@src/model/mihoyo/planet';
+import PlanetCard from '@src/img/views/PlanetCard';
+import { sendCard, type CardButton } from './cardReply';
+import { sendResult } from './resultReply';
+
+const menu: CardButton[][] = [
+  [
+    ['名片', '/星布名片'],
+    ['居邻', '/星布居邻'],
+    ['收藏', '/星布收藏'],
+    ['刷新', '/星布刷新']
+  ],
+  [
+    ['状态', '/星布状态'],
+    ['公告', '/星布公告'],
+    ['帮助', '/星布帮助'],
+    ['账号中心', '/米游社帮助']
+  ]
+];
+
+export default async (e: EventsEnum) => {
+  const match = planetCommand.exec(e.MessageText ?? '');
+
+  if (!match) return;
+  const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
+  const user = event.UserId;
+  const cmd = (match[1] || match[2]).toLowerCase();
+  const arg = match[3];
+  const reply = (title: string, msg: string) => sendResult(event, 'hyg', title, msg, menu);
+
+  if (cmd === '帮助' || cmd === 'help') return sendGuide(event, 'hyg');
+  if (cmd === '绑定') {
+    if (!/^[1-9]\d{4,11}$/.test(arg)) return reply('绑定角色', '请发送 /星布绑定 加 5 至 12 位 UID');
+    await addUserUid(user, 'hyg', arg);
+  }
+  if (['绑定', '切换', '解绑', 'uid', '状态'].includes(cmd)) {
+    const uids = await getUserUids(user, 'hyg');
+    const uid = arg?.length >= 5 ? arg : uids[Number(arg) - 1];
+
+    if (cmd === '切换' && (!uid || !(await switchUserUid(user, 'hyg', uid)))) return reply('切换失败', '请先用 /星布uid 查看序号');
+    if (cmd === '解绑' && !(await removeSelectedUid(user, 'hyg', uids, arg ? uids.indexOf(uid) + 1 : undefined)))
+      return reply('解绑失败', '请用 /星布uid 核对序号后解绑');
+    const updated = await getUserUids(user, 'hyg');
+    const cookie = await getUserCookie(user);
+
+    return reply(
+      '星布角色',
+      [
+        cookie?.uids.hyg?.includes(updated[0]) ? '当前角色已关联米游社' : '查询需私聊 /米游社扫码登录 并选择本人角色',
+        ...updated.map((id, i) => i + 1 + '. ' + id + (i ? '' : '　当前')),
+        updated.length ? '/星布切换 序号　/星布解绑 序号' : '未绑定 UID'
+      ].join('\n')
+    );
+  }
+  const result = await queryPlanet(user, cmd === '刷新');
+
+  if ('error' in result) return reply('星球名片', result.error);
+  const p = { ...result.data };
+
+  if (p.neighbors && !['收藏', '图鉴进度'].includes(cmd)) {
+    p.neighbors = p.neighbors.map(n => ({ ...n }));
+    await prepareIcons(p.neighbors);
+  }
+
+  return sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(PlanetCard, { data: { planet: p, cmd } }),
+    menu,
+    p.name + ' · UID ' + p.uid + '\n露卡树 ' + (p.tree ?? '—') + '　房屋评分 ' + (p.house ?? '—') + '\n收藏 ' + (p.current ?? '—') + ' / ' + (p.total ?? '—')
+  );
+};

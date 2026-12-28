@@ -1,6 +1,7 @@
 import React from 'react';
 import HTML from './HTML.js';
-import { UI_ICONS } from '@src/assets/img/index.js';
+import { games } from '@src/constants/gameDirectory';
+import { GAME_ICONS, UI_ICONS } from '@src/assets/img/index.js';
 
 export type QrStatus = 'waiting' | 'scanned' | 'confirmed' | 'expired' | 'error';
 
@@ -59,11 +60,29 @@ export default function QrLoginCard({ data: d }: QrLoginCardProps) {
           <div style={{ fontSize: 36, fontWeight: 800, color }}>{title}</div>
           <div style={{ marginTop: 12 }}>{hint}</div>
           {d.status === 'confirmed' &&
-            d.uidLines?.map(line => (
-              <div key={line} style={{ background: '#edf6ff', borderRadius: 12, padding: 12, marginTop: 12, overflowWrap: 'anywhere' }}>
-                {line}
-              </div>
-            ))}
+            d.uidLines?.map(line => {
+              const g = games.find(g => line.startsWith(g.name + ' ·'));
+
+              return (
+                <div
+                  key={line}
+                  style={{
+                    display: 'flex',
+                    gap: 14,
+                    alignItems: 'center',
+                    textAlign: 'left',
+                    background: '#edf6ff',
+                    borderRadius: 12,
+                    padding: 12,
+                    marginTop: 12,
+                    overflowWrap: 'anywhere'
+                  }}
+                >
+                  {g && <img width={40} style={{ borderRadius: 10 }} src={GAME_ICONS[g.id]} />}
+                  {line}
+                </div>
+              );
+            })}
         </div>
         <div style={{ background: '#f1faff', textAlign: 'left', marginTop: 16, padding: '16px 20px', fontSize: 19, borderRadius: 16 }}>
           仅限本人私聊使用，请勿转发二维码。登录后机器人会保存 Cookie 和 Stoken，可在 /米游社帮助 查看解绑指令。

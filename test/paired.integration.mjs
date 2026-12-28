@@ -24,6 +24,13 @@ const { default: miao } = await import(new URL('index.js', root));
 const { default: community } = await import(new URL('router.js', root));
 const owners = [
   [
+    '星布名片',
+    '星布居邻',
+    '星布谷地绑定uid 123456',
+    '星布图鉴进度',
+    '星布公告1',
+    '因缘精灵活动',
+    '星布帮助',
     '原神卡片',
     '原神角色',
     '原神角色卡片',
@@ -48,6 +55,11 @@ const owners = [
     '绝区零练度'
   ],
   [
+    '星布喵喵帮助',
+    '星布成长记录',
+    '星布保存快照',
+    '星布房屋排名',
+    '星布谷地周报',
     '喵喵帮助',
     '喵喵面板',
     '原神面板',
@@ -82,6 +94,71 @@ test('个人查询与社区指令分别只有一个处理器', () => {
         );
       }
 });
+test('星布个人记录、快照、群排行与撤回', async t => {
+  const redis = globalThis.ioRedis,
+    fetch = globalThis.fetch;
+  const app = createTestApp(),
+    events = createTestEvents();
+  const history = [],
+    board = {};
+  globalThis.ioRedis = {
+    get: async key => (key.includes(':cookie:') ? JSON.stringify({ ck: 'demo', uids: { hyg: ['123456'] } }) : key.endsWith(':hyg') ? '["123456"]' : null),
+    multi() {
+      return this;
+    },
+    lpush(key, v) {
+      history.unshift(v);
+      return this;
+    },
+    ltrim() {
+      return this;
+    },
+    expire() {
+      return this;
+    },
+    exec: async () => [[null, 1]],
+    lrange: async () => history,
+    hset(key, id, v) {
+      board[id] = v;
+      return this;
+    },
+    hgetall: async () => board,
+    hdel: async (key, id) => delete board[id]
+  };
+  globalThis.fetch = async url =>
+    Response.json({
+      retcode: 0,
+      data: url.includes('basicInfo')
+        ? { nickname: '云朵', planet_tree_level: 8 }
+        : url.includes('npc/basic')
+          ? { nap_list: [{ name: '绵朵莉', favor: 6 }] }
+          : { house_score: 120, codex: { total_progress: { cur: 3, total: 6 }, list: { 1: { cur: 3, total: 6 } } } }
+    });
+  t.after(async () => {
+    globalThis.ioRedis = redis;
+    globalThis.fetch = fetch;
+    await app.dispose();
+    await (await picture())?.puppeteer.browser?.close();
+  });
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  for (const cmd of ['名片', '居邻', '图鉴进度', '保存快照', '成长记录', '成长对比', '提交排名', '房屋排名', '退出排名']) {
+    await app.clock.advance(1500);
+    const result = await app.dispatch(events.groupMessage({ text: '/星布' + cmd }));
+    assert.deepEqual(result.errors, [], cmd);
+    assert.equal(result.messages.length, 1, cmd);
+    assert.ok(
+      result.messages[0].nodes.some(n => n.type === 'Image'),
+      cmd
+    );
+    if (cmd === '保存快照') {
+      assert.equal(history.length, 1);
+      assert.deepEqual(board, {});
+    }
+    if (cmd === '房屋排名') assert.equal(JSON.parse(Object.values(board)[0]).房屋, 120);
+  }
+  assert.deepEqual(board, {});
+});
 test('双插件按任意顺序挂载均只回复一次', async t => {
   const redis = globalThis.ioRedis;
   const fetch = globalThis.fetch;
@@ -105,6 +182,8 @@ test('双插件按任意顺序挂载均只回复一次', async t => {
     try {
       for (const [name, plugin] of order) await app.mount(plugin, {}, name);
       for (const text of [
+        '/星布帮助',
+        '/星布喵喵帮助',
         '/米哈游帮助',
         '/喵喵帮助',
         '/喵喵老婆',

@@ -96,7 +96,7 @@ export async function pollLogin(userId: string, expected?: QrSession) {
       stoken: tokens.stoken,
       ltoken: tokens.ltoken,
       mid: tokens.mid,
-      uid: bound.uids?.gs[0] ?? bound.uids?.sr[0] ?? bound.uids?.zzz[0] ?? '',
+      uid: bound.uids?.gs[0] ?? bound.uids?.sr[0] ?? bound.uids?.zzz[0] ?? bound.uids?.hyg?.[0] ?? bound.uids?.bh2?.[0] ?? bound.uids?.bh3?.[0] ?? '',
       userId
     });
 

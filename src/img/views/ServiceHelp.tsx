@@ -1,5 +1,6 @@
 import React from 'react';
-import { UI_ICONS } from '@src/assets/img/index.js';
+import { games, community } from '@src/constants/gameDirectory';
+import { GAME_ICONS, UI_ICONS } from '@src/assets/img/index.js';
 import HTML from './HTML.js';
 
 export const serviceStyles = `
@@ -47,6 +48,8 @@ const accountGroups = [
   {
     title: '登录与绑定',
     items: [
+      ['查看扫码状态', '/米游社扫码状态'],
+      ['取消本次扫码', '/米游社取消扫码'],
       ['Cookie 教程', '/米游社ck帮助'],
       ['手动绑定说明', '/米游社绑定ck'],
       ['查看绑定信息', '/米游社我的ck'],
@@ -58,6 +61,7 @@ const accountGroups = [
     items: [
       ['社区签到', '/米游社签到'],
       ['充值记录', '/米游社充值记录'],
+      ['刷新统计', '/米游社更新充值记录'],
       ['充值教程', '/米游社充值记录帮助']
     ]
   },
@@ -91,14 +95,31 @@ export function AccountHelp() {
             </div>
             <b>/米游社扫码登录</b>
           </section>
+          <h2>游戏帮助</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
+            {games.map(g => (
+              <section key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 16 }}>
+                <img src={GAME_ICONS[g.id]} width={67} height={67} style={{ borderRadius: 16 }} />
+                <div>
+                  <strong style={{ fontSize: 25 }}>{g.name}</strong>
+                  <div style={{ color: '#1263c2', fontSize: 22, fontWeight: 700 }}>{g.command}</div>
+                </div>
+              </section>
+            ))}
+          </div>
+          <section className='line' style={{ marginTop: 12 }}>
+            <strong>{community.name}</strong>
+            <span>社区公告与活动</span>
+            <b>{community.command}</b>
+          </section>
           {accountGroups.map(group => (
             <React.Fragment key={group.title}>
               <h2>{group.title}</h2>
-              <section>
+              <section style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '0 24px', padding: '6px 18px' }}>
                 {group.items.map(([label, cmd]) => (
-                  <div className='line' key={cmd}>
+                  <div className='line' style={{ fontSize: 21, minHeight: 74, borderTop: 'none', gap: 6 }} key={cmd}>
                     <span>{label}</span>
-                    <b>{cmd}</b>
+                    <b style={{ fontSize: 21, padding: '0 9px' }}>{cmd}</b>
                   </div>
                 ))}
               </section>
@@ -121,7 +142,7 @@ const guides = {
     steps: [
       ['私聊机器人', '发送上方指令，等待机器人返回登录二维码。'],
       ['在米游社 App 中扫码', '核对账号和登录请求，确认后等待机器人回复。'],
-      ['检查绑定状态', '发送 /米游社检查ck 验证登录是否有效。']
+      ['检查绑定状态', '发送 /米游社扫码状态 查看进度，登录后用 /米游社检查ck 验证。']
     ],
     extra: '手动绑定',
     info: '在电脑浏览器登录 miyoushe.com，按 F12 打开控制台，输入 document.cookie 并回车。仅向你信任的机器人私聊发送自己的 Cookie，无需添加指令前缀。',

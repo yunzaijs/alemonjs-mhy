@@ -134,32 +134,36 @@ export default function RoleExploreCard({ data: d }: RoleExploreCardProps) {
         />
       }
     >
-      <h2>地区探索度</h2>
-      <Grid>
-        {d.world_explorations?.map(w => (
-          <div className='region' key={w.name}>
-            <div className='row'>
-              <div style={{ background: '#ffffff10', borderRadius: '50%', padding: 6 }}>
-                <Portrait fallback={REGION_ICONS[w.name] || UI_ICONS.guide} size={44} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div className='split'>
-                  <b>{w.name}</b>
-                  <b className='accent'>{w.exploration_percentage / 10}%</b>
+      {!!d.world_explorations?.length && (
+        <>
+          <h2>地区探索度</h2>
+          <Grid>
+            {d.world_explorations?.map(w => (
+              <div className='region' key={w.name}>
+                <div className='row'>
+                  <div style={{ background: '#ffffff10', borderRadius: '50%', padding: 6 }}>
+                    <Portrait fallback={REGION_ICONS[w.name] || UI_ICONS.guide} size={44} />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div className='split'>
+                      <b>{w.name}</b>
+                      <b className='accent'>{w.exploration_percentage / 10}%</b>
+                    </div>
+                    <Meter value={w.exploration_percentage / 10} />
+                  </div>
                 </div>
-                <Meter value={w.exploration_percentage / 10} />
+                {!!w.level && <small>声望 Lv.{w.level}</small>}
+                {w.offerings?.map(o => (
+                  <small key={o.name}>
+                    {' '}
+                    · {o.name} {o.level}
+                  </small>
+                ))}
               </div>
-            </div>
-            {!!w.level && <small>声望 Lv.{w.level}</small>}
-            {w.offerings?.map(o => (
-              <small key={o.name}>
-                {' '}
-                · {o.name} {o.level}
-              </small>
             ))}
-          </div>
-        ))}
-      </Grid>
+          </Grid>
+        </>
+      )}
       <h2>神瞳收藏</h2>
       <Grid cols={3}>
         {['风', '岩', '雷', '草', '水', '火'].map((v, i) => (

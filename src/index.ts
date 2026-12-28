@@ -3,6 +3,8 @@ import router from './response/router';
 
 // ─── 导出供其他插件使用的 API ────────────────────────
 
+export { queryPlanet } from './model/mihoyo/planet';
+export type { Planet } from './model/mihoyo/planet';
 export { mhyExpose } from './expose';
 
 // 类型
@@ -11,7 +13,7 @@ export type { GameRoleInfo, MysApiResponse } from '@src/model/mihoyo/mysApi';
 export type { QueryResult } from '@src/model/mihoyo/query';
 export type { BbsSignResult, SignResult, SignRoleResult } from '@src/model/mihoyo/sign';
 export type { BindStokenResult, QrCodeStatus, QrSession, StokenData } from '@src/model/mihoyo/stoken';
-export type { MihoyoGame, MihoyoRegionProfile, MihoyoRegionType } from '@src/model/mihoyo/types';
+export type { AccountGame, RecordGame, MihoyoGame, MihoyoRegionProfile, MihoyoRegionType } from '@src/model/mihoyo/types';
 export type { MihoyoContext } from '@src/model/mw.js';
 
 // 游戏类型检测

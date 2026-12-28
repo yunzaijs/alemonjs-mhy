@@ -1,3 +1,5 @@
+import { archive } from '../model/mihoyo/bh3Archive';
+import { findGuides } from '../model/mihoyo/bh3Guide';
 import { fetchCalendar, materials, roster, training } from '../model/mihoyo/companion';
 import { resolveLedgerMonth, formatLedgerMonth } from '../model/mihoyo/ledger';
 import { extraActions } from './extra';
@@ -13,7 +15,8 @@ const game = { type: 'string' as const, enum: ['gs', 'sr', 'zzz'] };
 const string = { type: 'string' } as const;
 const boolean = { type: 'boolean' } as const;
 const gameInput = object({ game }, ['game']);
-const uidInput = object({ game, uid: { type: 'string', minLength: 8, maxLength: 10 } }, ['game', 'uid']);
+const recordGame = { ...game, enum: [...game.enum, 'bh3'] };
+const uidInput = object({ game: recordGame, uid: { type: 'string', minLength: 5, maxLength: 12 } }, ['game', 'uid']);
 const resultSchema = object({ success: boolean, message: string }, ['success', 'message']);
 const queryOutput = object({ success: boolean, message: string, uid: string, api: string, dataJson: string }, ['success', 'message']);
 
@@ -62,12 +65,35 @@ export const mhyExpose = Expose.create().provide({
   name: 'mhy',
   ...capabilityCard,
   version: '1.0.0',
-  description: '原神、星铁、绝区零查询与签到，米游社账号管理。操作身份来自当前消息，不返回 Cookie 或 Stoken。',
+  description: '原神、星铁、绝区零、崩坏3查询与签到，米游社账号管理。操作身份来自当前消息，不返回 Cookie 或 Stoken。',
   actions: {
     ...extraActions,
-    get_uids: action<GameInput, { uids: string[] }>(
+    get_bh3_abyss: queryAction('崩坏3超弦空间', 'newAbyssReport', ['bh3']),
+    get_bh3_old_abyss: queryAction('崩坏3量子奇点', 'latestOldAbyssReport', ['bh3']),
+    get_bh3_battle: queryAction('崩坏3记忆战场', 'battleFieldReport', ['bh3']),
+    get_bh3_realm: queryAction('崩坏3往世乐土', 'godWar', ['bh3']),
+    get_bh3_archive: action<{ command: string; input: string; page?: number }, { dataJson: string }>(
+      '查询崩坏3图鉴、装甲资料或估算伤害',
+      object(
+        {
+          command: { type: 'string', enum: ['图鉴', '图鉴详情', '角色图鉴', '武器图鉴', '圣痕图鉴', '人偶图鉴', '协同者图鉴', '图鉴卡', '伤害'] },
+          input: { type: 'string', minLength: 1, maxLength: 96 },
+          page: { type: 'integer', minimum: 1, maximum: 999 }
+        },
+        ['command', 'input']
+      ),
+      object({ dataJson: string }, ['dataJson']),
+      async ({ command, input, page }) => ({ dataJson: JSON.stringify(await archive(command, input, page)) })
+    ),
+    get_bh3_guide: action<{ name: string }, { urls: string[] }>(
+      '按角色别名查询乐土攻略',
+      object({ name: { type: 'string', minLength: 1, maxLength: 24 } }, ['name']),
+      object({ urls: { type: 'array', items: string } }, ['urls']),
+      async ({ name }) => ({ urls: (await findGuides(name.trim())).map(item => item.url) })
+    ),
+    get_uids: action<Pick<UidInput, 'game'>, { uids: string[] }>(
       '查询当前用户绑定的 UID 列表，首项为主 UID',
-      gameInput,
+      object({ game: recordGame }, ['game']),
       object({ uids: { type: 'array', items: string } }, ['uids']),
       async (input, userId) => ({ uids: await getUserUids(userId, input.game) })
     ),
@@ -90,7 +116,7 @@ export const mhyExpose = Expose.create().provide({
       uidInput,
       resultSchema,
       async (input, userId) => {
-        if (!/^\d{8,10}$/.test(input.uid)) throw new ExposeError('INVALID_INPUT', 'UID必须为8至10位数字');
+        if (!validGameUid(input.game, input.uid)) throw new ExposeError('INVALID_INPUT', '请输入该游戏有效的完整 UID');
         const success = await switchUserUid(userId, input.game, input.uid);
 
         return { success, message: success ? '已切换角色' : 'UID未绑定' };
@@ -102,8 +128,8 @@ export const mhyExpose = Expose.create().provide({
       uidInput,
       resultSchema,
       async (input, userId) => {
-        if (!/^\d{8,10}$/.test(input.uid)) {
-          throw new ExposeError('INVALID_INPUT', 'UID必须为8至10位数字');
+        if (!validGameUid(input.game, input.uid)) {
+          throw new ExposeError('INVALID_INPUT', '请输入该游戏有效的完整 UID');
         }
         const success = await removeUserUid(userId, input.game, input.uid);
 
@@ -159,8 +185,8 @@ export const mhyExpose = Expose.create().provide({
       'write',
       true
     ),
-    get_daily_note: queryAction('查询实时便笺', 'dailyNote', ['gs', 'sr', 'zzz']),
-    get_player_index: queryAction('查询玩家总览（含探索数据）', 'index', ['gs', 'sr', 'zzz']),
+    get_daily_note: queryAction('查询实时便笺', 'dailyNote', recordGame.enum),
+    get_player_index: queryAction('查询玩家总览（含探索数据）', 'index', recordGame.enum),
     get_hard_challenge: queryAction('查询原神幽境危战', 'hardChallenge', ['gs']),
     get_calendar: action<GameInput, { success: boolean; message: string; dataJson: string }>('查询国服活动日历', gameInput, queryOutput, async ({ game }) => {
       const list = await fetchCalendar(game);
@@ -187,7 +213,7 @@ export const mhyExpose = Expose.create().provide({
         };
       }
     ),
-    get_characters: queryAction('查询角色列表（含武器数据）', 'character', ['gs', 'sr', 'zzz']),
+    get_characters: queryAction('查询角色列表（含武器数据）', 'character', recordGame.enum),
     get_spiral_abyss: queryAction('查询深渊/混沌回忆', 'spiralAbyss', ['gs', 'sr'], {
       scheduleType: { type: 'integer', minimum: 1, maximum: 2 }
     }),

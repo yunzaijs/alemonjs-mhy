@@ -6,7 +6,7 @@ const bool = { type: 'boolean' } as const;
 const number = { type: 'number' } as const;
 const array = (items: ExposeValueSchema): ExposeValueSchema => ({ type: 'array', items });
 const strings = array(text);
-const uids = object({ gs: strings, sr: strings, zzz: strings }, ['gs', 'sr', 'zzz']);
+const uids = object({ gs: strings, sr: strings, zzz: strings, hyg: strings, bh2: strings, bh3: strings }, ['gs', 'sr', 'zzz']);
 const pay = object({ uid: text, crystal: number, totalRmb: number, records: number }, ['uid', 'crystal', 'totalRmb', 'records']);
 const payResult = object({ data: pay, errors: strings, message: text });
 const query = object({ success: bool, message: text, uid: text, api: text, dataJson: text }, ['success', 'message']);
@@ -25,7 +25,12 @@ export const extraSchemas: Record<string, ExposeValueSchema> = {
   get_cookie_help: text,
   get_stoken_help: text,
   get_pay_help: text,
-  get_all_uids: object({ gs: strings, sr: strings, zzz: strings, cookieBound: bool }, ['gs', 'sr', 'zzz', 'cookieBound']),
+  get_all_uids: object({ gs: strings, sr: strings, zzz: strings, hyg: strings, bh2: strings, bh3: strings, cookieBound: bool }, [
+    'gs',
+    'sr',
+    'zzz',
+    'cookieBound'
+  ]),
   get_cookie_status: object({ bound: bool, ltuid: text, isV2: bool, uids }, ['bound']),
   get_stoken_status: object({ bound: bool, stuid: text, uid: text }, ['bound']),
   check_cookie: object({ bound: bool, checks: array(object({ game: text, bound: bool, uid: text, retcode: number, message: text }, ['game'])) }, ['bound']),

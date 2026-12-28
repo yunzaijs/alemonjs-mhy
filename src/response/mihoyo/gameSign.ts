@@ -1,7 +1,8 @@
 import { createEvent, EventsEnum } from 'alemonjs';
 import { sendCard, type CardButton } from './cardReply';
-import { sendResult } from './resultReply';
-import { performGameSign, resolveSignGameKey } from '@src/model/mihoyo/sign';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import SignCard from '@src/img/views/SignCard.js';
+import { SIGN_GAMES, performGameSign, resolveSignGameKey } from '@src/model/mihoyo/sign';
 export default async (e: EventsEnum) => {
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
   const text = e.MessageText ?? '';
@@ -18,5 +19,11 @@ export default async (e: EventsEnum) => {
 
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助']], ...actions], result.message.replace('#扫码登录', '/米游社扫码登录'));
 
-  return sendResult(event, key ?? 'mhy', '游戏签到', result.message, actions);
+  const games = (key ? [key] : Object.keys(SIGN_GAMES)).map(id => ({
+    id,
+    name: SIGN_GAMES[id].name,
+    roles: result.details.filter(role => role.gameName === SIGN_GAMES[id].name)
+  }));
+
+  return sendCard(event, renderComponentIsHtmlToBuffer(SignCard, { data: { game: key ?? 'mhy', games } }), actions, result.message);
 };

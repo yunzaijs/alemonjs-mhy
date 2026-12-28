@@ -1,10 +1,11 @@
+import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 /**
  * 账号角色概览
  * 命令: #角色 / #原神角色 / #星铁角色 / #绝区零角色
  */
-import PlayerIndexCard, { type PlayerIndexData } from '@src/img/views/PlayerIndexCard.js';
+import PlayerIndexCard, { featured, type PlayerIndexCardProps } from '@src/img/views/PlayerIndexCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
@@ -28,6 +29,8 @@ export default async (e: EventsEnum) => {
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
 
+  if (game === 'bh3') return;
+
   const result = await queryMihoyoApi({
     userId,
     game,
@@ -36,7 +39,13 @@ export default async (e: EventsEnum) => {
 
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${GAME_NAMES[game]}角色] ${result.message}`);
 
-  const cardData = { ...result.data, game, uid: result.uid ?? '' } as PlayerIndexData;
+  const cardData = { ...result.data, game, uid: result.uid ?? '' } as PlayerIndexCardProps['data'];
+  const top = featured(cardData);
+  const lead = top[0];
+  const avatar = { icon: cardData.role?.avatar };
+
+  await Promise.all([prepareIcons(top, game), prepareIcons([avatar]), lead && 'weapon' in lead && lead.weapon && prepareIcons([lead.weapon], 'weapon')]);
+  if (cardData.role) cardData.role = { ...cardData.role, avatar: avatar.icon };
   const base = gamePrefix[game];
   const rows: CardButton[][] = [
     [

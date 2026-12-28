@@ -1,14 +1,16 @@
-import type { MihoyoGame } from '../model/mihoyo/types';
+import type { MihoyoGame, RecordGame } from '../model/mihoyo/types';
 
 export interface GameInput {
   game: MihoyoGame;
 }
 
-export interface UidInput extends GameInput {
+export interface UidInput {
+  game: RecordGame;
   uid: string;
 }
 
-export interface QueryInput extends GameInput {
+export interface QueryInput {
+  game: RecordGame;
   scheduleType?: number;
   month?: number;
 }

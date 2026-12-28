@@ -1,18 +1,27 @@
+import { officialArtwork } from '@src/model/mihoyo/artwork.js';
 import React from 'react';
+import { GameScene } from './GameScene.js';
 import HTML from './HTML.js';
-import { BG_IMAGES, CHARACTER_ICONS, UI_ICONS } from '@src/assets/img/index.js';
+import { BG_IMAGES, GAME_ICONS, CHARACTER_ICONS, UI_ICONS } from '@src/assets/img/index.js';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { formatDate } from './shared.js';
 
+import { emptyArt } from '@src/assets/img/stickers.js';
+const EmptyArt = React.createContext<string | undefined>(undefined);
 const themes = {
   mhy: [UI_ICONS.miyoushe, '米游社', '米游社'],
-  bh3: [UI_ICONS.miyoushe, '崩坏3', '米哈游'],
+  hyg: [GAME_ICONS.hyg, '星布谷地', '星布'],
+  bh2: [GAME_ICONS.bh2, '崩坏学园2', '崩坏2'],
+  bh3: [GAME_ICONS.bh3, '崩坏3', '崩三'],
+  hna: [GAME_ICONS.hna, '崩坏：因缘精灵', '因缘精灵'],
   gs: [CHARACTER_ICONS.paimon, '原神', '原神'],
   sr: [CHARACTER_ICONS.march7, '崩坏：星穹铁道', '星铁'],
   zzz: [CHARACTER_ICONS.zzz, '绝区零', '绝区零']
 };
 const styles = `
 .rec{--ink:#384359;--muted:#776d62;--accent:#865f3b;--fill:#c39b60;--line:#dfd4c1;--paper:#fff;--tile:#f5f0e8;--radius:15px;--on:#efe3cb;overflow:hidden;text-align:left;color:var(--ink);background:#18253a;font-size:22px;line-height:1.38}
+.rec.hyg{background:radial-gradient(circle at 84% 6%,#ffdf96 0 55px,transparent 56px),linear-gradient(145deg,#287e82,#8fdac0);--accent:#22776d;--tile:#f0faf3;--line:#dbeee3;--fill:#54ba97}
+.rec.bh2{background:linear-gradient(125deg,#39397d,#ad5389);--accent:#693e88;--tile:#f7f1ff;--line:#e4daf3;--fill:#b77eda;--muted:#70637c}
 .rec.mhy,.rec.bh3{background:linear-gradient(130deg,#15528c,#309ed6);--accent:#146da3;--tile:#eff7fd;--line:#cee4f1;--fill:#48aeed;--muted:#536a81}
 .rec.sr{--ink:#202023;--accent:#875d26;--fill:#ffb94f;--line:#d7d6d4;--muted:#656363;--tile:#f0f0f0;--radius:5px;background:#181314}
 .rec.zzz{--ink:white;--muted:#c1c1c1;--accent:#ffdf00;--fill:#ffdf00;--line:#484848;--paper:#1e1f20;--tile:#323334;--on:#ffdf00;background:radial-gradient(#ffffff11 1px,transparent 1.6px) 0 0/6px 6px,#101010}
@@ -136,6 +145,25 @@ const styles = `
 .rec .cut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rec footer{display:flex;justify-content:space-between;align-items:center;padding:18px 30px 21px;font-size:18px;color:var(--muted);background:var(--paper)}
 .rec footer b{color:var(--accent)}
+.rec.hna{background:#47489b;--accent:#5246a3;--fill:#7182e8;--tile:#f1f3ff;--line:#dfe3fa;--muted:#555d84}
+.rec.bh3{--ink:#123b62;--on:#c9edff;--fill:#008bd2;--tile:#ecf7ff;--radius:5px}
+.rec.bh2{--on:#efe2ff;--ink:#3c285b}
+.rec.hyg{--on:#d6f2da;--ink:#234941;--radius:22px}
+.rec:is(.hyg,.hna,.bh3,.bh2) header{min-height:196px}
+.rec:is(.hyg,.hna,.bh3,.bh2) h1{max-width:470px}
+.rec:is(.hyg,.hna,.bh3,.bh2) .sub{max-width:465px;overflow-wrap:anywhere}
+.rec.bh3 h2:before{content:'';width:9px;height:25px;background:#ffa82e;transform:skew(-14deg);box-shadow:6px 0 #21bfff}
+.rec.bh3 h2{gap:17px;font-style:italic}
+.rec.bh3 .box{border-left:5px solid #36ade8}
+.rec.bh2 h2:before{content:'★';color:#fa70a1}
+.rec.bh2 .box{box-shadow:0 4px #d5c3ed;border:2px solid #ddccfa}
+.rec.hyg h2:before{content:'✿';color:#e3913f}
+.rec.hyg .box{border:2px solid #d2eddd}
+.rec .guideEntry{display:flex;gap:8px;flex-direction:column;justify-content:center;align-items:flex-start;padding:14px 17px;overflow-wrap:anywhere}
+.rec .guideEntry b{color:var(--accent);font-size:22px}
+.rec .guideEntry small{font-size:20px}
+.rec.bh3 .guideEntry{padding:12px 15px;gap:4px}
+
 `;
 
 // JSXP 渲染静态 HTML，不会挂载 React 事件。远程头像失败或超时后露出底层徽章。
@@ -164,18 +192,21 @@ export function RecordFrame({
   portrait,
   level,
   server,
+  guide = false,
   children
 }: {
+  guide?: boolean;
   overview?: React.ReactNode;
   portrait?: string;
   level?: number;
   server?: string;
-  game: MihoyoGame | 'mhy' | 'bh3';
+  game: MihoyoGame | 'mhy' | 'bh3' | 'hyg' | 'hna' | 'bh2';
   title: string;
   uid?: string;
   caption?: string;
   children: React.ReactNode;
 }) {
+  const illustrated = game === 'hyg' || game === 'bh3' || game === 'bh2' || game === 'hna';
   const [logo, brand, prefix] = themes[game];
 
   return (
@@ -183,6 +214,7 @@ export function RecordFrame({
       <style dangerouslySetInnerHTML={{ __html: styles }} />
       <div className={'rec ' + game + (overview ? ' hasStats' : '')}>
         <header>
+          {illustrated && <GameScene game={game} />}
           {game === 'gs' && <img className='art' src={BG_IMAGES.bgGs} />}
           {game === 'sr' && (
             <div className='cosmos'>
@@ -216,10 +248,12 @@ export function RecordFrame({
           </div>
           {overview && <div className='overview'>{overview}</div>}
         </header>
-        <main>{children}</main>
+        <main>
+          <EmptyArt.Provider value={emptyArt[game]}>{children}</EmptyArt.Provider>
+        </main>
         <footer>
-          <b>/{prefix}帮助</b>
-          <span>{formatDate()}</span>
+          <b>{guide ? '/米哈游帮助' : '/' + prefix + '帮助'}</b>
+          <span>{guide ? (game === 'hna' ? '米游社社区' : '/米游社帮助') : formatDate()}</span>
         </footer>
         <script dangerouslySetInnerHTML={{ __html: portraitScript }} />
       </div>
@@ -253,18 +287,18 @@ export function Meter({ value, max = 100 }: { value: number; max?: number }) {
   );
 }
 export function Empty({ children }: { children: React.ReactNode }) {
+  const icon = React.useContext(EmptyArt);
+
   return (
     <div className='box muted' style={{ textAlign: 'center', padding: 28 }}>
+      {icon && <img src={icon} alt='' style={{ display: 'block', width: 112, height: 112, objectFit: 'contain', margin: '0 auto 12px' }} />}
       {children}
     </div>
   );
 }
 // 游戏接口有时仅返回名称，或图片地址为空。此时保留本地徽章。
 function isPortrait(src: string) {
-  return (
-    /^data:image\/(png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(src) ||
-    /^https:\/\/(?:[\w-]+\.)+(?:mihoyo\.com|hoyoverse\.com|hoyolab\.com|hoyoverse\.cn|miyoushe\.com)\//i.test(src)
-  );
+  return /^data:image\/(png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(src) || officialArtwork(src);
 }
 export function Portrait({ src, fallback, size = 64 }: { src?: string; fallback: string | React.ReactElement; size?: number }) {
   const remote = src && isPortrait(src);
@@ -287,6 +321,44 @@ export function Portrait({ src, fallback, size = 64 }: { src?: string; fallback:
           }}
         />
       )}
+    </div>
+  );
+}
+
+export function NameBadge({ name, high }: { name?: string; high: boolean }) {
+  return (
+    <b
+      style={{
+        display: 'grid',
+        height: '100%',
+        width: '100%',
+        placeItems: 'center',
+        fontSize: 31,
+        color: 'white',
+        background: high ? 'linear-gradient(140deg,#9e6640,#e3b273)' : 'linear-gradient(140deg,#5b4c78,#ab92ce)',
+        border: '3px double #fffa'
+      }}
+    >
+      {Array.from(name?.trim() || '?')[0]}
+    </b>
+  );
+}
+export function UnitBadge({ name, high, size, buddy = false }: { name?: string; high: boolean; size: number; buddy?: boolean }) {
+  const color = high ? '#ffbe4b' : '#dcb4ff';
+
+  return (
+    <div
+      style={{
+        height: size,
+        width: size,
+        display: 'grid',
+        placeItems: 'center',
+        background: 'repeating-linear-gradient(120deg,#0001 0 4px,transparent 4px 9px),linear-gradient(145deg,#424244,#171718)',
+        borderBottom: '5px solid ' + color,
+        borderRadius: buddy ? '50%' : 0
+      }}
+    >
+      <b style={{ fontSize: size * 0.46, transform: 'skew(-10deg)', color, textShadow: '4px 4px #111' }}>{Array.from(name?.trim() || '?')[0]}</b>
     </div>
   );
 }

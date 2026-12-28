@@ -2,7 +2,7 @@
  * Cookie 解析与构建
  * 从原始 cookie 字符串中提取关键字段，并拼接标准化 cookie
  */
-import type { MihoyoGame } from './types';
+import type { AccountUids, MihoyoGame } from './types';
 
 /** cookie 字段名 → 值 的映射 */
 export interface CookieFields {
@@ -191,10 +191,22 @@ export const buildCookieString = (fields: CookieFields): CookieBindResult | null
 /**
  * 从 getUserGameRolesByCookie 返回的角色列表中，筛选各游戏 UID
  */
-export const extractGameUids = (playerList: Array<{ game_uid: string; game_biz: string }>): Record<MihoyoGame, string[]> => {
-  const result: Record<MihoyoGame, string[]> = { gs: [], sr: [], zzz: [] };
+export const extractGameUids = (playerList: Array<{ game_uid: string; game_biz: string }>): AccountUids => {
+  const result: AccountUids = { gs: [], sr: [], zzz: [] };
 
   for (const player of playerList) {
+    if (player.game_biz === 'hyg_cn') {
+      (result.hyg ??= []).push(String(player.game_uid));
+      continue;
+    }
+    if (player.game_biz === 'bh3_cn') {
+      (result.bh3 ??= []).push(String(player.game_uid));
+      continue;
+    }
+    if (player.game_biz === 'bh2_cn') {
+      (result.bh2 ??= []).push(String(player.game_uid));
+      continue;
+    }
     for (const [game, bizList] of Object.entries(gameBizMap)) {
       if (bizList.includes(player.game_biz)) {
         result[game as MihoyoGame].push(player.game_uid);

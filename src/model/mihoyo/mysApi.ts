@@ -9,7 +9,7 @@ import md5 from 'md5';
 import { mihoyoKeys } from '../keys';
 import { buildMihoyoApiUrl } from './apiMap';
 import { resolveMihoyoRegion } from './region';
-import type { MihoyoGame, MihoyoRegionType } from './types';
+import type { RecordGame, MihoyoRegionType } from './types';
 
 // ─── 常量 ────────────────────────────────────────────
 
@@ -37,11 +37,11 @@ const GAME_ROLE_URL_OS = 'https://sg-public-api.hoyolab.com/binding/api/getUserG
 
 const USER_FULL_INFO_URL = 'https://bbs-api.mihoyo.com/user/wapi/getUserFullInfo?gids=2';
 
-const VALID_GAME_BIZ = ['hk4e_cn', 'hkrpg_cn', 'nap_cn', 'nap_global', 'hk4e_global', 'hkrpg_global'];
+const VALID_GAME_BIZ = ['hyg_cn', 'bh3_cn', 'bh2_cn', 'hk4e_cn', 'hkrpg_cn', 'nap_cn', 'nap_global', 'hk4e_global', 'hkrpg_global'];
 
 // ─── DS 签名 ────────────────────────────────────────
 
-const generateDs = (query: string, body: string, regionType: MihoyoRegionType): string => {
+export const generateDs = (query: string, body: string, regionType: MihoyoRegionType): string => {
   const salt = regionType === 'cn' ? CN_SALT : OS_SALT;
   const t = Math.round(Date.now() / MS_PER_SECOND);
   const r = Math.floor(Math.random() * DS_RANDOM_RANGE + DS_RANDOM_MIN);
@@ -287,7 +287,7 @@ const doFetch = async (params: {
   uid: string;
   cookie: string;
   api: string;
-  game: MihoyoGame;
+  game: RecordGame;
   urlResult: import('./types').MihoyoApiUrlResult;
   body?: Record<string, unknown>;
   cacheKey?: string;
@@ -383,7 +383,7 @@ export const mysApiFetch = async (params: {
   uid: string;
   cookie: string;
   api: string;
-  game: MihoyoGame;
+  game: RecordGame;
   query?: Record<string, string | number | boolean>;
   body?: Record<string, unknown>;
   cached?: boolean;

@@ -1,9 +1,23 @@
 import { resolveMihoyoRegion } from './region';
-import type { MihoyoApiEndpoint, MihoyoApiRequest, MihoyoApiUrlResult, MihoyoGame, MihoyoRegionType } from './types';
+import type { MihoyoApiEndpoint, MihoyoApiRequest, MihoyoApiUrlResult, RecordGame, MihoyoRegionType } from './types';
 
 // ─── CN 端点 ────────────────────────────────────────
 
-const cnEndpoints: Record<MihoyoGame, Record<string, MihoyoApiEndpoint>> = {
+const bh3Endpoint = (path: string): MihoyoApiEndpoint => ({
+  host: 'https://api-takumi-record.mihoyo.com',
+  path: '/game_record/app/honkai3rd/api/' + path,
+  method: 'GET'
+});
+const cnEndpoints: Record<RecordGame, Record<string, MihoyoApiEndpoint>> = {
+  bh3: {
+    index: bh3Endpoint('index'),
+    dailyNote: bh3Endpoint('note'),
+    character: bh3Endpoint('characters'),
+    newAbyssReport: bh3Endpoint('newAbyssReport'),
+    latestOldAbyssReport: bh3Endpoint('latestOldAbyssReport'),
+    battleFieldReport: bh3Endpoint('battleFieldReport'),
+    godWar: bh3Endpoint('godWar')
+  },
   gs: {
     getFp: { host: 'https://public-data-api.mihoyo.com', path: '/device-fp/api/getFp', method: 'POST' },
     dailyNote: { host: 'https://api-takumi-record.mihoyo.com', path: '/game_record/app/genshin/api/dailyNote', method: 'GET' },
@@ -54,7 +68,8 @@ const cnEndpoints: Record<MihoyoGame, Record<string, MihoyoApiEndpoint>> = {
 
 // ─── OS 端点 ────────────────────────────────────────
 
-const osEndpoints: Record<MihoyoGame, Record<string, MihoyoApiEndpoint>> = {
+const osEndpoints: Record<RecordGame, Record<string, MihoyoApiEndpoint>> = {
+  bh3: {},
   gs: {
     getFp: { host: 'https://sg-public-data-api.hoyoverse.com', path: '/device-fp/api/getFp', method: 'POST' },
     dailyNote: { host: 'https://bbs-api-os.hoyolab.com', path: '/game_record/app/genshin/api/dailyNote', method: 'GET' },
@@ -97,7 +112,7 @@ const osEndpoints: Record<MihoyoGame, Record<string, MihoyoApiEndpoint>> = {
   }
 };
 
-const getEndpoint = (game: MihoyoGame, api: string, regionType: MihoyoRegionType): MihoyoApiEndpoint | null => {
+const getEndpoint = (game: RecordGame, api: string, regionType: MihoyoRegionType): MihoyoApiEndpoint | null => {
   const map = regionType === 'cn' ? cnEndpoints : osEndpoints;
 
   return map[game]?.[api] ?? null;

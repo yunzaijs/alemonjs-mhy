@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createResult, ResultCode } from 'alemonjs';
-import { accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules } from '../lib/constants/mihoyo.js';
+import {
+  communityNews,
+  planetCommand,
+  bh2Command,
+  bh3RouteRules,
+  accountRouteRules,
+  gsRouteRules,
+  srRouteRules,
+  mihoyoRouteRules
+} from '../lib/constants/mihoyo.js';
 import { createTestApp, createTestEvents } from 'alemonjs/testing';
 import { picture, renderComponentIsHtmlToBuffer } from 'jsxp';
 import plugin from '../lib/index.js';
@@ -16,13 +25,19 @@ const pages = [
   ['/原神完整帮助', Help, { data: { game: 'gs', full: true } }],
   ['/星铁帮助', Help, { data: { game: 'sr' } }],
   ['/绝区零帮助', Help, { data: { game: 'zzz' } }],
+  ['/星布帮助', Help, { data: { game: 'hyg' } }],
+  ['/崩三帮助', Help, { data: { game: 'bh3' } }],
+  ['/崩坏2帮助', Help, { data: { game: 'bh2' } }],
+  ['/因缘精灵帮助', Help, { data: { game: 'hna' } }],
   ['/米游社帮助', Help, { data: { game: 'mhy' } }],
   ['/米游社ck帮助', CookieHelp, {}],
   ['/米游社充值记录帮助', ServiceGuide, { kind: 'pay' }]
 ];
 
 const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
-const routes = [accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules].flatMap(group => Object.values(group));
+const routes = [{ communityNews, planetCommand, bh2Command }, bh3RouteRules, accountRouteRules, gsRouteRules, srRouteRules, mihoyoRouteRules].flatMap(group =>
+  Object.values(group)
+);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
@@ -83,8 +98,21 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
             }
           }
           if (text === '/米哈游帮助')
-            assert.deepEqual(commands.slice(0, 6), ['/原神帮助', '/星铁帮助', '/绝区零帮助', '/米游社帮助', '/米游社ck帮助', '/米游社充值记录帮助']);
+            assert.deepEqual(commands.slice(0, 9), [
+              '/原神帮助',
+              '/星铁帮助',
+              '/绝区零帮助',
+              '/崩三帮助',
+              '/崩坏2帮助',
+              '/星布帮助',
+              '/米游社帮助',
+              '/米游社ck帮助',
+              '/米游社充值记录帮助'
+            ]);
           else assert.ok(commands.includes('/米哈游帮助'));
+          if (text === '/米游社帮助' || text === '/米哈游帮助')
+            for (const c of ['/原神帮助', '/星铁帮助', '/绝区零帮助', '/星布帮助', '/崩三帮助', '/崩坏2帮助', '/因缘精灵帮助'])
+              assert.ok(commands.includes(c), c);
           if (mode === 'groupMessage') assert.ok(!commands.some(cmd => /扫码登录|充值记录$|检查ck/.test(cmd)));
           const images = result.messages[0].nodes.filter(node => node.type === 'Image');
           assert.equal(images.length, 1);

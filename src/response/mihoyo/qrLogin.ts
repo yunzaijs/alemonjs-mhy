@@ -6,21 +6,15 @@ import QrLoginCard, { type QrStatus } from '@src/img/views/QrLoginCard';
 import { startLogin, cancelLogin, pollLogin } from '@src/model/mihoyo/exposeLogin';
 import { getQrSession } from '@src/model/mihoyo/stoken';
 import { ExposeError } from 'alemonjs';
-import type { MihoyoGame } from '@src/model/mihoyo/types';
+import { games } from '@src/constants/gameDirectory';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { sendCard, type CardEvent, type CardButton } from './cardReply';
+import { gameRows, sendCard, type CardEvent, type CardButton } from './cardReply';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = 60;
 const watchers = new Map<string, string>();
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-const gameNames: Record<MihoyoGame, string> = {
-  gs: '原神',
-  sr: '星穹铁道',
-  zzz: '绝区零'
-};
 
 /** 渲染扫码卡片并发送图片 */
 const sendQrCard = async (event: CardEvent, qrDataUrl: string, status: QrStatus, uidLines?: string[]) => {
@@ -37,12 +31,7 @@ const sendQrCard = async (event: CardEvent, qrDataUrl: string, status: QrStatus,
       ['取消扫码', '/米游社取消扫码']
     ]);
   if (status === 'expired' || status === 'error') rows.unshift([['重新登录', '/米游社扫码登录']]);
-  if (status === 'confirmed')
-    rows.unshift([
-      ['原神', '/原神帮助'],
-      ['星铁', '/星铁帮助'],
-      ['绝区零', '/绝区零帮助']
-    ]);
+  if (status === 'confirmed') rows.unshift(...gameRows);
   const fallback = {
     confirmed: '扫码登录成功',
     scanned: '请在手机上确认登录',
@@ -114,10 +103,10 @@ export default async (e: EventsEnum) => {
         if (result.status === 'Confirmed') {
           const lines: string[] = [];
 
-          for (const game of ['gs', 'sr', 'zzz'] as const) {
+          for (const { id: game, name } of games) {
             const ids = result.uids?.[game];
 
-            if (ids?.length) lines.push(gameNames[game] + ' · ' + ids.join(', '));
+            if (ids?.length) lines.push(name + ' · ' + ids.join(', '));
           }
 
           return sendQrCard(event, '', 'confirmed', lines);

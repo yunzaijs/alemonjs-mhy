@@ -14,6 +14,8 @@ export default async (e: EventsEnum) => {
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
 
+  if (game === 'bh3') return;
+
   // 1. 从帖子获取 act_id
   let actId = await getActIdFromPosts(game);
 

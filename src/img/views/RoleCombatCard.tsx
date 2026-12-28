@@ -3,6 +3,7 @@ import { RecordFrame, Metrics, Empty } from './RecordFrame.js';
 
 export interface CombatRound {
   avatars: Array<{
+    icon?: string;
     avatar_id: number;
     avatar_type: number;
     name: string;
@@ -94,7 +95,30 @@ export default function RoleCombatCard({ data }: RoleCombatCardProps) {
                 {rounds.map(r => (
                   <div key={r.round_id} className='item row'>
                     <b className='tag'>第 {r.round_id} 幕</b>
-                    <div style={{ flex: 1 }}>{r.avatars?.map(a => a.name).join(' · ') || '暂无阵容'}</div>
+                    <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 5 }}>
+                      {r.avatars?.length
+                        ? r.avatars.map((a, i) => (
+                            <div key={i} style={{ textAlign: 'center' }}>
+                              {a.icon && (
+                                <img
+                                  data-optional-image=''
+                                  src={a.icon}
+                                  style={{
+                                    width: 54,
+                                    height: 54,
+                                    display: 'block',
+                                    objectFit: 'contain',
+                                    margin: '0 auto',
+                                    borderRadius: '50%',
+                                    background: '#fffa'
+                                  }}
+                                />
+                              )}
+                              <small>{a.name}</small>
+                            </div>
+                          ))
+                        : '暂无阵容'}
+                    </div>
                     {r.is_get_medal && <b className='accent'>✦ 勋章</b>}
                   </div>
                 ))}

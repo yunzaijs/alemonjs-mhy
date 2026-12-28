@@ -3,6 +3,9 @@ export const mihoyoConstants = {
   gsCommandPrefix: '/原神',
   srCommandPrefix: '/星铁',
   games: {
+    hyg: { key: 'hyg', name: '星布谷地' },
+    bh2: { key: 'bh2', name: '崩坏学园2' },
+    bh3: { key: 'bh3', name: '崩坏3' },
     gs: { key: 'gs', name: '原神' },
     sr: { key: 'sr', name: '星穹铁道' },
     zzz: { key: 'zzz', name: '绝区零' }
@@ -13,9 +16,10 @@ export const mihoyoConstants = {
 } as const;
 
 // 只解析指令开头，兑换码等参数可能含有其他游戏的缩写。
-export const gameNames = { gs: '原神', sr: '(?:星铁|崩铁|(?:崩坏[：:]?)?星穹铁道)', zzz: '(?:绝区零|zzz)' } as const;
+export const gameNames = { bh3: '(?:崩坏三|崩坏3|崩三|崩3|bh3|bbb)', gs: '原神', sr: '(?:星铁|崩铁|(?:崩坏[：:]?)?星穹铁道)', zzz: '(?:绝区零|zzz)' } as const;
 export const gameCommand = new RegExp('^[!！/#＃](' + Object.values(gameNames).join('|') + ')', 'i');
-const command = (game: keyof typeof gameNames, body: RegExp) => new RegExp('^[!！/#＃]' + gameNames[game] + body.source + '$', 'i');
+const command = (game: keyof typeof gameNames, body: RegExp) =>
+  new RegExp((game === 'bh3' ? '^[!！/#＃]?' : '^[!！/#＃]') + gameNames[game] + body.source + '$', 'i');
 
 function common(game: keyof typeof gameNames) {
   return {
@@ -54,12 +58,13 @@ export const srRouteRules = {
   ...common('sr'),
   dailyNote: command('sr', /(?:体力|开拓力|查询体力|实时便笺|实时便签)/),
   roleExplore: command('sr', /(?:探索|开拓档案)/),
-  spiralAbyss: command('sr', /(?:上期|往期|本期)?(?:深渊|忘却之庭|忘却|混沌回忆|混沌|虚构叙事)(?:上期|往期|本期)?/),
+  spiralAbyss: command('sr', /(?:上期|往期|本期)?(?:深渊|忘却之庭|忘却|混沌回忆|混沌|虚构叙事)(?:上期|往期|本期)?\d*/),
   ledger: command('sr', /(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?/),
   gameSign: command('sr', /签到/)
 } as const;
+export const communityNews = /^[!！/#＃](?:星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:公告|资讯|活动)(?:列表)?\s*\d*$/;
 export const accountRouteRules = {
-  help: /^\/(米哈游帮助|米游社(帮助|help|模块))$/,
+  help: /^\/(米哈游帮助|(?:崩坏[：:]?)?因缘精灵帮助|米游社(帮助|help|模块))$/,
   bindCk: /^\/米游社绑定c(oo)?k(ie)?$/i,
   myCk: /^\/米游社(我的|删除|解绑)c(oo)?k(ie)?$/i,
   ckHelp: /^\/米游社(ck|cookie)(帮助|说明|教程)$/i,
@@ -80,7 +85,30 @@ export const mihoyoRouteRules = {
   dailyNote: command('zzz', /(?:体力|电量|查询体力|实时便笺|实时便签)/),
   roleExplore: command('zzz', /(?:绳匠档案|宝箱|成就|探索|探险|声望|探险度|探索度)\s*\d*/),
   buddy: /^[!！/#＃](?:绝区零|zzz)?邦布(?:图鉴)?\s*\d*$/i,
-  bh3News: /^[!！/#＃](?:崩坏三|崩坏3|崩三|崩3)(?:公告|资讯|活动)(?:列表)?\s*\d*$/,
-  gameSign: /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|全部)签到$/
+  bh3News: command('bh3', /(?:公告|资讯|活动)(?:列表)?\s*\d*/),
+  gameSign: /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|bh3|bbb|全部)签到$/i
 } as const;
-export const rulesByGame = { gs: gsRouteRules, sr: srRouteRules, zzz: mihoyoRouteRules };
+export const bh3RouteRules = {
+  bindUid: command('bh3', /绑定(?:uid)?[\s+]*(\d+)/),
+  showUid: command('bh3', /(?:当前|(?:当前|我的|查看)?uid\d{0,2})/),
+  delUid: command('bh3', /(?:删除uid|解绑(?:uid)?)[\s+]*(\d{1,2})?/),
+  switchUid: command('bh3', /切换(?:uid)?\s*(\d{1,2}|\d{5,12})/),
+  archive: command(
+    'bh3',
+    /(图鉴详情|角色图鉴|圣痕图鉴|武器图鉴|人偶图鉴|协同者图鉴|图鉴卡|图鉴|wiki|查询|伤害计算|伤害|角色图|立绘|背景图)(?:\s*([^\r\n]{1,96}?))?(?:\s+第(\d{1,3})页)?/
+  ),
+  cookie: command('bh3', /cookie(?:\s+[^\r\n]+)?/),
+  record: command(
+    'bh3',
+    /(帮助文本|帮助|help|模块|菜单|使用|绑定|角色列表|角色|面板|我的角色|我的|主页|卡片|舰长|总览|战绩|体力|便笺|实时便笺|实时便签|女武神列表|女武神|深渊|超弦|超弦空间|量子奇点|战场|记忆战场|乐土|往世乐土|逐光)(?:\s*(\d{5,12})(?=\s|$))?(?:\s+([^\s]{1,36}))?(?:\s+(\d{1,3})|(\d{1,3}))?/
+  ),
+  guide:
+    /^[!！/#＃]?(?:崩坏三|崩坏3|崩三|崩3|崩崩崩|bh3|bbb)?(?:(?:强制)?(?:更新|重装)乐土攻略(?:插件)?|乐土攻略(?:插件)?(?:帮助|版本|(?:更新)?日志|(?:强制)?(?:更新|重装))|([^\s/]{0,24}?)乐土([^\s/]{0,24}?)攻略\s*(\d{0,3}))$/i
+};
+export const rulesByGame = { bh3: bh3RouteRules, gs: gsRouteRules, sr: srRouteRules, zzz: mihoyoRouteRules };
+
+// 崩坏学园2使用米游社角色返回的区服，独立于三款按 UID 推算区服的游戏。
+export const bh2Command =
+  /^(?:[!！/#＃]?\s*(?:崩坏(?:学园)?[2二]|崩[2二]|bh2|b2|bb)|[¥￥])\s*(帮助|菜单|使用|help|版本|状态|更新日志|图鉴强制更新|强制图鉴更新|图鉴更新|强制更新|更新|删除cookie|cookie|账号|账户|角色(?!图鉴)|卡片|战绩|登[录陆]天数|展柜|我的uid|uid|绑定(?:uid)?|切换(?:uid)?|(?:解绑|删除)(?:uid)?|(?:角色|武器)?图鉴(?:详情)?)\s*([^\r\n]*)$/i;
+
+export const planetCommand = /^[!！/#＃]星布(?:谷地)?(?:(帮助|help|状态|uid|名片|卡片|数据|居邻|收藏|图鉴进度|刷新)|(绑定|切换|解绑)(?:uid)?\s*(\d{0,12}))$/i;

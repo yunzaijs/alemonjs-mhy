@@ -1,4 +1,13 @@
-import { accountRouteRules, gsRouteRules, mihoyoRouteRules, srRouteRules } from '@src/constants/mihoyo';
+import {
+  communityNews,
+  planetCommand,
+  bh3RouteRules,
+  bh2Command,
+  accountRouteRules,
+  gsRouteRules,
+  mihoyoRouteRules,
+  srRouteRules
+} from '@src/constants/mihoyo';
 import { defineRouter, lazy } from 'alemonjs';
 
 export default defineRouter([
@@ -8,6 +17,20 @@ export default defineRouter([
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'],
     handler: lazy(() => import('@src/response/mw')),
     children: [
+      { regular: planetCommand, handler: lazy(() => import('@src/response/mihoyo/planet')) },
+      {
+        regular: communityNews,
+        handler: lazy(() => import('@src/response/mihoyo/mysNews'))
+      },
+      { regular: bh3RouteRules.bindUid, handler: lazy(() => import('@src/response/mihoyo/bindUid')) },
+      { regular: bh3RouteRules.switchUid, handler: lazy(() => import('@src/response/mihoyo/showUid')) },
+      { regular: bh3RouteRules.showUid, handler: lazy(() => import('@src/response/mihoyo/showUid')) },
+      { regular: bh3RouteRules.delUid, handler: lazy(() => import('@src/response/mihoyo/delUid')) },
+      { regular: bh3RouteRules.archive, handler: lazy(() => import('@src/response/mihoyo/bh3Archive')) },
+      { regular: bh3RouteRules.cookie, handler: lazy(() => import('@src/response/mihoyo/bindCk')) },
+      { regular: bh3RouteRules.record, handler: lazy(() => import('@src/response/mihoyo/bh3')) },
+      { regular: bh3RouteRules.guide, handler: lazy(() => import('@src/response/mihoyo/bh3Guide')) },
+      { regular: bh2Command, handler: lazy(() => import('@src/response/mihoyo/bh2')) },
       // ─── 原神统一入口 ────────────────────────────
       {
         regular: gsRouteRules.calendar,

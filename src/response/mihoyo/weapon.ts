@@ -1,3 +1,4 @@
+import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { sendCard, gameHelp, type CardButton, paging } from './cardReply';
 /**
  * 武器查询
@@ -28,6 +29,11 @@ export default async (e: EventsEnum) => {
 
   const cardData: WeaponCardData = { uid: result.uid ?? '', avatars: result.data.avatars ?? [], filterText: text };
   const page = weaponPage(cardData);
+
+  await prepareIcons(
+    page.items.map(a => a.weapon),
+    'weapon'
+  );
   const command = '/原神' + (page.rarity === 5 ? '五星' : page.rarity === 4 ? '四星' : '') + '武器';
   const rows: CardButton[][] = [
     paging(command, page),

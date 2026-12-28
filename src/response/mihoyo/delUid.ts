@@ -5,13 +5,14 @@ import { resolveGame } from '@src/model/mw';
  * 命令: #删除uid / #解绑uid / #原神删除uid / #星铁删除uid / #绝区零删除uid
  */
 import { getUserUids, removeSelectedUid } from '@src/model/mihoyo/account';
-import type { MihoyoGame } from '@src/model/mihoyo/types';
+import type { RecordGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
 
-const GAME_NAMES: Record<MihoyoGame, string> = {
+const GAME_NAMES: Record<RecordGame, string> = {
   gs: '原神',
   sr: '星穹铁道',
-  zzz: '绝区零'
+  zzz: '绝区零',
+  bh3: '崩坏3'
 };
 
 export default async (e: EventsEnum) => {

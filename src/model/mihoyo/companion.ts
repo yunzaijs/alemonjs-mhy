@@ -161,6 +161,12 @@ export function materials(day = '今日', now = Date.now()) {
     label: '周' + '日一二三四五六'[weekday],
     domains: domains.map(([region, study, talent, forge, weapon]) => ({
       region,
+      books: pick(talent)
+        .split(' · ')
+        .map(t => ({ name: '「' + t + '」的教导', icon: '' })),
+      ores: pick(weapon)
+        .split(' · ')
+        .map(t => ({ name: t, icon: '' })),
       study,
       talent: pick(talent),
       student: examples[pick(talent)],
@@ -206,7 +212,7 @@ export function calendar(data: Raw, now = Date.now()) {
       seen.add(key);
       const active = start <= now;
 
-      return [{ title, start, end, pool, active, remaining: (active ? end : start) - now }];
+      return [{ title, icon: text(a.banner), start, end, pool, active, remaining: (active ? end : start) - now }];
     })
     .sort((a, b) => Number(b.active) - Number(a.active) || a.remaining - b.remaining);
 }

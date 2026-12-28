@@ -1,4 +1,7 @@
-import { sendCard, type CardButton as HelpButton, type CardEvent } from './cardReply';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { guides, type GuideGame } from '@src/constants/extraGuides';
+import ExtraHelp from '@src/img/views/ExtraHelp';
+import { gameRows, sendCard, type CardButton as HelpButton, type CardEvent } from './cardReply';
 
 type HelpPage = 'hub' | 'gs' | 'full' | 'sr' | 'zzz' | 'mhy' | 'cookie' | 'pay';
 
@@ -7,13 +10,8 @@ const account: HelpButton = ['账号中心', '/米游社帮助'];
 const cookie: HelpButton = ['登录教程', '/米游社ck帮助'];
 const pay: HelpButton = ['充值教程', '/米游社充值记录帮助'];
 const login: HelpButton = ['扫码登录', '/米游社扫码登录'];
-const games: HelpButton[] = [
-  ['原神', '/原神帮助'],
-  ['星穹铁道', '/星铁帮助'],
-  ['绝区零', '/绝区零帮助']
-];
 const menus: Record<HelpPage, HelpButton[][]> = {
-  hub: [games, [account, cookie, pay]],
+  hub: [...gameRows, [account, cookie, pay], [['因缘精灵', '/因缘精灵帮助']]],
   gs: [
     [
       ['日历', '/原神日历'],
@@ -76,13 +74,13 @@ const menus: Record<HelpPage, HelpButton[][]> = {
     ],
     [['绳匠档案', '/绝区零探索'], ['我的UID', '/绝区零uid'], account, home]
   ],
-  mhy: [[cookie, pay, home], games],
+  mhy: [[cookie, pay, home], ...gameRows, [['因缘精灵', '/因缘精灵帮助']]],
   cookie: [[account, home]],
   pay: [[['安卓教程', 'https://b23.tv/K5qfLad'], account, home]]
 };
 const privateActions: Partial<Record<HelpPage, HelpButton[]>> = {
   hub: [login],
-  mhy: [login, ['检查登录', '/米游社检查ck'], ['充值记录', '/米游社充值记录']],
+  mhy: [login, ['扫码状态', '/米游社扫码状态'], ['取消扫码', '/米游社取消扫码'], ['检查登录', '/米游社检查ck'], ['充值记录', '/米游社充值记录']],
   cookie: [login, ['检查登录', '/米游社检查ck']],
   pay: [
     ['充值记录', '/米游社充值记录'],
@@ -101,4 +99,21 @@ export async function sendHelp(event: CardEvent, page: HelpPage, image: Buffer |
         : '帮助图片暂时无法加载，可用以下指令或按钮继续。\n' + rows.map(row => row.map(([, cmd]) => cmd).join('  ')).join('\n');
 
   await sendCard(event, image, rows, fallback);
+}
+
+export function sendGuide(event: CardEvent, game: GuideGame, master = false, plain = false) {
+  const page = guides[game];
+  const rows: HelpButton[][] = page.groups.map(([, ...items]) =>
+    items.filter(([, , show]) => show !== false).map(([label, cmd, target]) => [label, typeof target === 'string' ? target : cmd] as const)
+  );
+
+  rows.push([home, account]);
+  const fallback = [
+    page.title,
+    page.description,
+    ...page.groups.map(([title, ...items]) => title + '　' + items.map(([, cmd]) => cmd).join('  ')),
+    ...(game === 'bh3' ? ['/崩三伤害 人律 1200 300 50 80 150', '/崩三帮助文本'] : [])
+  ].join('\n');
+
+  return sendCard(event, plain ? false : renderComponentIsHtmlToBuffer(ExtraHelp, { game, master }), rows, fallback);
 }

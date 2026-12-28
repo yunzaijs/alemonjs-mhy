@@ -1,6 +1,6 @@
 import React from 'react';
 import { RecordFrame, Grid, Portrait, Empty, Metrics } from './RecordFrame.js';
-import { UI_ICONS } from '@src/assets/img/index.js';
+
 import { paginate } from './shared.js';
 
 export interface AvatarWeapon {
@@ -65,12 +65,32 @@ export default function WeaponCard({ data }: WeaponCardProps) {
           {items.map(({ weapon: w, name, id }) => (
             <div key={id} className='box row' style={{ padding: 13 }}>
               <div style={{ borderRadius: 10, overflow: 'hidden', background: w.rarity === 5 ? '#bc8854' : w.rarity === 4 ? '#9272b4' : '#5b91b5' }}>
-                <Portrait src={w.icon} fallback={UI_ICONS.weapon} size={82} />
+                <Portrait
+                  src={w.icon}
+                  fallback={
+                    <div
+                      style={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        height: '100%',
+                        color: '#fff',
+                        background: 'linear-gradient(140deg,#fff2,#0003)',
+                        border: '4px double #ffefc988',
+                        fontWeight: 800,
+                        fontSize: 22
+                      }}
+                    >
+                      {w.type_name ||
+                        Array.from(w.name || '武器')
+                          .slice(0, 2)
+                          .join('')}
+                    </div>
+                  }
+                  size={82}
+                />
               </div>
               <div style={{ flex: 1 }}>
-                <b className='cut' style={{ display: 'block' }}>
-                  {w.name}
-                </b>
+                <b style={{ display: 'block', overflowWrap: 'anywhere', lineHeight: 1.3 }}>{w.name}</b>
                 <div style={{ color: w.rarity === 5 ? '#a9691c' : w.rarity === 4 ? '#7745ad' : '#276ba2', fontSize: 19 }}>
                   {'★'.repeat(w.rarity)} · 精{w.affix_level}
                 </div>

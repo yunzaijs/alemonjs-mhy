@@ -5,11 +5,11 @@ import GenshinHelp from './GenshinHelp.js';
 import GameHelp from './GameHelp.js';
 import { AccountHelp, ServiceHeader, serviceStyles } from './ServiceHelp.js';
 
-const games = [
-  { name: '原神', command: '/原神帮助', desc: '树脂便笺  ·  角色总览  ·  深境螺旋', art: BG_IMAGES.bgGs, position: '50% 27%', color: '#56415e' },
-  { name: '崩坏：星穹铁道', command: '/星铁帮助', desc: '开拓力  ·  星琼收支  ·  虚构叙事', art: BG_IMAGES.bgSr, position: '50% 24%', color: '#1a305b' },
-  { name: '绝区零', command: '/绝区零帮助', desc: '电量查询  ·  代理人  ·  邦布图鉴', art: BG_IMAGES.bgZzz, position: '50% 24%', color: '#232b32' }
-];
+import { games, community } from '@src/constants/gameDirectory';
+import { GameScene } from './GameScene.js';
+import type { GuideGame } from '@src/constants/extraGuides';
+import ExtraHelp from './ExtraHelp.js';
+const scenes = { gs: BG_IMAGES.bgGs, sr: BG_IMAGES.bgSr, zzz: BG_IMAGES.bgZzz };
 const services = [
   [UI_ICONS.miyoushe, '账号中心', '/米游社帮助'],
   [UI_ICONS.bind, '登录教程', '/米游社ck帮助'],
@@ -23,9 +23,13 @@ function Hub() {
       <div className='mys'>
         <ServiceHeader title='米哈游助手' subtitle='选择游戏或服务，发送对应指令' tag='游戏导航' />
         <main>
-          {games.map(({ name, desc, art, position, color, command }, i) => (
+          {games.map(({ id, name, desc, color, command }, i) => (
             <div key={name} className='banner' style={{ background: color }}>
-              <img src={art} style={{ objectPosition: position, width: art === BG_IMAGES.bgSr ? '55%' : '69%' }} />
+              {id === 'gs' || id === 'sr' || id === 'zzz' ? (
+                <img src={scenes[id]} style={{ objectPosition: '50% 26%', width: id === 'sr' ? '55%' : '69%' }} />
+              ) : (
+                <GameScene game={id} />
+              )}
               <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(90deg,${color} 15%,${color}f5 40%,transparent 65%)` }} />
               <div style={{ position: 'relative' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
@@ -37,6 +41,11 @@ function Hub() {
               </div>
             </div>
           ))}
+          <section className='line'>
+            <strong>{community.name}</strong>
+            <span>{community.desc}</span>
+            <b>{community.command}</b>
+          </section>
           <h2>米游社服务</h2>
           <div className='tools'>
             {services.map(([icon, label, cmd]) => (
@@ -57,11 +66,16 @@ function Hub() {
     </HTML>
   );
 }
-type HelpGame = 'hub' | 'gs' | 'sr' | 'zzz' | 'mhy';
-export default function MihoyoHelp({ data }: { data?: { game?: HelpGame; full?: boolean } }) {
+type HelpGame = GuideGame | 'hub' | 'gs' | 'sr' | 'zzz' | 'mhy';
+export default function MihoyoHelp({ data }: { data?: { game?: HelpGame; full?: boolean; master?: boolean } }) {
   const game = data?.game ?? 'hub';
 
   switch (game) {
+    case 'bh3':
+    case 'bh2':
+    case 'hyg':
+    case 'hna':
+      return <ExtraHelp game={game} master={data?.master} />;
     case 'hub':
       return <Hub />;
     case 'gs':

@@ -69,6 +69,8 @@ export default async (e: EventsEnum) => {
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
 
+  if (game === 'bh3') return;
+
   if (game === 'zzz') return sendCard(event, false, [[gameHelp(game)]], '绝区零暂不支持此查询。');
 
   const month = parseMonth(rulesByGame[game].ledger.exec(text)?.[1] ?? '');

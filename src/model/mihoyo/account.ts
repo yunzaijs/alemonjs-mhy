@@ -7,7 +7,7 @@ import { getIoRedis } from '@alemonjs/db';
 import { mihoyoKeys } from '../keys';
 import { buildCookieString, extractGameUids, parseCookieFields } from './cookie';
 import { fetchGameRoles, fetchUserFullInfo, mysApiFetch } from './mysApi';
-import type { MihoyoGame } from './types';
+import type { AccountGame, AccountUids, RecordGame } from './types';
 
 // ─── 常量 ────────────────────────────────────────────
 
@@ -19,7 +19,7 @@ const UID_EXPIRY_SECONDS = 86400 * 90; // 90 天
 /**
  * 获取用户绑定的 UID 列表
  */
-export const getUserUids = async (userId: string, game: MihoyoGame): Promise<string[]> => {
+export const getUserUids = async (userId: string, game: AccountGame): Promise<string[]> => {
   const redis = getIoRedis();
   const key = mihoyoKeys.uidByUserAndGame(userId, game);
   const raw = await redis.get(key);
@@ -34,7 +34,7 @@ export const getUserUids = async (userId: string, game: MihoyoGame): Promise<str
 /**
  * 获取用户当前游戏的主 UID（列表中的第一个）
  */
-export const getUserMainUid = async (userId: string, game: MihoyoGame): Promise<string | null> => {
+export const getUserMainUid = async (userId: string, game: AccountGame): Promise<string | null> => {
   const uids = await getUserUids(userId, game);
 
   return uids[0] ?? null;
@@ -52,7 +52,7 @@ end
 return 1
 `;
 
-async function updateUids(userId: string, game: MihoyoGame, change: (uids: string[]) => string[] | false) {
+async function updateUids(userId: string, game: AccountGame, change: (uids: string[]) => string[] | false) {
   const redis = getIoRedis();
   const key = mihoyoKeys.uidByUserAndGame(userId, game);
 
@@ -70,19 +70,21 @@ async function updateUids(userId: string, game: MihoyoGame, change: (uids: strin
   throw new Error('角色列表正在更新，请稍后重试');
 }
 
-export function validGameUid(game: MihoyoGame, uid: string) {
+export function validGameUid(game: RecordGame, uid: string) {
+  if (game === 'bh3') return /^[1-9]\d{4,11}$/.test(uid);
+
   return game === 'zzz' ? /^(?:[1-9]\d{7,8}|1\d{9})$/.test(uid) : /^(?:[1-9]\d{8}|1\d{9})$/.test(uid);
 }
-export async function addUserUid(userId: string, game: MihoyoGame, uid: string): Promise<void> {
+export async function addUserUid(userId: string, game: AccountGame, uid: string): Promise<void> {
   await updateUids(userId, game, uids => (uids.includes(uid) ? uids : [...uids, uid]));
 }
 
-export function removeUserUid(userId: string, game: MihoyoGame, uid: string) {
+export function removeUserUid(userId: string, game: AccountGame, uid: string) {
   return updateUids(userId, game, uids => (uids.includes(uid) ? uids.filter(id => id !== uid) : false));
 }
 
 // 按序号操作必须与用户选择时的列表一致，不能误删重排后的其他角色。
-export function removeSelectedUid(userId: string, game: MihoyoGame, snapshot: string[], index?: number) {
+export function removeSelectedUid(userId: string, game: AccountGame, snapshot: string[], index?: number) {
   const target = snapshot[(index ?? 1) - 1];
 
   if (!target || (index === undefined && snapshot.length !== 1)) return Promise.resolve(false);
@@ -92,7 +94,7 @@ export function removeSelectedUid(userId: string, game: MihoyoGame, snapshot: st
   );
 }
 
-export function switchUserUid(userId: string, game: MihoyoGame, uid: string) {
+export function switchUserUid(userId: string, game: AccountGame, uid: string) {
   return updateUids(userId, game, uids => {
     if (!uids.includes(uid)) return false;
 
@@ -105,10 +107,11 @@ export function switchUserUid(userId: string, game: MihoyoGame, uid: string) {
 /** 存储在 Redis 中的 cookie 数据 */
 export interface StoredCookieData {
   sessionId?: string;
+  bh3Servers?: Record<string, string>;
   ck: string;
   ltuid: string;
   isV2: boolean;
-  uids: Record<MihoyoGame, string[]>;
+  uids: AccountUids;
 }
 
 /**
@@ -147,7 +150,7 @@ export const deleteUserCookie = async (userId: string): Promise<boolean> => {
 };
 
 export interface CookieCheck {
-  game: MihoyoGame;
+  game: AccountGame;
   uid?: string;
   bound?: boolean;
   retcode?: number;
@@ -161,7 +164,7 @@ export async function checkCurrentRoles(userId: string) {
   if (!cookie) return { bound: false as const };
   const checks: CookieCheck[] = [];
 
-  for (const game of ['gs', 'sr', 'zzz'] as const) {
+  for (const game of ['gs', 'sr', 'zzz', 'bh3'] as const) {
     const uid = await getUserMainUid(userId, game);
 
     if (!uid) {
@@ -172,7 +175,14 @@ export async function checkCurrentRoles(userId: string) {
       checks.push({ game, uid, bound: false, message: '当前角色不在本次登录的角色列表中，请切换角色或重新登录。' });
       continue;
     }
-    const res = await mysApiFetch({ uid, game, cookie: cookie.ck, api: 'index', cached: false });
+    const res = await mysApiFetch({
+      uid,
+      game,
+      cookie: cookie.ck,
+      api: 'index',
+      query: game === 'bh3' && cookie.bh3Servers?.[uid] ? { server: cookie.bh3Servers[uid] } : undefined,
+      cached: false
+    });
     const code = res?.retcode;
     const message =
       code === 0
@@ -190,6 +200,15 @@ export async function checkCurrentRoles(userId: string) {
     checks.push({ game, uid, bound: true, ...(code === undefined ? {} : { retcode: code }), message });
   }
 
+  const uid = await getUserMainUid(userId, 'bh2');
+
+  if (uid) {
+    const { queryBh2 } = await import('./bh2');
+    const result = await queryBh2(cookie.ck, uid);
+
+    checks.push({ game: 'bh2', uid, bound: 'role' in result, message: 'error' in result ? result.error : '正常' });
+  }
+
   return { bound: true as const, checks };
 }
 
@@ -198,7 +217,7 @@ export async function checkCurrentRoles(userId: string) {
 export interface BindCookieResult {
   success: boolean;
   message: string;
-  uids?: Record<MihoyoGame, string[]>;
+  uids?: AccountUids;
 }
 
 /**
@@ -229,7 +248,7 @@ export const bindUserCookie = async (userId: string, rawCookie: string): Promise
   if (roleResult.roles.length === 0) {
     return {
       success: false,
-      message: '该账号尚未绑定原神、星穹铁道或绝区零角色'
+      message: '该账号尚未绑定原神、星穹铁道、绝区零、崩坏3、崩坏学园2或星布谷地角色'
     };
   }
 
@@ -258,14 +277,15 @@ export const bindUserCookie = async (userId: string, rawCookie: string): Promise
     ck: cookieResult.ck,
     ltuid: finalLtuid,
     isV2: cookieResult.isV2,
-    uids: gameUids
+    uids: gameUids,
+    bh3Servers: Object.fromEntries(roleResult.roles.filter(role => role.game_biz === 'bh3_cn' && role.region).map(role => [role.game_uid, role.region]))
   };
 
   await saveUserCookie(userId, storeData);
 
   // 6. 同步 UID 到用户绑定列表
-  for (const game of ['gs', 'sr', 'zzz'] as MihoyoGame[]) {
-    for (const uid of gameUids[game]) {
+  for (const game of ['gs', 'sr', 'zzz', 'bh2', 'bh3', 'hyg'] as const) {
+    for (const uid of gameUids[game] ?? []) {
       await addUserUid(userId, game, uid);
     }
   }

@@ -26,7 +26,7 @@ interface SignGameConfig {
   signGameHeader?: string;
 }
 
-const SIGN_GAMES: Record<string, SignGameConfig> = {
+export const SIGN_GAMES: Record<string, SignGameConfig> = {
   gs: {
     name: '原神',
     gameName: 'genshin',
@@ -69,7 +69,7 @@ const randomString = (len: number): string => {
   return result;
 };
 
-const generateDs = (salt: string = MHY_SALT_WEB): string => {
+export const generateDs = (salt: string = MHY_SALT_WEB): string => {
   const r = randomString(6);
   const t = Math.floor(Date.now() / 1000);
   const sign = md5(`salt=${salt}&t=${t}&r=${r}`);
@@ -368,7 +368,7 @@ export const resolveSignGameKey = (text: string): 'gs' | 'sr' | 'bh3' | undefine
     return 'sr';
   }
 
-  if (text.includes('崩坏三') || text.includes('崩坏3') || text.includes('崩三') || text.includes('崩3')) {
+  if (/^[!！/#＃](?:bh3|bbb)/i.test(text) || text.includes('崩坏三') || text.includes('崩坏3') || text.includes('崩三') || text.includes('崩3')) {
     return 'bh3';
   }
 

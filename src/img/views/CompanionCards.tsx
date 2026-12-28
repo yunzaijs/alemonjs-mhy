@@ -1,12 +1,11 @@
 import React from 'react';
-import { RecordFrame, Empty, Grid, Metrics, Meter, Portrait } from './RecordFrame.js';
-import { ELEMENT_ICONS, ELEMENT_ICONS_EN, UI_ICONS, SR_ICONS, ZZZ_ICONS, REGION_ICONS } from '@src/assets/img/index.js';
+import { NameBadge, UnitBadge, RecordFrame, Empty, Grid, Metrics, Meter, Portrait } from './RecordFrame.js';
+import { ELEMENT_ICONS, ELEMENT_ICONS_EN, UI_ICONS, REGION_ICONS } from '@src/assets/img/index.js';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import type { Member, calendar, challenge, materials, training } from '@src/model/mihoyo/companion';
 
 type Page = { page: number; pages: number };
 const accent = { color: 'var(--accent)' };
-const icons = { gs: UI_ICONS.role, sr: SR_ICONS.avatar, zzz: ZZZ_ICONS.agent };
 
 function date(time: number) {
   return new Date(time + 8 * 3600000).toISOString().slice(5, 10).replace('-', '/');
@@ -23,22 +22,9 @@ function remaining(ms: number) {
 function face(m: Member, game: MihoyoGame, size: number) {
   const badge =
     game === 'zzz' ? (
-      <div
-        style={{
-          height: size,
-          width: size,
-          display: 'grid',
-          placeItems: 'center',
-          background: 'repeating-linear-gradient(120deg,#0001 0 4px,transparent 4px 9px),linear-gradient(145deg,#424244,#171718)',
-          borderBottom: '5px solid ' + (m.rarity === 5 ? '#f49724' : '#bb72f2')
-        }}
-      >
-        <b style={{ fontSize: size * 0.46, transform: 'skew(-10deg)', color: m.rarity === 5 ? '#ffbe4b' : '#dcb4ff', textShadow: '4px 4px #111' }}>
-          {Array.from(m.name)[0]}
-        </b>
-      </div>
+      <UnitBadge name={m.name} high={m.rarity === 5} size={size} />
     ) : (
-      (ELEMENT_ICONS[m.element] ?? ELEMENT_ICONS_EN[m.element] ?? icons[game])
+      (ELEMENT_ICONS[m.element] ?? ELEMENT_ICONS_EN[m.element] ?? <NameBadge name={m.name} high={m.rarity === 5} />)
     );
 
   return <Portrait src={m.icon} fallback={badge} size={size} />;
@@ -297,7 +283,21 @@ export function MaterialCard({ data: d }: { data: ReturnType<typeof materials> }
               [r.weapon, r.forge, r.equipment]
             ].map(([name, domain, example]) => (
               <div key={domain}>
-                <b style={{ fontSize: d.weekday ? 24 : 18 }}>{name}</b>
+                <div className='row' style={{ gap: 4, flexWrap: 'wrap' }}>
+                  {(domain === r.study ? r.books : r.ores).map(item =>
+                    item.icon ? (
+                      <img
+                        data-optional-image=''
+                        key={item.name}
+                        src={item.icon}
+                        width={d.weekday ? 44 : 38}
+                        height={d.weekday ? 44 : 38}
+                        style={{ objectFit: 'contain' }}
+                      />
+                    ) : null
+                  )}
+                  <b style={{ fontSize: d.weekday ? 22 : 18 }}>{name}</b>
+                </div>
                 <div className='muted'>{domain}</div>
                 {example && <div style={{ ...accent, fontSize: 18 }}>适用 · {example}</div>}
               </div>
@@ -369,6 +369,13 @@ export function CalendarCard({
                   borderRadius: z ? 12 : 2
                 }}
               >
+                {a.icon && (
+                  <img
+                    data-optional-image=''
+                    src={a.icon}
+                    style={{ display: 'block', width: '100%', maxHeight: 120, objectFit: 'contain', marginBottom: 10, borderRadius: 6 }}
+                  />
+                )}
                 <div className='row'>
                   <b style={{ ...accent, fontSize: 18 }}>{a.pool ? { gs: '活动祈愿', sr: '活动跃迁', zzz: '调频' }[d.game] : '活动公告'}</b>
                   <small>

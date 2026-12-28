@@ -1,3 +1,4 @@
+import { birthdayArt } from '@src/model/mihoyo/artwork';
 import { sendResult } from './resultReply';
 import { sendCard, gameHelp, type CardButton } from './cardReply';
 import { createEvent, EventsEnum } from 'alemonjs';
@@ -46,23 +47,7 @@ export default async (e: EventsEnum) => {
 
   // 逐个处理生日角色
   for (const role of roles) {
-    let picture: string | undefined;
-
-    if (role.take_picture) {
-      try {
-        const imgRes = await fetch(role.take_picture, { signal: AbortSignal.timeout(5000) });
-
-        const mime = imgRes.headers.get('content-type')?.split(';')[0].trim();
-
-        if (imgRes.ok && mime && ['image/png', 'image/jpeg', 'image/webp'].includes(mime)) {
-          const bytes = Buffer.from(await imgRes.arrayBuffer());
-
-          if (bytes.length) picture = 'data:' + mime + ';base64,' + bytes.toString('base64');
-        }
-      } catch {
-        // 图片获取失败，跳过
-      }
-    }
+    const picture = await birthdayArt(role.take_picture);
 
     // 领取生日卡片
     const result = await claimBirthdayDraw(uid, token, cookieData.ck, region.server, gameBiz, role.role_id);

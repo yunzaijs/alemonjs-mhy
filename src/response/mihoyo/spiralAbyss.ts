@@ -1,10 +1,12 @@
+import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { resolveGame } from '@src/model/mw';
-import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
+import { paginate } from '@src/img/views/shared.js';
+import { paging, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 /**
  * 深渊 / 忘却之庭 / 虚构叙事查询
  * 命令: #深渊 / #上期深渊 / #星铁深渊 / #忘却之庭
  */
-import SpiralAbyssCard, { type SpiralAbyssData } from '@src/img/views/SpiralAbyssCard.js';
+import SpiralAbyssCard, { highFloors, type SpiralAbyssData } from '@src/img/views/SpiralAbyssCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
@@ -49,7 +51,24 @@ export default async (e: EventsEnum) => {
 
   const cardData = { ...result.data, game, fiction, previous: isLast, uid: result.uid ?? '' } as SpiralAbyssData;
   const cmd = gamePrefix[game] + (fiction ? '虚构叙事' : '深渊');
-  const rows: CardButton[][] = [[['上期', cmd + '上期'], ['本期', cmd + '本期'], ['角色', gamePrefix[game] + '角色'], gameHelp(game)]];
+  const page = cardData.game === 'sr' ? paginate(cardData.all_floor_detail ?? [], text, 4) : undefined;
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(SpiralAbyssCard, { data: cardData }), rows);
+  if (page && cardData.game === 'sr') cardData.all_floor_detail = page.items;
+  if (cardData.game === 'sr') {
+    await prepareIcons(
+      cardData.all_floor_detail.flatMap(f => [f.node_1, f.node_2, f.node_3].flatMap(n => n?.avatars ?? [])),
+      'sr'
+    );
+  } else {
+    await prepareIcons(
+      highFloors(cardData).flatMap(({ battles }) => battles?.battles.flatMap(b => b.avatars ?? []) ?? []),
+      'gs'
+    );
+  }
+  const rows: CardButton[][] = [
+    page ? paging(cmd + (isLast ? '上期' : '本期'), page) : [],
+    [['上期', cmd + '上期'], ['本期', cmd + '本期'], ['角色', gamePrefix[game] + '角色'], gameHelp(game)]
+  ];
+
+  await sendCard(event, renderComponentIsHtmlToBuffer(SpiralAbyssCard, { data: { ...cardData, page: page?.page, pages: page?.pages } }), rows);
 };

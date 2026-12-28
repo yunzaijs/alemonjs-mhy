@@ -1,6 +1,6 @@
 import React from 'react';
-import { Grid, Metrics, RecordFrame, Portrait, Empty, Meter } from './RecordFrame.js';
-import { REGION_ICONS, UI_ICONS, SR_ICONS, ZZZ_ICONS, ELEMENT_ICONS } from '@src/assets/img/index.js';
+import { NameBadge, UnitBadge, Grid, Metrics, RecordFrame, Portrait, Empty, Meter } from './RecordFrame.js';
+import { REGION_ICONS, UI_ICONS, ELEMENT_ICONS } from '@src/assets/img/index.js';
 
 export interface GsIndexData {
   game: 'gs';
@@ -97,16 +97,19 @@ export interface PlayerIndexCardProps {
   data: PlayerIndexData & { role?: { nickname?: string; level?: number; region_name?: string; avatar?: string } };
 }
 
-export default function PlayerIndexCard({ data: d }: PlayerIndexCardProps) {
+export function featured(d: PlayerIndexData) {
   const gs = d.game === 'gs';
   const roster = gs ? d.avatars : d.avatar_list;
-  const title = d.role?.nickname || (d.game === 'zzz' ? '代理人名片' : '角色名片');
-  const top = [...(roster ?? [])].sort((a, b) => b.level - a.level || Number(b.rarity) - Number(a.rarity)).slice(0, 10);
 
-  const cards = top.map(a => ({
-    name: 'name_mi18n' in a ? a.name_mi18n : a.name,
-    src: a.icon || a.avatar_icon || a.role_square_url || a.image_url,
-    fallback: (gs && 'element' in a && ELEMENT_ICONS[a.element]) || (gs ? UI_ICONS.role : d.game === 'sr' ? SR_ICONS.avatar : ZZZ_ICONS.agent),
+  return [...(roster ?? [])].sort((a, b) => b.level - a.level || Number(b.rarity) - Number(a.rarity)).slice(0, d.game === 'zzz' ? 12 : 10);
+}
+export default function PlayerIndexCard({ data: d }: PlayerIndexCardProps) {
+  const gs = d.game === 'gs';
+  const title = d.role?.nickname || (d.game === 'zzz' ? '代理人名片' : '角色名片');
+  const cards = featured(d).map(a => ({
+    name: 'name_mi18n' in a ? a.name_mi18n || a.full_name_mi18n || ('name' in a ? String(a.name) : '未知') : a.name,
+    src: a.icon ?? (a.avatar_icon || a.role_square_url || a.image_url),
+    fallback: gs && 'element' in a && ELEMENT_ICONS[a.element],
     rank: 'actived_constellation_num' in a ? a.actived_constellation_num + ' 命' : (a.rank ?? 0) + (d.game === 'sr' ? ' 星魂' : ' 影画'),
     level: a.level,
     rarity: a.rarity,
@@ -161,7 +164,7 @@ export default function PlayerIndexCard({ data: d }: PlayerIndexCardProps) {
         <Grid cols={4}>
           {cards.map((a, i) => (
             <div className='agent unit' key={i}>
-              <Portrait src={a.src} fallback={a.fallback} size={160} />
+              <Portrait src={a.src} fallback={<UnitBadge name={a.name} high={a.rarity === 'S' || Number(a.rarity) === 5} size={160} />} size={160} />
               <b className='rank' style={{ color: a.rarity === 'S' ? '#ff9100' : '#e275ff' }}>
                 {a.rarity}
               </b>
@@ -177,7 +180,12 @@ export default function PlayerIndexCard({ data: d }: PlayerIndexCardProps) {
         <>
           <div className='faces'>
             {cards.map((a, i) => (
-              <Portrait key={i} src={a.src} fallback={a.fallback} size={Math.min(79, Math.floor(655 / cards.length))} />
+              <Portrait
+                key={i}
+                src={a.src}
+                fallback={a.fallback || <NameBadge name={a.name} high={Number(a.rarity) === 5} />}
+                size={Math.min(79, Math.floor(655 / cards.length))}
+              />
             ))}
           </div>
           <div className='box focusRole'>

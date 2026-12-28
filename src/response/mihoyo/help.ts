@@ -1,5 +1,5 @@
 import { resolveGame } from '@src/model/mw';
-import { sendHelp } from './helpReply';
+import { sendGuide, sendHelp } from './helpReply';
 import MihoyoHelp from '@src/img/views/MihoyoHelp';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -11,7 +11,11 @@ export default async (e: EventsEnum) => {
   });
 
   const text = e.MessageText ?? '';
+
+  if (text.includes('因缘精灵')) return sendGuide(event, 'hna');
   const game = text === '/米哈游帮助' ? 'hub' : text.startsWith('/米游社') ? 'mhy' : resolveGame(text);
+
+  if (game === 'bh3') return;
   const img = await renderComponentIsHtmlToBuffer(MihoyoHelp, {
     data: { game, full: text.endsWith('原神完整帮助') }
   }).catch(() => false);
