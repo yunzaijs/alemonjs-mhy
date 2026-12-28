@@ -22,7 +22,12 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
   };
   const requests = [];
   let queryGate;
-  let qrState = 'Scanned';
+  let qrState = 'Created';
+  let qrTokens = [
+    { name: 'other', token: 'WRONG' },
+    { name: 'stoken_v2', token: 'PRIVATE_STOKEN+&=' }
+  ];
+  let qrCookie = 'PRIVATE_COOKIE';
   let qrFetchGate;
   let failQrFetch = false;
   globalThis.fetch = async (input, options) => {
@@ -30,15 +35,14 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     requests.push({ url, options });
     let data = {};
     if (url.pathname.endsWith('/getAnnList')) data = { list: [] };
-    else if (url.pathname.endsWith('/qrcode/fetch')) {
+    else if (url.pathname.endsWith('/createQRLogin')) {
       if (qrFetchGate) await qrFetchGate;
       if (failQrFetch) throw new Error('fixture network failure');
-      data = { url: 'https://example.test/qr?ticket=PRIVATE_TICKET' };
-    } else if (url.pathname.endsWith('/qrcode/query')) {
+      data = { url: 'https://example.test/qr?ticket=ignored', ticket: 'PRIVATE_TICKET' };
+    } else if (url.pathname.endsWith('/queryQRLoginStatus')) {
       if (queryGate) await queryGate;
-      data = { stat: qrState, ...(qrState === 'Confirmed' ? { payload: { raw: JSON.stringify({ uid: '1', token: 'PRIVATE_GAME_TOKEN' }) } } : {}) };
-    } else if (url.pathname.endsWith('/getTokenByGameToken')) data = { token: { token: 'PRIVATE_STOKEN' }, user_info: { aid: '1', mid: 'PRIVATE_MID' } };
-    else if (url.pathname.endsWith('/getCookieAccountInfoByGameToken')) data = { cookie_token: 'PRIVATE_COOKIE' };
+      data = { status: qrState, ...(qrState === 'Confirmed' ? { tokens: qrTokens, user_info: { aid: '1', mid: 'PRIVATE_MID' } } : {}) };
+    } else if (url.pathname.endsWith('/getCookieAccountInfoBySToken')) data = { cookie_token: qrCookie };
     else if (url.pathname.endsWith('/getLTokenBySToken')) data = { ltoken: 'PRIVATE_LTOKEN' };
     else if (url.pathname.includes('getUserGameRolesByCookie'))
       data = { list: [{ game_uid: '100000002', game_biz: 'hk4e_cn', region: 'cn_gf01', nickname: 'fixture' }] };
@@ -109,6 +113,17 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     const started = await call('start_login');
     assert.ok(started.qrDataUrl.startsWith('data:image/png;base64,'));
     assert.equal((await call('poll_login', {}, 'other')).status, 'expired');
+    const create = requests.at(-1);
+    assert.equal(create.url.href, 'https://passport-api.mihoyo.com/account/ma-cn-passport/app/createQRLogin');
+    assert.equal(create.options.body, '{}');
+    assert.equal((await call('poll_login')).status, 'Init');
+    const query = requests.at(-1);
+    assert.equal(query.url.href, 'https://passport-api.mihoyo.com/account/ma-cn-passport/app/queryQRLoginStatus');
+    assert.deepEqual(JSON.parse(query.options.body), { ticket: 'PRIVATE_TICKET' });
+    assert.match(query.options.headers['x-rpc-device_id'], /^[A-F0-9]{32}$/);
+    assert.equal(query.options.headers['x-rpc-device_id'], create.options.headers['x-rpc-device_id']);
+    assert.ok(query.options.headers.DS);
+    qrState = 'Scanned';
     assert.equal((await call('poll_login')).status, 'Scanned');
     assert.deepEqual(await call('start_login'), { status: 'Scanned' });
     qrState = 'Expired';
@@ -126,7 +141,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     const beforeQuery = requests.length;
     const stale = call('poll_login');
     for (let i = 0; i < 50 && requests.length === beforeQuery; i++) await new Promise(resolve => setImmediate(resolve));
-    assert.ok(requests.at(-1).url.pathname.endsWith('/qrcode/query'));
+    assert.ok(requests.at(-1).url.pathname.endsWith('/queryQRLoginStatus'));
     await call('cancel_login');
     await call('start_login');
     const fresh = store.get(keys.qrLoginLock('user'));
@@ -139,7 +154,22 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     const confirmed = await call('poll_login');
     assert.equal(confirmed.status, 'Confirmed');
     assert.equal(store.has(keys.qrLoginLock('user')), false);
-    assert.ok(JSON.parse(store.get(keys.stokenByUser('user'))).stoken);
+    const saved = store.get(keys.stokenByUser('user'));
+    assert.equal(JSON.parse(saved).stoken, 'PRIVATE_STOKEN+&=');
+    assert.equal(JSON.parse(saved).ltoken, 'PRIVATE_LTOKEN');
+    const exchange = requests.findLast(r => r.url.pathname.endsWith('/getCookieAccountInfoBySToken'));
+    assert.deepEqual(Object.fromEntries(exchange.url.searchParams), { game_biz: 'hk4e_cn', uid: '1', mid: 'PRIVATE_MID', stoken: 'PRIVATE_STOKEN+&=' });
+    const cookie = store.get(keys.cookieByUser('user'));
+    assert.ok(JSON.parse(cookie).ck.includes('cookie_token=PRIVATE_COOKIE;'));
+    for (const tokens of [[{ name: 'ltoken', token: 'WRONG' }], [{ name: 'stoken', token: 'INVALID' }]]) {
+      qrTokens = tokens;
+      qrCookie = '';
+      await call('start_login');
+      assert.equal((await call('poll_login')).status, 'error');
+      assert.equal(store.has(keys.qrLoginLock('user')), false);
+      assert.equal(store.get(keys.stokenByUser('user')), saved);
+      assert.equal(store.get(keys.cookieByUser('user')), cookie);
+    }
     assert.equal(JSON.stringify(confirmed).includes('PRIVATE_'), false);
     for (const [action, game] of [
       ['get_daily_note', 'gs'],

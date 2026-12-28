@@ -1,6 +1,6 @@
 /**
  * Stoken 管理服务
- * 存储、获取、删除 stoken，以及从 login_ticket / game_token 获取 stoken
+ * 存储、获取、删除 stoken，以及从 login_ticket / 通行证扫码 获取 stoken
  */
 import { getIoRedis } from '@alemonjs/db';
 import md5 from 'md5';
@@ -15,10 +15,8 @@ import type { MihoyoGame } from './types';
 const STOKEN_EXPIRY_SECONDS = 86400 * 90; // 90 天
 const MHY_WEB_API = 'https://api-takumi.mihoyo.com';
 const MHY_PASS_API = 'https://passport-api.mihoyo.com';
-const MHY_HK4_SDK = 'https://hk4e-sdk.mihoyo.com';
 const MHY_APP_VERSION = '2.70.1';
 const MHY_PASS_SALT = 'JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS';
-const QR_APP_ID = 2;
 const VALID_GAME_BIZ = ['hk4e_cn', 'hk4e_global', 'hkrpg_cn', 'hkrpg_global', 'nap_cn', 'nap_global'];
 
 // ─── 存储类型 ────────────────────────────────────────
@@ -320,104 +318,87 @@ export const bindStoken = async (userId: string, rawStoken: string): Promise<Bin
 
 // ─── 二维码登录 ─────────────────────────────────────
 
-export const qrCodeFetch = async (device: string): Promise<{ url: string; ticket: string } | null> => {
-  const url = `${MHY_HK4_SDK}/hk4e_cn/combo/panda/qrcode/fetch`;
-  const body = JSON.stringify({ app_id: QR_APP_ID, device });
+const passportQr = (action: 'createQRLogin' | 'queryQRLoginStatus', device: string, params: { ticket?: string }) => {
+  const body = JSON.stringify(params);
 
-  const res = await fetchMhyApi(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body
-  });
-
-  if (res?.retcode !== 0 || !res.data?.url) {
-    return null;
-  }
-
-  const ticket = (res.data.url as string).split('ticket=')[1] ?? '';
-
-  return { url: res.data.url, ticket };
-};
-
-export type QrCodeStatus = 'Init' | 'Scanned' | 'Confirmed' | 'Expired';
-
-export const qrCodeQuery = async (device: string, ticket: string): Promise<{ stat: QrCodeStatus; raw?: { uid: string; token: string } } | null> => {
-  const url = `${MHY_HK4_SDK}/hk4e_cn/combo/panda/qrcode/query`;
-  const body = JSON.stringify({ app_id: QR_APP_ID, device, ticket });
-
-  const res = await fetchMhyApi(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body
-  });
-
-  if (!res?.data) {
-    return null;
-  }
-
-  const stat = res.data.stat as QrCodeStatus;
-  let raw: { uid: string; token: string } | undefined;
-
-  if (stat === 'Confirmed' && res.data.payload?.raw) {
-    try {
-      const parsed = JSON.parse(res.data.payload.raw as string);
-
-      if (parsed?.uid && typeof parsed.token === 'string' && parsed.token) raw = { uid: String(parsed.uid), token: parsed.token };
-    } catch {
-      return null;
-    }
-  }
-
-  return { stat, raw };
-};
-
-// ─── Game Token → Stoken + Cookie ───────────────────
-
-export const fetchTokenByGameToken = async (
-  gameUid: string,
-  gameToken: string
-): Promise<{ stoken: string; stuid: string; mid: string; ltoken: string; cookieToken: string } | null> => {
-  // 1. getTokenByGameToken → stoken
-  const tokenUrl = `${MHY_PASS_API}/account/ma-cn-session/app/getTokenByGameToken`;
-  const tokenBody = JSON.stringify({ account_id: Number(gameUid), game_token: gameToken });
-  const ds = generateDs2('', tokenBody, MHY_PASS_SALT);
-
-  const tokenRes = await fetchMhyApi(tokenUrl, {
+  return fetchMhyApi(`${MHY_PASS_API}/account/ma-cn-passport/app/${action}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-rpc-app_id': 'bll8iq97cem8',
       'x-rpc-client_type': '2',
-      DS: ds,
+      'x-rpc-device_id': device,
+      'x-rpc-device_name': device.slice(0, 8),
+      'x-rpc-device_model': device.slice(0, 16),
+      'x-rpc-app_version': MHY_APP_VERSION,
+      'x-rpc-game_biz': 'bbs_cn',
+      'x-rpc-sys_version': '11',
+      'x-rpc-sdk_version': '1.3.1.2',
+      DS: generateDs2('', body, MHY_PASS_SALT),
       'User-Agent': 'okhttp/4.8.0'
     },
-    body: tokenBody
+    body
   });
+};
 
-  if (tokenRes?.retcode !== 0 || !tokenRes.data) {
-    return null;
+export const qrCodeFetch = async (device: string): Promise<{ url: string; ticket: string } | null> => {
+  const res = await passportQr('createQRLogin', device, {});
+  const url = res?.data?.url;
+
+  if (res?.retcode !== 0 || typeof url !== 'string' || !url) return null;
+  const ticket = res.data.ticket || URL.parse(url)?.searchParams.get('ticket');
+
+  return typeof ticket === 'string' && ticket ? { url, ticket } : null;
+};
+
+export type QrCodeStatus = 'Init' | 'Scanned' | 'Confirmed' | 'Expired';
+
+type QrCredentials = Pick<StokenData, 'stuid' | 'stoken' | 'mid' | 'ltoken'>;
+
+export const qrCodeQuery = async (device: string, ticket: string): Promise<{ stat: QrCodeStatus; credentials?: QrCredentials } | null> => {
+  const res = await passportQr('queryQRLoginStatus', device, { ticket });
+
+  if (!res) return null;
+  const stat = res.data?.status;
+
+  if (stat === 'Expired') return { stat };
+  if (res.retcode !== 0) return null;
+  if (stat === 'Created') return { stat: 'Init' };
+  if (stat === 'Init' || stat === 'Scanned') return { stat };
+  if (stat !== 'Confirmed') return null;
+
+  const user = res.data.user_info;
+  const stuid = String(user?.aid || user?.uid || user?.account_id || '');
+  const mid = user?.mid;
+  const tokens: { name?: string; token?: string }[] = Array.isArray(res.data.tokens) ? res.data.tokens : [];
+  const findToken = (name: string) => tokens.find(item => item?.name === name && typeof item.token === 'string' && item.token)?.token;
+  // 部分响应只给出未命名的首项，仍需用它换取有效 Cookie 后才能绑定。
+  const first = tokens[0];
+  const stoken = findToken('stoken_v2') || findToken('stoken') || (!first?.name && typeof first?.token === 'string' ? first.token : '');
+  const ltoken = findToken('ltoken') || findToken('ltoken_v2') || '';
+
+  if (!/^\d+$/.test(stuid) || typeof mid !== 'string' || !mid || !stoken) return { stat };
+
+  return { stat, credentials: { stuid, mid, stoken, ltoken } };
+};
+
+export const exchangeQrCredentials = async (credentials: QrCredentials) => {
+  const { stuid, mid, stoken } = credentials;
+  const params = new URLSearchParams({ stoken, uid: stuid, mid: mid ?? '' });
+  const headers = { 'User-Agent': 'okhttp/4.8.0' };
+  const cookie = await fetchMhyApi(`${MHY_WEB_API}/auth/api/getCookieAccountInfoBySToken?game_biz=hk4e_cn&${params}`, { headers });
+  const cookieToken = cookie?.data?.cookie_token;
+
+  if (cookie?.retcode !== 0 || typeof cookieToken !== 'string' || !cookieToken) return null;
+  let ltoken = credentials.ltoken;
+
+  if (!ltoken) {
+    const result = await fetchMhyApi(`${MHY_PASS_API}/account/auth/api/getLTokenBySToken?${params}`, { headers });
+
+    if (result?.retcode === 0 && typeof result.data?.ltoken === 'string') ltoken = result.data.ltoken;
   }
 
-  const stoken = tokenRes.data.token?.token as string;
-
-  if (!stoken) return null;
-  const stuid = String(tokenRes.data.user_info?.aid ?? gameUid);
-  const mid = (tokenRes.data.user_info?.mid as string) ?? '';
-
-  // 2. getCookieAccountInfoByGameToken → cookie_token
-  const ckUrl = `${MHY_WEB_API}/auth/api/getCookieAccountInfoByGameToken?account_id=${encodeURIComponent(gameUid)}&game_token=${encodeURIComponent(gameToken)}`;
-
-  const ckRes = await fetchMhyApi(ckUrl, {
-    headers: { 'User-Agent': 'okhttp/4.8.0' }
-  });
-
-  const cookieToken = (ckRes?.data?.cookie_token as string) ?? '';
-
-  // 3. 获取 ltoken
-  const stCookie = `stuid=${stuid};stoken=${stoken};mid=${mid};`;
-  const ltoken = (await fetchLtokenByStoken(stCookie)) ?? '';
-
-  return { stoken, stuid, mid, ltoken, cookieToken };
+  return { ...credentials, ltoken, cookieToken };
 };
 
 // ─── QR 登录会话 ───────────────────────────────────

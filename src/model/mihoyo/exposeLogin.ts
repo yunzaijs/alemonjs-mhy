@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import QRCode from 'qrcode';
 import { ExposeError } from 'alemonjs';
 import { bindUserCookie } from './account';
-import { QR_SESSION_SECONDS, getQrSession, replaceQrSession, qrCodeFetch, qrCodeQuery, fetchTokenByGameToken, saveUserStoken, type QrSession } from './stoken';
+import { QR_SESSION_SECONDS, getQrSession, replaceQrSession, qrCodeFetch, qrCodeQuery, exchangeQrCredentials, saveUserStoken, type QrSession } from './stoken';
 
 function busy(): never {
   throw new ExposeError('FORBIDDEN', '登录会话正在处理中，请稍后重试');
@@ -17,7 +17,7 @@ export async function startLogin(userId: string): Promise<QrSession | null> {
 
     return current;
   }
-  const device = randomBytes(32).toString('hex');
+  const device = randomBytes(16).toString('hex').toUpperCase();
   const pending: QrSession = { device, ticket: '', qrDataUrl: '', phase: 'starting' };
 
   if (!(await replaceQrSession(userId, null, pending))) busy();
@@ -71,7 +71,7 @@ export async function pollLogin(userId: string, expected?: QrSession) {
 
     return { status: latest.phase === 'scanned' ? 'Scanned' : 'Init' } as const;
   }
-  if (result.stat !== 'Confirmed' || !result.raw) {
+  if (result.stat !== 'Confirmed' || !result.credentials) {
     if (!(await replaceQrSession(userId, session, null))) return { status: 'cancelled' } as const;
 
     return { status: 'error', message: '登录确认信息无效，请重新扫码' } as const;
@@ -81,7 +81,7 @@ export async function pollLogin(userId: string, expected?: QrSession) {
 
   if (!(await replaceQrSession(userId, session, confirming))) return { status: 'cancelled' } as const;
   try {
-    const tokens = await fetchTokenByGameToken(result.raw.uid, result.raw.token);
+    const tokens = await exchangeQrCredentials(result.credentials);
 
     if (!tokens) return { status: 'error', message: '换取登录凭据失败' } as const;
     if ((await getQrSession(userId))?.device !== session.device) return { status: 'expired' } as const;
