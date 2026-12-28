@@ -163,6 +163,21 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/星铁虚构叙事', '/星铁虚构叙事上期'],
       ['/星铁虚构叙事上期', '/星铁虚构叙事本期'],
       ['/星铁深渊', '/星铁深渊上期'],
+      ['/原神日历', '/原神活动'],
+      ['/星铁活动日历', '/星铁公告'],
+      ['/绝区零日历', '/绝区零活动'],
+      ['/原神卡片', '/原神武器'],
+      ['/星铁角色卡片', '/星铁练度'],
+      ['/绝区零面板', '/邦布'],
+      ['/原神角色列表2', '/原神角色列表3'],
+      ['/星铁五星角色', '/星铁四星角色'],
+      ['/绝区零S级代理人', '/绝区零A级代理人'],
+      ['/原神练度', '/原神角色列表'],
+      ['/星铁练度', '/星铁角色列表'],
+      ['/绝区零练度', '/绝区零代理人列表'],
+      ['/原神幽境危战', '/原神剧诗'],
+      ['/原神今日素材', '/原神明日素材'],
+      ['/原神周日素材', '/原神周三素材'],
       ['/原神剧诗', '/原神深渊'],
       ['/原神札记', '/原神体力'],
       ['/星铁资讯', '/星铁资讯10'],
@@ -182,6 +197,10 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
             rules.some(rule => rule.test(value)),
             value
           );
+        if (cmd === '/原神幽境危战') {
+          assert.ok(urls.at(-1).pathname.endsWith('/hard_challenge'));
+          assert.equal(urls.at(-1).searchParams.get('need_detail'), 'true');
+        }
         if (cmd === '/崩三公告') assert.equal(urls.at(-1).searchParams.get('gids'), '1');
         if (cmd.includes('虚构叙事')) {
           assert.ok(urls.at(-1).pathname.endsWith('/challenge_story'));
@@ -296,6 +315,8 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     const lock = keys.qrLoginLock('test-user');
     store.set(lock, JSON.stringify({ device: 'fixture', ticket: 'fixture', phase: 'scanned', qrDataUrl: '' }));
     for (const [mode, command, failed, type, button] of [
+      ['groupMessage', '/原神日历', false, 7, '/原神活动'],
+      ['privateMessage', '/星铁练度', true, 0, '/星铁角色列表'],
       ...['groupMessage', 'privateMessage'].flatMap(mode => [false, true].map(f => [mode, '/原神体力', f, f ? 0 : 7, '/原神体力'])),
       ['groupMessage', '/米游社取消扫码', false, 0, '/米游社ck帮助'],
       ['privateMessage', '/米游社扫码状态', false, 7, '/米游社扫码状态'],

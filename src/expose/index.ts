@@ -1,3 +1,4 @@
+import { fetchCalendar, materials, roster, training } from '../model/mihoyo/companion';
 import { resolveLedgerMonth, formatLedgerMonth } from '../model/mihoyo/ledger';
 import { extraActions } from './extra';
 import { Expose, ExposeError, type ExposeValueSchema } from 'alemonjs';
@@ -35,7 +36,7 @@ function queryAction(description: string, api: string, games: string[], extra: R
         query:
           api === 'spiralAbyss' || api === 'pureFiction'
             ? { schedule_type: input.scheduleType ?? 1, ...(input.game === 'sr' ? { need_all: true } : {}) }
-            : api === 'roleCombat'
+            : api === 'roleCombat' || api === 'hardChallenge'
               ? { need_detail: true }
               : api === 'ys_ledger'
                 ? { month: formatLedgerMonth(period!, input.game) }
@@ -160,6 +161,32 @@ export const mhyExpose = Expose.create().provide({
     ),
     get_daily_note: queryAction('查询实时便笺', 'dailyNote', ['gs', 'sr', 'zzz']),
     get_player_index: queryAction('查询玩家总览（含探索数据）', 'index', ['gs', 'sr', 'zzz']),
+    get_hard_challenge: queryAction('查询原神幽境危战', 'hardChallenge', ['gs']),
+    get_calendar: action<GameInput, { success: boolean; message: string; dataJson: string }>('查询国服活动日历', gameInput, queryOutput, async ({ game }) => {
+      const list = await fetchCalendar(game);
+
+      return { success: list !== null, message: list ? 'ok' : '活动日历暂时无法加载', dataJson: JSON.stringify(list ?? []) };
+    }),
+    get_materials: action<{ day?: string }, { success: boolean; message: string; dataJson: string }>(
+      '查询原神国服每日秘境素材',
+      object({ day: { type: 'string', enum: ['今日', '明日', '周一', '周二', '周三', '周四', '周五', '周六', '周日'] } }),
+      queryOutput,
+      ({ day }) => ({ success: true, message: 'ok', dataJson: JSON.stringify(materials(day)) })
+    ),
+    get_training: action<GameInput, { success: boolean; message: string; dataJson?: string; uid?: string }>(
+      '查询角色练度统计',
+      gameInput,
+      queryOutput,
+      async ({ game }, userId) => {
+        const result = await queryMihoyoApi({ userId, game, api: 'character', body: game === 'gs' ? {} : undefined });
+
+        return {
+          success: result.success,
+          message: result.message,
+          ...(result.success ? { uid: result.uid, dataJson: JSON.stringify(training(roster(result.data, game), game)) } : {})
+        };
+      }
+    ),
     get_characters: queryAction('查询角色列表（含武器数据）', 'character', ['gs', 'sr', 'zzz']),
     get_spiral_abyss: queryAction('查询深渊/混沌回忆', 'spiralAbyss', ['gs', 'sr'], {
       scheduleType: { type: 'integer', minimum: 1, maximum: 2 }

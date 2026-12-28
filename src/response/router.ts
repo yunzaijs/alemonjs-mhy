@@ -10,6 +10,26 @@ export default defineRouter([
     children: [
       // ─── 原神统一入口 ────────────────────────────
       {
+        regular: gsRouteRules.calendar,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: gsRouteRules.roster,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: gsRouteRules.training,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: gsRouteRules.hardChallenge,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: gsRouteRules.materials,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
         regular: gsRouteRules.help,
         handler: lazy(() => import('@src/response/mihoyo/help'))
       },
@@ -82,6 +102,18 @@ export default defineRouter([
         handler: lazy(() => import('@src/response/mihoyo/birthday'))
       },
       // ─── 星铁统一入口 ────────────────────────────
+      {
+        regular: srRouteRules.calendar,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: srRouteRules.roster,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: srRouteRules.training,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
       {
         regular: srRouteRules.help,
         handler: lazy(() => import('@src/response/mihoyo/help'))
@@ -164,6 +196,18 @@ export default defineRouter([
         handler: lazy(() => import('@src/response/mihoyo/ckCheck'))
       },
       // ─── 其他游戏 ────────────────────────────────
+      {
+        regular: mihoyoRouteRules.calendar,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: mihoyoRouteRules.roster,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
+      {
+        regular: mihoyoRouteRules.training,
+        handler: lazy(() => import('@src/response/mihoyo/companion'))
+      },
       {
         regular: mihoyoRouteRules.help,
         handler: lazy(() => import('@src/response/mihoyo/help'))

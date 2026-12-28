@@ -8,6 +8,8 @@
 
 开发时用 `yarn view` 预览八张帮助图。运行 `yarn test:help` 可构建插件，并通过 AlemonJS 测试容器检查群聊和私聊回复。卡片测试需要本机可用的 Chrome 或 Chromium。
 
+双插件回归需先构建同级目录的 `alemonjs-miao`，再在本仓库用 Node.js 22.15+ 运行 `yarn test:paired`。其他目录可用 `MIAO_DIR` 指定。
+
 运行 `yarn test:cards` 可同时检查动态卡片与帮助页。扫码登录只接受私聊，支持查看状态和取消，详见 [指令说明](README_COMMAND.md)。聊天和 Expose 共用扫码会话。Expose 的 `get_pure_fiction` 支持星铁虚构叙事，传入 `game=sr`，`scheduleType` 为 1 时查询本期，为 2 时查询上期。武器和邦布每页最多 12 项，例如 `/原神五星武器2`、`/邦布2`。
 
 ### 账号存储和回归测试

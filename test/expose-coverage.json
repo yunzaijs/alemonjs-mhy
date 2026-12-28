@@ -1,4 +1,9 @@
 {
+  "calendar":["get_calendar"],
+  "roster":["get_characters"],
+  "training":["get_training"],
+  "materials":["get_materials"],
+  "hardChallenge":["get_hard_challenge"],
   "help": ["get_help"],
   "bindCk": ["get_cookie_help", "bind_cookie"],
   "cookieAccept": ["bind_cookie"],

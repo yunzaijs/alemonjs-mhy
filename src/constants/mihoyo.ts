@@ -20,11 +20,17 @@ const command = (game: keyof typeof gameNames, body: RegExp) => new RegExp('^[!�
 function common(game: keyof typeof gameNames) {
   return {
     help: command(game, game === 'gs' ? /(?:帮助|完整帮助|help|模块)/ : /(?:帮助|help|模块)/),
+    calendar: command(game, /(?:活动)?日历\s*\d*/),
+    roster: command(
+      game,
+      game === 'zzz' ? /(?:(?:代理人|角色)(?:列表|卡片)|[SA]级代理人(?:列表)?)\s*\d*/ : /(?:角色(?:列表|卡片)|(?:四|五|4|5)星角色(?:列表)?)\s*\d*/
+    ),
+    training: command(game, /(?:角色练度|练度统计|角色统计|练度)/),
     bindUid: command(game, /绑定(?:uid)?[\s+]*(\d+)/),
     showUid: command(game, /(?:我的)?uid\d{0,2}/),
     switchUid: command(game, /切换uid\s*(\d{1,2}|\d{8,10})/),
     delUid: command(game, /(?:删除|解绑)uid[\s+]*(\d{1,2})?/),
-    playerIndex: command(game, game === 'zzz' ? /(?:角色|面板|我的角色|代理人|我的代理人)/ : /(?:角色|面板|我的角色)/),
+    playerIndex: command(game, game === 'zzz' ? /(?:角色|面板|我的角色|代理人|我的代理人|卡片)/ : /(?:角色|我的角色|卡片)/),
     exchange: command(game, /兑换码/),
     useCode: command(game, /(?:兑换码使用|cdk-u)\s*(.*)/),
     mysNews: command(game, /(?:公告|资讯|活动)(?:列表)?\s*\d*/)
@@ -32,11 +38,13 @@ function common(game: keyof typeof gameNames) {
 }
 export const gsRouteRules = {
   ...common('gs'),
+  hardChallenge: command('gs', /(?:幽境危战|幽境|危战)/),
+  materials: command('gs', /(?:(?:今日|明日|今天|明天|每日|周[1-7一二三四五六日天])(?:素材|材料|天赋)|素材|材料)/),
   dailyNote: command('gs', /(?:体力|树脂|查询体力|实时便笺|实时便签)/),
   spiralAbyss: command('gs', /(?:上期|往期|本期)?(?:深渊|深境螺旋|深境)(?:上期|往期|本期)?/),
   roleExplore: command('gs', /(?:世界探索|宝箱|成就|尘歌壶|家园|探索|探险|声望|探险度|探索度)\s*\d*/),
   weapon: command('gs', /(?:五星|四星|5星|4星)?武器\s*\d*/),
-  roleCombat: command('gs', /(?:幻想真境剧诗|剧诗)/),
+  roleCombat: command('gs', /(?:幻想真境剧诗|剧诗|月谕圣牌|幻想卡片|圣牌)/),
   ledger: command('gs', /(?:原石|旅行者札记|札记)\s*([\d一二三四五六七八九十]+月?)?/),
   gameSign: command('gs', /签到/),
   sevenSaints: command('gs', /七圣(?:召唤)?查询.*/),
@@ -46,7 +54,7 @@ export const srRouteRules = {
   ...common('sr'),
   dailyNote: command('sr', /(?:体力|开拓力|查询体力|实时便笺|实时便签)/),
   roleExplore: command('sr', /(?:探索|开拓档案)/),
-  spiralAbyss: command('sr', /(?:上期|往期|本期)?(?:深渊|忘却之庭|混沌回忆|虚构叙事)(?:上期|往期|本期)?/),
+  spiralAbyss: command('sr', /(?:上期|往期|本期)?(?:深渊|忘却之庭|忘却|混沌回忆|混沌|虚构叙事)(?:上期|往期|本期)?/),
   ledger: command('sr', /(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?/),
   gameSign: command('sr', /签到/)
 } as const;

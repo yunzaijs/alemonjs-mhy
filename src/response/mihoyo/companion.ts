@@ -1,0 +1,98 @@
+import { createEvent, EventsEnum } from 'alemonjs';
+import { renderComponentIsHtmlToBuffer as render } from 'jsxp';
+import { gameCommand, rulesByGame } from '@src/constants/mihoyo';
+import { resolveGame } from '@src/model/mw';
+import { queryMihoyoApi } from '@src/model/mihoyo/query';
+import { challenge, fetchCalendar, materials, roster, training } from '@src/model/mihoyo/companion';
+import { CalendarCard, ChallengeCard, MaterialCard, RosterCard, TrainingCard } from '@src/img/views/CompanionCards';
+import { paginate } from '@src/img/views/shared';
+import { gamePrefix, gameHelp, paging, sendCard, type CardButton } from './cardReply';
+
+export default async (e: EventsEnum) => {
+  const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
+  const text = e.MessageText ?? '';
+  const game = resolveGame(text);
+  const prefix = gamePrefix[game];
+  const help = gameHelp(game);
+  const userId = event.UserId;
+  const rules = rulesByGame[game];
+  const body = text.replace(gameCommand, '').trim();
+
+  if (rules.calendar.test(text)) {
+    const all = await fetchCalendar(game);
+    const buttons: CardButton[] = [['活动', prefix + '活动'], ['公告', prefix + '公告'], help];
+
+    if (!all) return sendCard(event, false, [buttons], '活动日历暂时无法加载，请稍后重试。');
+    const page = paginate(all, text, 6);
+    const active = all.filter(a => a.active).length;
+
+    return sendCard(event, render(CalendarCard, { data: { game, ...page, active, pending: all.length - active, pools: all.filter(a => a.pool).length } }), [
+      paging(prefix + '日历', page),
+      buttons
+    ]);
+  }
+  if ('materials' in rules && rules.materials.test(text)) {
+    const data = materials(body);
+
+    return sendCard(event, render(MaterialCard, { data }), [
+      [['今日', '/原神今日素材'], ['明日', '/原神明日素材'], ['周日', '/原神周日素材'], help],
+      ['一', '二', '三', '四'].map(day => ['周' + day, '/原神周' + day + '素材'] as const),
+      [
+        ['周五', '/原神周五素材'],
+        ['周六', '/原神周六素材'],
+        ['树脂', '/原神树脂']
+      ]
+    ]);
+  }
+  const hard = 'hardChallenge' in rules && rules.hardChallenge.test(text);
+  const result = await queryMihoyoApi({
+    userId,
+    game,
+    api: hard ? 'hardChallenge' : 'character',
+    query: hard ? { need_detail: true } : undefined,
+    body: !hard && game === 'gs' ? {} : undefined
+  });
+
+  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], help]], result.message);
+  const uid = result.uid ?? '';
+
+  if (hard) {
+    const data = challenge(result.data);
+    const missing = data.fights.flatMap(f => f.team).filter(m => !m.icon && m.id);
+
+    if (missing.length && uid) {
+      const list = await queryMihoyoApi({ userId, game, api: 'character', body: {} }).catch(() => null);
+
+      if (list?.success && list.uid === uid) {
+        const portraits = new Map(roster(list.data, game).map(m => [m.id, m.icon]));
+
+        for (const member of missing) member.icon = portraits.get(member.id) ?? '';
+      }
+    }
+
+    return sendCard(event, render(ChallengeCard, { data: { ...data, uid } }), [[['深境螺旋', '/原神深渊'], ['剧诗', '/原神剧诗'], help]]);
+  }
+  const members = roster(result.data, game);
+  const stats = training(members, game);
+  const agent = game === 'zzz';
+  const name = agent ? '代理人' : '角色';
+  const list = prefix + name + '列表';
+
+  if (rules.training.test(text))
+    return sendCard(event, render(TrainingCard, { data: { game, uid, stats, top: members.slice(0, 5) } }), [
+      [['全部' + name, list], ['总览', prefix + '角色'], help]
+    ]);
+  const high = agent ? 'S级' : '五星';
+  const standard = agent ? 'A级' : '四星';
+  const filter = /^(五星|5星|S级)/i.test(body) ? high : /^(四星|4星|A级)/i.test(body) ? standard : '';
+  const page = paginate(
+    members.filter(m => !filter || m.rarity === (filter === high ? 5 : 4)),
+    text
+  );
+  const cmd = filter ? prefix + filter + name : list;
+
+  return sendCard(event, render(RosterCard, { data: { game, uid, ...page, filter, total: stats.total, high: stats.high, standard: stats.standard } }), [
+    paging(cmd, page),
+    [['全部', list], [high, prefix + high + name], [standard, prefix + standard + name], ['练度', prefix + '练度'], help]
+  ]);
+};

@@ -11,6 +11,9 @@ const common = [
       [icons.primogem, '原石收支', '/原神札记'],
       [icons.guide, '世界探索', '/原神探索'],
       [icons.checkin, '每日签到', '/原神签到'],
+      [icons.record, '活动日历', '/原神日历'],
+      [icons.team, '角色列表', '/原神角色列表'],
+      [icons.keqing, '角色练度', '/原神练度'],
       [icons.fate, '可用兑换码', '/原神兑换码']
     ]
   },
@@ -19,6 +22,9 @@ const common = [
     entries: [
       [icons.abyss, '深境螺旋', '/原神深渊'],
       [icons.team, '幻想真境剧诗', '/原神剧诗'],
+      [icons.abyss, '幽境危战', '/原神幽境危战'],
+      [icons.guide, '今日素材', '/原神今日素材'],
+      [icons.guide, '明日素材', '/原神明日素材'],
       [icons.weapon, '武器一览', '/原神武器'],
       [icons.record, '游戏公告', '/原神公告'],
       [icons.paimon, '近期活动', '/原神活动'],

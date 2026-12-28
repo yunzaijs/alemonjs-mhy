@@ -266,12 +266,12 @@ function isPortrait(src: string) {
     /^https:\/\/(?:[\w-]+\.)+(?:mihoyo\.com|hoyoverse\.com|hoyolab\.com|hoyoverse\.cn|miyoushe\.com)\//i.test(src)
   );
 }
-export function Portrait({ src, fallback, size = 64 }: { src?: string; fallback: string; size?: number }) {
+export function Portrait({ src, fallback, size = 64 }: { src?: string; fallback: string | React.ReactElement; size?: number }) {
   const remote = src && isPortrait(src);
 
   return (
     <div className='portrait' style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-      <img src={fallback} style={{ width: size, height: size, objectFit: 'contain' }} />
+      {typeof fallback === 'string' ? <img src={fallback} style={{ width: size, height: size, objectFit: 'contain' }} /> : fallback}
       {remote && (
         <img
           data-optional-image=''

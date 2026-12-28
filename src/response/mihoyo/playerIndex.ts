@@ -1,7 +1,7 @@
 import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 /**
- * 角色面板查询
+ * 账号角色概览
  * 命令: #角色 / #原神角色 / #星铁角色 / #绝区零角色
  */
 import PlayerIndexCard, { type PlayerIndexData } from '@src/img/views/PlayerIndexCard.js';

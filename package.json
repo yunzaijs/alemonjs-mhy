@@ -21,6 +21,7 @@
     "prepare": "husky",
     "precommit": "lint-staged",
     "test": "yarn build && node --test test/*.test.mjs",
+    "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
     "test:cards": "yarn build && node --test test/dynamic-cards.test.mjs test/help.test.mjs",
     "test:help": "yarn build && node --test test/help.test.mjs",

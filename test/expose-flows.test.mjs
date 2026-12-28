@@ -29,7 +29,8 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     const url = new URL(String(input));
     requests.push({ url, options });
     let data = {};
-    if (url.pathname.endsWith('/qrcode/fetch')) {
+    if (url.pathname.endsWith('/getAnnList')) data = { list: [] };
+    else if (url.pathname.endsWith('/qrcode/fetch')) {
       if (qrFetchGate) await qrFetchGate;
       if (failQrFetch) throw new Error('fixture network failure');
       data = { url: 'https://example.test/qr?ticket=PRIVATE_TICKET' };
@@ -101,6 +102,10 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
     assert.equal((await call('get_gcg_deck', { id: 1 })).deck.name, '牌组');
     assert.equal((await call('get_gcg_cards', { kind: 'action' })).success, true);
     assert.equal((await call('claim_birthday')).results[0].result, 'success');
+    assert.equal(JSON.parse((await call('get_materials', { day: '周日' })).dataJson).weekday, 0);
+    assert.equal((await call('get_calendar', { game: 'sr' })).dataJson, '[]');
+    assert.equal((await call('get_hard_challenge', { game: 'gs' })).success, true);
+    assert.equal(JSON.parse((await call('get_training', { game: 'gs' })).dataJson).total, 0);
     const started = await call('start_login');
     assert.ok(started.qrDataUrl.startsWith('data:image/png;base64,'));
     assert.equal((await call('poll_login', {}, 'other')).status, 'expired');
