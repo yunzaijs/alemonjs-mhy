@@ -78,7 +78,7 @@ export default async (e: EventsEnum) => {
   const fallback = [header, ...page.lines].join('\n');
 
   if (page.suits.length) {
-    await prepareIcons(page.suits);
+    await prepareIcons(page.suits, 'bh3');
 
     return sendCard(event, renderComponentIsHtmlToBuffer(SuitList, { data: { ...page, uid: result.uid ?? '' } }), buttons, fallback);
   }

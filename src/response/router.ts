@@ -1,4 +1,5 @@
 import {
+  nxxCommand,
   communityNews,
   userSettings,
   multipleNotes,
@@ -20,10 +21,15 @@ export default defineRouter([
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'],
     handler: lazy(() => import('@src/response/mw')),
     children: [
+      {
+        regular: /^[!！/#＃](?:米游社?|米哈游)(?:(?:安装|更新|检查|修复|卸载|缺失)?素材)(?:\s*[\u4e00-\u9fff0-9a-zA-Z：:]{0,32})$/,
+        handler: lazy(() => import('@src/response/mihoyo/materials'))
+      },
       { regular: userSettings, handler: lazy(() => import('@src/response/mihoyo/preferences')) },
       { regular: multipleNotes, handler: lazy(() => import('@src/response/mihoyo/dailyNote')) },
       { regular: gsRouteRules.talentRefresh, handler: lazy(() => import('@src/response/mihoyo/talentRefresh')) },
       { regular: subscriptionCommand, handler: lazy(() => import('@src/response/mihoyo/subscriptions')) },
+      { regular: nxxCommand, handler: lazy(() => import('@src/response/mihoyo/nxx')) },
       { regular: planetCommand, handler: lazy(() => import('@src/response/mihoyo/planet')) },
       {
         regular: communityNews,

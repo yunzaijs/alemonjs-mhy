@@ -39,7 +39,7 @@ test('Expose contracts, caller authorization and message identity', async () => 
       ['switch_uid', { game: 'gs', uid: 'abcdefgh' }],
       ['bind_uid', { game: 'gs', uid: 'abcdefgh' }],
       ['get_daily_note', { game: 'gs', api: 'useCdk' }],
-      ['game_sign', { game: 'zzz' }]
+      ['game_sign', { game: 'unknown' }]
     ]) {
       assert.equal((await call(action, input)).error.code, 'INVALID_INPUT', action);
     }

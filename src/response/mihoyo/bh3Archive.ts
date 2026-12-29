@@ -1,3 +1,5 @@
+import { extraArt } from '@src/model/materials/bh3Art';
+import { artwork as localArt } from '@src/model/materials/materials';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { bh3RouteRules } from '@src/constants/mihoyo';
 import { archive } from '@src/model/mihoyo/bh3Archive';
@@ -39,6 +41,24 @@ export default async (e: EventsEnum) => {
   if (!match) return;
   const [, command, raw = '', num] = match;
   const input = raw.trim();
+  const extra = extraArt.find(a => [a.name, String(a.id), ...a.aliases].includes(input));
+
+  if (extra && ['角色图', '立绘', '背景图'].includes(command)) {
+    const kind = command === '背景图' ? 'background' : 'portrait';
+    const picture = localArt('bh3', 'art' + (extra.id % 8), '#' + extra.id, kind);
+
+    return sendCard(
+      event,
+      picture ? Buffer.from(picture.split(',')[1], 'base64') : artwork(extra[kind]),
+      [
+        [
+          ['图鉴详情', '/崩三图鉴详情 ' + extra.id],
+          ['原图', extra[kind]]
+        ]
+      ],
+      extra.name + ' ' + extra[kind]
+    );
+  }
   const data = await archive(command, input, Number(num) || 1).catch(() => null);
   const actions: CardButton[][] = [[['崩三帮助', '/崩三帮助']]];
 
@@ -76,9 +96,24 @@ export default async (e: EventsEnum) => {
     if (command === '立绘' || command === '背景图' || command === '角色图') {
       const url = command === '背景图' ? armor.background : armor.portrait;
 
+      const img = localArt('bh3', 'art' + (armor.id % 8), '#' + armor.id, command === '背景图' ? 'background' : 'portrait');
+
+      if (img) return sendCard(event, Buffer.from(img.split(',')[1], 'base64'), [...actions, [['查看原图', url]]], name + ' · ' + command);
       if (officialArtwork(url)) return sendCard(event, artwork(url), [...actions, [['查看原图', url]]], name + ' · ' + command + ' ' + url);
     }
   }
 
-  return sendResult(event, 'bh3', data.title, data.lines.join('\n'), actions, armor && !command.startsWith('伤害') ? await birthdayArt(armor.icon) : undefined);
+  const detail =
+    command === '图鉴详情'
+      ? ['face', 'weapon', 'stigma', 'doll', 'partner', 'monster', 'dorm', 'item', 'signet', 'elysian'].map(type => localArt('bh3', type, input)).find(Boolean)
+      : undefined;
+
+  return sendResult(
+    event,
+    'bh3',
+    data.title,
+    data.lines.join('\n'),
+    actions,
+    armor && !command.startsWith('伤害') ? localArt('bh3', 'face', armor.name) || (await birthdayArt(armor.icon)) : detail
+  );
 };

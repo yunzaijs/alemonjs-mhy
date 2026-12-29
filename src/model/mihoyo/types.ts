@@ -1,8 +1,8 @@
 export type MihoyoGame = 'gs' | 'sr' | 'zzz';
 
 export type RecordGame = MihoyoGame | 'bh3';
-export type AccountGame = RecordGame | 'bh2' | 'hyg';
-export type AccountUids = Record<MihoyoGame, string[]> & { hyg?: string[]; bh2?: string[]; bh3?: string[] };
+export type AccountGame = RecordGame | 'bh2' | 'hyg' | 'nxx';
+export type AccountUids = Record<MihoyoGame, string[]> & { nxx?: string[]; hyg?: string[]; bh2?: string[]; bh3?: string[] };
 
 export type MihoyoRegionType = 'cn' | 'global';
 

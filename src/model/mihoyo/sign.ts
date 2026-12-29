@@ -24,7 +24,10 @@ interface SignGameConfig {
   actid: string;
   referer: string;
   signGameHeader?: string;
+  apiBase?: string;
 }
+
+export const PENDING_SIGN_GAMES = { hna: { name: '崩坏：因缘精灵', actid: null } } as const;
 
 export const SIGN_GAMES: Record<string, SignGameConfig> = {
   gs: {
@@ -43,6 +46,38 @@ export const SIGN_GAMES: Record<string, SignGameConfig> = {
     actid: 'e202304121516551',
     referer:
       'https://webstatic.mihoyo.com/bbs/event/signin/hkrpg/index.html?bbs_auth_required=true&act_id=e202304121516551&bbs_auth_required=true&bbs_presentation_style=fullscreen&utm_source=h5&utm_medium=mys&utm_campaign=zj'
+  },
+  zzz: {
+    name: '绝区零',
+    gameName: 'zzz',
+    biz: 'nap_cn',
+    actid: 'e202406242138391',
+    referer: 'https://act.mihoyo.com/',
+    signGameHeader: 'zzz',
+    apiBase: 'https://act-nap-api.mihoyo.com/event/luna/zzz'
+  },
+  bh2: {
+    name: '崩坏学园2',
+    gameName: 'bh2',
+    biz: 'bh2_cn',
+    actid: 'e202203291431091',
+    referer: 'https://act.mihoyo.com/'
+  },
+  nxx: {
+    name: '未定事件簿',
+    gameName: 'nxx',
+    biz: 'nxx_cn',
+    actid: 'e202202251749321',
+    referer: 'https://act.mihoyo.com/'
+  },
+  hyg: {
+    name: '星布谷地',
+    gameName: 'hyg',
+    biz: 'hyg_cn',
+    actid: 'e202611241658231',
+    referer: 'https://act.mihoyo.com/',
+    signGameHeader: 'hyg',
+    apiBase: 'https://api-takumi.mihoyo.com/event/luna/hyg'
   },
   bh3: {
     name: '崩坏3',
@@ -112,6 +147,7 @@ const buildSignHeaders = (cookie: string, config: SignGameConfig): Record<string
     'x-rpc-device_id': DEVICE_ID,
     'User-Agent': `Mozilla/5.0 (iPhone; CPU iPhone OS 14_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) miHoYoBBS/${MHY_APP_VERSION}`,
     Referer: config.referer,
+    ...(config.apiBase ? { Origin: new URL(config.referer).origin } : {}),
     Host: 'api-takumi.mihoyo.com',
     'x-rpc-channel': 'appstore',
     'x-rpc-app_version': MHY_APP_VERSION,
@@ -132,13 +168,15 @@ const buildSignHeaders = (cookie: string, config: SignGameConfig): Record<string
 // ─── 获取绑定的角色列表 ─────────────────────────────
 
 interface GameRole {
+  region_name?: string;
+  game_biz?: string;
   game_uid: string;
   region: string;
   nickname: string;
   level: number;
 }
 
-const fetchSignRoles = async (cookie: string, biz: string): Promise<GameRole[] | null> => {
+export const fetchSignRoles = async (cookie: string, biz: string): Promise<GameRole[] | null> => {
   const url = `${MHY_WEB_API}/binding/api/getUserGameRolesByCookie?game_biz=${biz}`;
   const headers: Record<string, string> = {
     Cookie: cookie,
@@ -154,19 +192,27 @@ const fetchSignRoles = async (cookie: string, biz: string): Promise<GameRole[] |
     return null;
   }
 
-  return res.data.list as GameRole[];
+  const unique = new Map<string, GameRole>();
+
+  for (const role of res.data.list as GameRole[]) {
+    if (role && (!role.game_biz || role.game_biz === biz) && /^\d+$/.test(String(role.game_uid)) && /^[a-z0-9_]+$/i.test(role.region ?? '')) {
+      unique.set(role.region + ':' + role.game_uid, { ...role, game_uid: String(role.game_uid) });
+    }
+  }
+
+  return res.data.list.length && !unique.size ? null : [...unique.values()];
 };
 
 // ─── 查询签到状态 ───────────────────────────────────
 
 const fetchSignInfo = async (cookie: string, config: SignGameConfig, uid: string, region: string): Promise<{ isSigned: boolean; totalDays: number } | null> => {
-  const url = `${MHY_WEB_API}/event/luna/info?region=${region}&act_id=${config.actid}&uid=${uid}`;
+  const url = `${config.apiBase ?? MHY_WEB_API + '/event/luna'}/info?region=${region}&act_id=${config.actid}&uid=${uid}`;
 
   const res = await fetchApi(url, {
     headers: buildSignHeaders(cookie, config)
   });
 
-  if (res?.retcode !== 0 || !res.data) {
+  if (res?.retcode !== 0 || typeof res.data?.is_sign !== 'boolean' || !Number.isSafeInteger(res.data.total_sign_day) || res.data.total_sign_day < 0) {
     return null;
   }
 
@@ -179,7 +225,7 @@ const fetchSignInfo = async (cookie: string, config: SignGameConfig, uid: string
 // ─── 执行签到 ───────────────────────────────────────
 
 const doSign = (cookie: string, config: SignGameConfig, uid: string, region: string, extraHeaders?: Record<string, string>): Promise<RawApiResponse | null> => {
-  const url = `${MHY_WEB_API}/event/luna/sign`;
+  const url = `${config.apiBase ?? MHY_WEB_API + '/event/luna'}/sign`;
   const body = JSON.stringify({ region, act_id: config.actid, uid });
   const headers = buildSignHeaders(cookie, config);
 
@@ -193,7 +239,7 @@ const doSign = (cookie: string, config: SignGameConfig, uid: string, region: str
 // ─── 获取签到奖励列表 ───────────────────────────────
 
 const fetchSignRewards = async (cookie: string, config: SignGameConfig): Promise<Array<{ name: string; cnt: number; icon?: string }>> => {
-  const url = `${MHY_WEB_API}/event/luna/home?act_id=${config.actid}`;
+  const url = `${config.apiBase ?? MHY_WEB_API + '/event/luna'}/home?act_id=${config.actid}`;
 
   const res = await fetchApi(url, {
     headers: buildSignHeaders(cookie, config)
@@ -230,7 +276,9 @@ export interface SignRoleResult {
 // ─── 执行游戏签到（核心方法） ───────────────────────
 
 export const performGameSign = async (userId: string, gameKey?: string): Promise<SignResult> => {
-  // 获取用户的 cookie (用于签到)
+  if (gameKey !== undefined && !Object.prototype.hasOwnProperty.call(SIGN_GAMES, gameKey)) {
+    return { success: false, message: '暂不支持该游戏签到。', details: [] };
+  }
   const cookieData = await getUserCookie(userId);
 
   const cookie = cookieData?.ck;
@@ -310,7 +358,7 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
       await sleep(DELAY_MS);
       const signRes = await doSign(cookie, config, role.game_uid, role.region);
 
-      const isGt = signRes?.data?.gt;
+      const isGt = signRes?.data?.gt || Number(signRes?.data?.risk_code ?? 0) !== 0 || /验证码|风控/.test(signRes?.message ?? '');
       let signed = false;
 
       if (isGt) {
@@ -330,12 +378,12 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
         continue;
       }
 
-      if (signRes?.retcode === 0 || signRes?.message === 'OK') {
+      if (signRes?.retcode === 0) {
         signed = true;
       }
 
       // 获取奖励信息
-      const rewards = await fetchSignRewards(cookie, config);
+      const rewards = signed ? await fetchSignRewards(cookie, config) : [];
       const todayReward = rewards[info.totalDays]; // totalDays 是签到前的天数
 
       const detail: SignRoleResult = {
@@ -372,7 +420,11 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
 
 // ─── 游戏名称到签到 key 的映射 ──────────────────────
 
-export const resolveSignGameKey = (text: string): 'gs' | 'sr' | 'bh3' | undefined => {
+export const resolveSignGameKey = (text: string): 'gs' | 'sr' | 'zzz' | 'bh3' | 'hyg' | 'bh2' | 'nxx' | undefined => {
+  if (/^[!！/#＃]?(?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)) return 'bh2';
+  if (/^[!！/#＃]?(?:未定|nxx)/i.test(text)) return 'nxx';
+  if (/^[!！/#＃]?(?:星布(?:谷地)?|hyg)/i.test(text)) return 'hyg';
+  if (/^[!！/#＃]?(?:绝区零|zzz)/i.test(text)) return 'zzz';
   if (text.includes('原神')) {
     return 'gs';
   }

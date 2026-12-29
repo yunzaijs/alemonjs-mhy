@@ -1,3 +1,5 @@
+import { artwork, reportMissing } from '../materials/materials.js';
+import type { ArtGame } from '../materials/artworkKeys.js';
 import { createHash } from 'node:crypto';
 import { artworkDisk } from './artworkDisk.js';
 import { officialArtwork, lookupArtwork, type Gallery } from './artworkIndex.js';
@@ -9,7 +11,7 @@ let used = 0;
 
 // upload-bbs 的缺图响应会返回 HTTP 200 和有效 PNG。只匹配已核验的占位图，保留同尺寸的正常插图。
 const missingPng = 'ae5d4d9be2e3ee89c0fc94a326aaefd8412c55d916bef6f7d28c88ebf771af7b';
-const types = ['image/png', 'image/webp', 'image/jpeg'];
+const imageMimeTypes = ['image/png', 'image/webp', 'image/jpeg'];
 
 function validImage(type: string, data: Buffer) {
   if (data.length < 24) return false;
@@ -43,7 +45,7 @@ async function readImage(url: string, limit: number, timeout: number) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeout) });
   const type = response.headers.get('content-type')?.split(';')[0].trim();
 
-  if (!response.ok || !response.body || !type || !types.includes(type) || Number(response.headers.get('content-length')) > limit) {
+  if (!response.ok || !response.body || !type || !imageMimeTypes.includes(type) || Number(response.headers.get('content-length')) > limit) {
     await response.body?.cancel();
 
     return '';
@@ -136,7 +138,34 @@ function icon(url: string, timeout: number) {
   return task;
 }
 
+const materialRoutes: Record<string, [ArtGame, string]> = {
+  characterCard: ['gs', 'characterCard'],
+  actionCard: ['gs', 'actionCard'],
+  bh3: ['bh3', 'face'],
+  hyg: ['hyg', 'face'],
+  gs: ['gs', 'face'],
+  sr: ['sr', 'face'],
+  zzz: ['zzz', 'face'],
+  buddy: ['zzz', 'buddy'],
+  weapon: ['gs', 'weapon'],
+  lightCone: ['sr', 'weapon'],
+  wEngine: ['zzz', 'weapon'],
+  material: ['gs', 'item'],
+  srMaterial: ['sr', 'item'],
+  zzzMaterial: ['zzz', 'item'],
+  monster: ['gs', 'monster'],
+  srMonster: ['sr', 'monster'],
+  zzzMonster: ['zzz', 'monster'],
+  artifact: ['gs', 'artifact'],
+  srArtifact: ['sr', 'artifact'],
+  disk: ['zzz', 'artifact']
+};
+
 type IconItem = {
+  id?: number | string;
+  setName?: string;
+  pos?: number;
+
   name?: string;
   name_mi18n?: string;
   full_name_mi18n?: string;
@@ -181,7 +210,7 @@ async function scaledIcon(url: string, width: number, end: number) {
 
   return !value && url !== small ? icon(url, end - Date.now()) : value;
 }
-export async function prepareIcons(items: IconItem[], kind?: Gallery | 'banner') {
+export async function prepareIcons(items: IconItem[], kind?: Gallery | 'banner' | 'bh3' | 'hyg') {
   const end = Date.now() + 7500;
   let cursor = 0;
 
@@ -191,12 +220,27 @@ export async function prepareIcons(items: IconItem[], kind?: Gallery | 'banner')
       const sources = artworkSources(item);
       let value = '';
 
-      for (const url of sources) {
+      if (kind && Object.hasOwn(materialRoutes, kind) && !item.icon?.startsWith('data:image/')) {
+        const [game, type] = materialRoutes[kind];
+
+        if (type === 'artifact' && item.setName && item.pos) value = artwork(game, 'part', item.setName, String(item.pos)) || '';
+        for (const name of [
+          item.id && game !== 'bh3' && game !== 'hyg' && !type.endsWith('Card') ? '#' + item.id : '',
+          item.full_name_mi18n,
+          item.name_mi18n,
+          item.name
+        ]) {
+          if (value) break;
+          if (name) value = artwork(game, type, name) || '';
+        }
+        if (!value) reportMissing('图片', game, type, item.name ?? item.full_name_mi18n ?? item.name_mi18n, item.id);
+      }
+      for (const url of value ? [] : sources) {
         value = officialArtwork(url) ? await scaledIcon(url, kind === 'banner' ? 640 : 240, end) : url;
         if (value) break;
       }
 
-      if (!value && kind && kind !== 'banner' && Date.now() < end) {
+      if (!value && kind && kind !== 'banner' && kind !== 'bh3' && kind !== 'hyg' && Date.now() < end) {
         const backup = await lookupArtwork(kind, [item.full_name_mi18n, item.name_mi18n, item.name]);
 
         if (backup && !sources.includes(backup)) value = await scaledIcon(backup, 240, end);

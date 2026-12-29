@@ -26,6 +26,7 @@ const hooks = registerHooks({
     return url && context.parentURL?.startsWith(root.href) ? { url, shortCircuit: true } : next(name, context);
   }
 });
+after(() => hooks.deregister());
 const { default: miao } = await import(new URL('index.js', root));
 const { default: community } = await import(new URL('router.js', root));
 const owners = [
@@ -42,6 +43,12 @@ const owners = [
     '星布谷地绑定uid 123456',
     '星布图鉴进度',
     '星布公告1',
+    '未定帮助',
+    '未定面板',
+    '未定体力',
+    '未定事件簿思绪',
+    '未定事件簿公告1',
+    '未定活动',
     '因缘精灵活动',
     '星布帮助',
     '原神卡片',
@@ -804,7 +811,6 @@ test('双插件按任意顺序挂载均只回复一次', async t => {
   t.after(async () => {
     globalThis.ioRedis = redis;
     globalThis.fetch = fetch;
-    hooks.deregister();
   });
   const games = [
     ['alemonjs-mhy', mhy],
@@ -924,6 +930,30 @@ test('偏好控制戳一戳与双插件挂载顺序，单次回复且不访问�
       }
     } finally {
       await app.dispose();
+    }
+  }
+});
+
+test('喵喵和米游使用同一素材服务和主人权限', async t => {
+  const app = createTestApp(),
+    events = createTestEvents();
+  t.after(() => app.dispose());
+  const miaoAssets = await import(new URL('model/miao/materials.js', root));
+  const { mihoyoMaterials } = await import('../lib/index.js');
+  assert.equal(miaoAssets.artwork, mihoyoMaterials.artwork);
+  assert.equal(miaoAssets.installMaterials, mihoyoMaterials.installMaterials);
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  for (const text of ['/米游素材', '/喵喵素材', '/米游检查素材 星布谷地友邻', '/喵喵检查素材 崩坏3角色']) {
+    for (const master of [false, true]) {
+      await app.clock.advance(1500);
+      const event = events.privateMessage({ text });
+      event.IsMaster = master;
+      const reply = await app.dispatch(event);
+      assert.deepEqual(reply.errors, [], text);
+      assert.ok(reply.messages.length, text);
+      const body = JSON.stringify(reply.messages.map(m => m.nodes));
+      assert.ok(body.includes(master ? (text.includes('检查') ? '包' : '米游素材') : '仅机器人主人'), text + ' ' + master + ' ' + body.slice(0, 120));
     }
   }
 });

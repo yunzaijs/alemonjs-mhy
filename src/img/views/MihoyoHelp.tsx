@@ -5,7 +5,7 @@ import GenshinHelp from './GenshinHelp.js';
 import GameHelp from './GameHelp.js';
 import { AccountHelp, ServiceHeader, serviceStyles } from './ServiceHelp.js';
 
-import { games, community } from '@src/constants/gameDirectory';
+import { navigationGames as games, community } from '@src/constants/gameDirectory';
 import { GameScene } from './GameScene.js';
 import type { GuideGame } from '@src/constants/extraGuides';
 import ExtraHelp from './ExtraHelp.js';
@@ -79,6 +79,7 @@ export default function MihoyoHelp({ data }: { data?: { game?: HelpGame; full?: 
     case 'bh3':
     case 'bh2':
     case 'hyg':
+    case 'nxx':
     case 'hna':
       return <ExtraHelp game={game} master={data?.master} />;
     case 'hub':

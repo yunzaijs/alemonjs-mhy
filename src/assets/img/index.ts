@@ -105,7 +105,9 @@ import bh3 from './character/bh3.webp';
 import hyg from './character/planet.webp';
 import hna from './character/hna.webp';
 
-export const GAME_ICONS = { gs: charPaimon, sr: charMarch7, zzz: charZzz, bh2, bh3, hyg, hna } as const;
+import nxx from './character/nxx.webp';
+
+export const GAME_ICONS = { nxx, gs: charPaimon, sr: charMarch7, zzz: charZzz, bh2, bh3, hyg, hna } as const;
 export const CHARACTER_ICONS = {
   paimon: charPaimon,
   march7: charMarch7,
@@ -227,4 +229,5 @@ import bh3Art from './other/bg-bh3.webp';
 import bh2Art from './other/bg-bh2.webp';
 import hygArt from './other/bg-hyg.webp';
 import hnaArt from './other/bg-hna.webp';
-export const GUIDE_ART = { bh3: bh3Art, bh2: bh2Art, hyg: hygArt, hna: hnaArt };
+import nxxArt from './other/bg-nxx.webp';
+export const GUIDE_ART = { nxx: nxxArt, bh3: bh3Art, bh2: bh2Art, hyg: hygArt, hna: hnaArt };

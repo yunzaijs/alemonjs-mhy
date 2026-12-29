@@ -96,20 +96,21 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
             }
           }
           if (text === '/米哈游帮助')
-            assert.deepEqual(commands.slice(0, 9), [
+            assert.deepEqual(commands.slice(0, 10), [
               '/原神帮助',
               '/星铁帮助',
               '/绝区零帮助',
               '/崩三帮助',
               '/崩坏2帮助',
               '/星布帮助',
+              '/未定帮助',
               '/米游社帮助',
               '/米游社ck帮助',
               '/米游社充值记录帮助'
             ]);
           else assert.ok(commands.includes('/米哈游帮助'));
           if (text === '/米游社帮助' || text === '/米哈游帮助')
-            for (const c of ['/原神帮助', '/星铁帮助', '/绝区零帮助', '/星布帮助', '/崩三帮助', '/崩坏2帮助', '/因缘精灵帮助'])
+            for (const c of ['/原神帮助', '/星铁帮助', '/绝区零帮助', '/星布帮助', '/崩三帮助', '/崩坏2帮助', '/因缘精灵帮助', '/未定帮助'])
               assert.ok(commands.includes(c), c);
           if (mode === 'groupMessage') assert.ok(!commands.some(cmd => /扫码登录|充值记录$|检查ck/.test(cmd)));
           const images = result.messages[0].nodes.filter(node => node.type === 'Image');

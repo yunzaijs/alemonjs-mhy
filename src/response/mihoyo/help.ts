@@ -12,6 +12,7 @@ export default async (e: EventsEnum) => {
 
   const text = e.MessageText ?? '';
 
+  if (text.slice(1).startsWith('未定')) return sendGuide(event, 'nxx');
   if (text.includes('因缘精灵')) return sendGuide(event, 'hna');
   const game = text === '/米哈游帮助' ? 'hub' : text.startsWith('/米游社') ? 'mhy' : resolveGame(text);
 

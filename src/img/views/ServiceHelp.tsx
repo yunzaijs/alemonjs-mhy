@@ -1,5 +1,5 @@
 import React from 'react';
-import { games, community } from '@src/constants/gameDirectory';
+import { navigationGames as games, community } from '@src/constants/gameDirectory';
 import { GAME_ICONS, UI_ICONS } from '@src/assets/img/index.js';
 import HTML from './HTML.js';
 
@@ -60,6 +60,9 @@ const accountGroups = [
     title: '社区与记录',
     items: [
       ['米游币任务', '/米游币查询'],
+      ['全部游戏签到', '/全部签到'],
+      ['学园签到', '/崩坏2签到'],
+      ['未定签到', '/未定签到'],
       ['社区签到', '/米游社签到'],
       ['充值记录', '/米游社充值记录'],
       ['刷新统计', '/米游社更新充值记录'],

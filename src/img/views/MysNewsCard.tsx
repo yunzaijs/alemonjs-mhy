@@ -34,18 +34,37 @@ export interface MysNewsCardProps {
 }
 export default function MysNewsCard({ data: d }: MysNewsCardProps) {
   const game =
-    d.game === '星布谷地'
-      ? 'hyg'
-      : d.game === '崩坏：因缘精灵'
-        ? 'hna'
-        : d.game === '崩坏3'
-          ? 'bh3'
-          : d.game.includes('星穹铁道')
-            ? 'sr'
-            : d.game === '绝区零'
-              ? 'zzz'
-              : 'gs';
-  const prefix = game === 'hyg' ? '星布' : game === 'hna' ? '因缘精灵' : game === 'bh3' ? '崩三' : game === 'sr' ? '星铁' : game === 'zzz' ? '绝区零' : '原神';
+    d.game === '崩坏学园2'
+      ? 'bh2'
+      : d.game === '未定事件簿'
+        ? 'nxx'
+        : d.game === '星布谷地'
+          ? 'hyg'
+          : d.game === '崩坏：因缘精灵'
+            ? 'hna'
+            : d.game === '崩坏3'
+              ? 'bh3'
+              : d.game.includes('星穹铁道')
+                ? 'sr'
+                : d.game === '绝区零'
+                  ? 'zzz'
+                  : 'gs';
+  const prefix =
+    game === 'bh2'
+      ? '崩坏2'
+      : game === 'nxx'
+        ? '未定'
+        : game === 'hyg'
+          ? '星布'
+          : game === 'hna'
+            ? '因缘精灵'
+            : game === 'bh3'
+              ? '崩三'
+              : game === 'sr'
+                ? '星铁'
+                : game === 'zzz'
+                  ? '绝区零'
+                  : '原神';
 
   const cover = d.cover && (
     <img

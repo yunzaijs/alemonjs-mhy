@@ -186,18 +186,30 @@ export default async (e: EventsEnum) => {
     const pages = Math.ceil(items.length / 15);
     const current = Math.max(1, Math.min(page, pages));
     const shown = items.slice((current - 1) * 15, current * 15);
-    const [catalog] = await Promise.all([shown.some(v => ['武器', '角色'].includes(v.category)) ? getBh2Catalog() : [], prepareIcons(shown)]);
-    const tiles = await Promise.all(
+    const catalog = shown.some(v => ['武器', '角色'].includes(v.category)) ? await getBh2Catalog() : [];
+    const source = await Promise.all(
       shown.map(async v => {
         const type = v.category === '武器' ? 'weapon' : v.category === '角色' ? 'character' : undefined;
         const entry = type
           ? (catalog.find(e => e.type === type && v.id && String(e.gameId ?? e.id) === v.id) ?? catalog.find(e => e.type === type && e.name === v.name))
           : undefined;
+        const local = entry && (await bh2Picture(entry));
+
+        if (local) v.icon = local;
+
+        return entry;
+      })
+    );
+
+    await prepareIcons(shown.filter(v => !v.icon?.startsWith('data:image/')));
+    const tiles = await Promise.all(
+      shown.map((v, index) => {
+        const entry = source[index];
 
         return {
           name: v.name || entry?.name || v.id,
           label: [v.category, v.level ? 'Lv.' + v.level : '', v.rarity ? v.rarity + '星' : ''].filter(Boolean).join(' · '),
-          picture: v.icon?.startsWith('data:image/') ? v.icon : entry ? await bh2Picture(entry) : undefined
+          picture: v.icon?.startsWith('data:image/') ? v.icon : undefined
         };
       })
     );

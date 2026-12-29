@@ -66,7 +66,7 @@ export default async (e: EventsEnum) => {
 
   if (p.neighbors && !['收藏', '图鉴进度'].includes(cmd)) {
     p.neighbors = p.neighbors.map(n => ({ ...n }));
-    await prepareIcons(p.neighbors);
+    await prepareIcons(p.neighbors, 'hyg');
   }
 
   return sendCard(

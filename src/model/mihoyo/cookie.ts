@@ -199,6 +199,10 @@ export const extractGameUids = (playerList: Array<{ game_uid: string; game_biz: 
   const result: AccountUids = { gs: [], sr: [], zzz: [] };
 
   for (const player of playerList) {
+    if (player.game_biz === 'nxx_cn') {
+      (result.nxx ??= []).push(String(player.game_uid));
+      continue;
+    }
     if (player.game_biz === 'hyg_cn') {
       (result.hyg ??= []).push(String(player.game_uid));
       continue;

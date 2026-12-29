@@ -254,7 +254,7 @@ export const mhyExpose = Expose.create().provide({
     get_gcg_decks: queryAction('查询七圣召唤牌组', 'deckList', ['gs']),
     game_sign: action<{ game?: string }, { success: boolean; message: string }>(
       '游戏签到，省略 game 时签到所有已支持游戏',
-      object({ game: { type: 'string', enum: ['gs', 'sr', 'bh3'] } }),
+      object({ game: { type: 'string', enum: ['gs', 'sr', 'zzz', 'bh3', 'hyg', 'bh2', 'nxx'] } }),
       resultSchema,
       async (input, userId) => {
         const result = await performGameSign(userId, input.game);

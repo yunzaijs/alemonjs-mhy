@@ -90,7 +90,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
 
     urls.push(url);
     const article = {
-      post: { post_id: '58957682', game_id: 2, subject: '胡桃攻略', content: '测试文章', created_at: 1770000000 },
+      post: { post_id: '58957682', game_id: url.searchParams.get('gids') === '4' ? 4 : 2, subject: '测试攻略', content: '测试文章', created_at: 1770000000 },
       user: { nickname: '测试作者' }
     };
     if (url.pathname.endsWith('/searchPosts')) return Promise.resolve(Response.json({ retcode: 0, data: { posts: [article] } }));
@@ -142,6 +142,45 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       return r.messages[0];
     };
 
+    await t.test('未定律师角色绑定、切换、战绩与解绑只访问本人角色', async () => {
+      const key = keys.uidByUserAndGame('test-user', 'nxx'),
+        ck = keys.cookieByUser('test-user');
+      const old = store.get(ck),
+        before = globalThis.fetch,
+        requests = [];
+      try {
+        store.set(ck, JSON.stringify({ ck: 'fixture', ltuid: '1234567', uids: { nxx: ['100000001', '100000002'] } }));
+        globalThis.fetch = async (input, opt) => {
+          const url = new URL(input);
+          requests.push(url);
+          if (url.searchParams.get('game_biz') === 'nxx_cn')
+            return Response.json({
+              retcode: 0,
+              data: { list: ['100000001', '100000002'].map(game_uid => ({ game_uid, game_biz: 'nxx_cn', nickname: '律师', level: 72, region: 'nxx_cn' })) }
+            });
+          return Response.json({ retcode: 0, data: { list: [{ game_id: 4, game_role_id: '100000001', data: [{ name: '活跃天数', value: 30 }] }] } });
+        };
+        await dispatch('/未定绑定 999999999');
+        assert.equal(store.has(key), false);
+        for (const cmd of ['/未定绑定 100000001', '/未定绑定 100000002', '/未定账号', '/未定切换 2', '/未定事件簿战绩']) {
+          const message = await dispatch(cmd);
+          assert.deepEqual(
+            message.nodes.map(n => n.type),
+            ['Image', 'BT.group'],
+            cmd
+          );
+        }
+        assert.equal(requests.at(-1).pathname, '/game_record/card/wapi/getGameRecordCard');
+        assert.equal(requests.at(-1).searchParams.get('uid'), '1234567');
+        assert.deepEqual(JSON.parse(store.get(key)), ['100000001', '100000002']);
+        await dispatch('/未定解绑 2');
+        assert.deepEqual(JSON.parse(store.get(key)), ['100000001']);
+      } finally {
+        globalThis.fetch = before;
+        store.set(ck, old);
+        store.delete(key);
+      }
+    });
     await t.test('米游币只读指令不触发签到，近三月写入汇总后返回原生图片和按钮', async () => {
       const ck = keys.cookieByUser('test-user'),
         st = keys.stokenByUser('test-user');
@@ -191,6 +230,13 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
           if (url.pathname.includes('getUserGameRolesByCookie')) return Response.json({ retcode: -1 });
           return Response.json({ retcode: 0, data });
         };
+        const supported = store.get(key);
+        store.set(key, JSON.stringify({ ck: 'fixture', uids: { nxx: ['12345678'], hyg: ['112233'], bh2: ['12345'] } }));
+        const unsupported = await dispatch('/全部体力');
+        assert.match(unsupported.nodes[0].value.replace(/\s/g, ''), /总便签支持原神、星穹铁道、绝区零和崩坏3/);
+        assert.doesNotMatch(JSON.stringify(unsupported.nodes), /扫码登录/);
+        assert.equal(calls.length, 0);
+        store.set(key, supported);
         const note = await dispatch('/米哈游便签');
         assert.deepEqual(
           note.nodes.map(n => n.type),
@@ -203,7 +249,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
           sign.nodes.map(n => n.type),
           ['Image', 'BT.group']
         );
-        assert.equal(calls.length, 3);
+        assert.equal(calls.length, 7);
         assert.ok(calls.every(([p, m]) => p.includes('getUserGameRolesByCookie') && m === 'GET'));
       } finally {
         store.set(key, saved);
@@ -271,6 +317,14 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/原神七圣查询牌组列表', '/原神七圣查询行动牌'],
       ['/ZZZ代理人', '/邦布'],
       ['/绝区零邦布图鉴', '/绝区零角色'],
+      ['/崩坏学园2公告', '/崩坏2公告1'],
+      ['/崩二资讯', '/崩坏2资讯1'],
+      ['/崩坏2活动', '/崩坏2活动10'],
+      ['/未定事件簿公告', '/未定公告1'],
+      ['/未定资讯', '/未定帮助'],
+      ['/未定活动', '/未定活动10'],
+      ['/未定搜索文章 夏彦', '/未定文章58957682'],
+      ['/未定文章58957682', '/未定公告'],
       ['/崩三公告', '/崩三公告1'],
       ['/原神体力', '/原神角色'],
       ['/星铁体力', '/星铁星琼'],
@@ -325,8 +379,14 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         const buttons = message.nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
 
         assert.ok(buttons.includes(button), cmd);
+        if (/^\/崩(?:坏(?:学园)?2|二)(公告|资讯|活动)$/.test(cmd)) assert.equal(urls[beforeRequest].searchParams.get('gids'), '3');
+        if (cmd.startsWith('/未定')) {
+          assert.equal(urls[beforeRequest].searchParams.get('gids'), '4');
+          if (cmd === '/未定文章58957682') assert.ok(buttons.includes('https://www.miyoushe.com/wd/article/58957682'));
+        }
         if (cmd === '/原神文章58957682') assert.ok(buttons.includes('https://www.miyoushe.com/ys/article/58957682'));
         for (const value of buttons) {
+          if (cmd === '/未定文章58957682' && value === 'https://www.miyoushe.com/wd/article/58957682') continue;
           if (cmd === '/原神文章58957682' && value === 'https://www.miyoushe.com/ys/article/58957682') continue;
           assertCardRoute(value, cmd);
         }

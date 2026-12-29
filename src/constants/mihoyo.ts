@@ -3,6 +3,7 @@ export const mihoyoConstants = {
   gsCommandPrefix: '/原神',
   srCommandPrefix: '/星铁',
   games: {
+    nxx: { key: 'nxx', name: '未定事件簿' },
     hyg: { key: 'hyg', name: '星布谷地' },
     bh2: { key: 'bh2', name: '崩坏学园2' },
     bh3: { key: 'bh3', name: '崩坏3' },
@@ -66,10 +67,11 @@ export const srRouteRules = {
   ledger: command('sr', /(?:(?:开启|关闭|查看)月末归档|(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:星琼|札记)统计)/),
   gameSign: command('sr', /签到/)
 } as const;
+export const nxxCommand = /^[!！/#＃]未定(?:事件簿)?(?:(账号|角色|状态|uid|战绩|名片|面板|体力|思绪)|(绑定|切换|解绑)\s*(\d{1,18})?)$/i;
 export const communityNews =
-  /^[!！/#＃](?:星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))$/;
+  /^[!！/#＃](?:崩坏(?:学园)?[2二]|崩[2二]|[bB][hH]2|未定(?:事件簿)?|星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))$/;
 export const accountRouteRules = {
-  help: /^\/(米哈游帮助|(?:崩坏[：:]?)?因缘精灵帮助|米游社(帮助|help|模块))$/,
+  help: /^(?:[!！/#＃]未定(?:事件簿)?帮助|\/(?:米哈游帮助|(?:崩坏[：:]?)?因缘精灵帮助|米游社(?:帮助|help|模块)))$/,
   bindCk: /^\/米游社绑定c(oo)?k(ie)?$/i,
   myCk: /^\/米游社(我的|删除|解绑)c(oo)?k(ie)?$/i,
   ckHelp: /^\/米游社(ck|cookie)(帮助|说明|教程)$/i,
@@ -94,7 +96,8 @@ export const mihoyoRouteRules = {
     'bh3',
     /(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))/
   ),
-  gameSign: /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|bh3|bbb|全部)签到$/i
+  gameSign:
+    /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|bh3|bbb|星布(?:谷地)?|hyg|绝区零|zzz|崩坏(?:学园)?[2二]|崩[2二]|bh2|未定(?:事件簿)?|nxx|(?:崩坏[：:]?)?因缘精灵|hna|全部)签到$/i
 } as const;
 export const bh3RouteRules = {
   bindUid: command('bh3', /绑定(?:uid)?[\s+]*(\d+)/),

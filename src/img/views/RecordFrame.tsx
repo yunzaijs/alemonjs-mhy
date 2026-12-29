@@ -10,6 +10,7 @@ import { emptyArt } from '@src/assets/img/stickers.js';
 const EmptyArt = React.createContext<string | undefined>(undefined);
 const themes = {
   mhy: [UI_ICONS.miyoushe, '米游社', '米游社'],
+  nxx: [GAME_ICONS.nxx, '未定事件簿', '未定'],
   hyg: [GAME_ICONS.hyg, '星布谷地', '星布'],
   bh2: [GAME_ICONS.bh2, '崩坏学园2', '崩坏2'],
   bh3: [GAME_ICONS.bh3, '崩坏3', '崩三'],
@@ -20,6 +21,7 @@ const themes = {
 };
 const styles = `
 .rec{--ink:#384359;--muted:#776d62;--accent:#865f3b;--fill:#c39b60;--line:#dfd4c1;--paper:#fff;--tile:#f5f0e8;--radius:15px;--on:#efe3cb;overflow:hidden;text-align:left;color:var(--ink);background:#18253a;font-size:22px;line-height:1.38}
+.rec.nxx{background:repeating-linear-gradient(115deg,transparent 0 72px,#f8e5b912 73px 74px),radial-gradient(ellipse at 82% 15%,#897171,#354465 45%,#202d48);--accent:#805441;--tile:#f8f3ef;--line:#e2d3c7;--fill:#b18a6c;--muted:#756668;--radius:7px}
 .rec.hyg{background:radial-gradient(circle at 84% 6%,#ffdf96 0 55px,transparent 56px),linear-gradient(145deg,#287e82,#8fdac0);--accent:#22776d;--tile:#f0faf3;--line:#dbeee3;--fill:#54ba97}
 .rec.bh2{background:linear-gradient(125deg,#39397d,#ad5389);--accent:#693e88;--tile:#f7f1ff;--line:#e4daf3;--fill:#b77eda;--muted:#70637c}
 .rec.mhy,.rec.bh3{background:linear-gradient(130deg,#15528c,#309ed6);--accent:#146da3;--tile:#eff7fd;--line:#cee4f1;--fill:#48aeed;--muted:#536a81}
@@ -148,9 +150,9 @@ const styles = `
 .rec.bh3{--ink:#123b62;--on:#c9edff;--fill:#008bd2;--tile:#ecf7ff;--radius:5px}
 .rec.bh2{--on:#efe2ff;--ink:#3c285b}
 .rec.hyg{--on:#d6f2da;--ink:#234941;--radius:22px}
-.rec:is(.hyg,.hna,.bh3,.bh2) header{min-height:196px}
-.rec:is(.hyg,.hna,.bh3,.bh2) h1{max-width:470px}
-.rec:is(.hyg,.hna,.bh3,.bh2) .sub{max-width:465px;overflow-wrap:anywhere}
+.rec:is(.hyg,.nxx,.hna,.bh3,.bh2) header{min-height:196px}
+.rec:is(.hyg,.nxx,.hna,.bh3,.bh2) h1{max-width:470px}
+.rec:is(.hyg,.nxx,.hna,.bh3,.bh2) .sub{max-width:465px;overflow-wrap:anywhere}
 .rec.bh3 h2:before{content:'';width:9px;height:25px;background:#ffa82e;transform:skew(-14deg);box-shadow:6px 0 #21bfff}
 .rec.bh3 h2{gap:17px;font-style:italic}
 .rec.bh3 .box{border-left:5px solid #36ade8}
@@ -199,13 +201,13 @@ export function RecordFrame({
   portrait?: string;
   level?: number;
   server?: string;
-  game: MihoyoGame | 'mhy' | 'bh3' | 'hyg' | 'hna' | 'bh2';
+  game: MihoyoGame | 'mhy' | 'bh3' | 'hyg' | 'hna' | 'bh2' | 'nxx';
   title: string;
   uid?: string;
   caption?: string;
   children: React.ReactNode;
 }) {
-  const illustrated = game === 'hyg' || game === 'bh3' || game === 'bh2' || game === 'hna';
+  const illustrated = game === 'hyg' || game === 'bh3' || game === 'bh2' || game === 'hna' || game === 'nxx';
   const [logo, brand, prefix] = themes[game];
 
   return (

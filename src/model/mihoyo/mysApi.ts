@@ -38,7 +38,7 @@ const GAME_ROLE_URL_OS = 'https://sg-public-api.hoyolab.com/binding/api/getUserG
 
 const USER_FULL_INFO_URL = 'https://bbs-api.mihoyo.com/user/wapi/getUserFullInfo?gids=2';
 
-const VALID_GAME_BIZ = ['hyg_cn', 'bh3_cn', 'bh2_cn', 'hk4e_cn', 'hkrpg_cn', 'nap_cn', 'nap_global', 'hk4e_global', 'hkrpg_global'];
+const VALID_GAME_BIZ = ['nxx_cn', 'hyg_cn', 'bh3_cn', 'bh2_cn', 'hk4e_cn', 'hkrpg_cn', 'nap_cn', 'nap_global', 'hk4e_global', 'hkrpg_global'];
 
 // ─── DS 签名 ────────────────────────────────────────
 

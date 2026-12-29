@@ -56,7 +56,21 @@ export default async (e: EventsEnum, next: () => void) => {
     ];
     const games = (['gs', 'sr', 'zzz', 'bh3'] as const).filter(game => cookie?.uids?.[game]?.length);
 
-    if (!games.length) return sendCard(event, false, [[['登录教程', '/米游社ck帮助']]], '请先私聊机器人扫码登录并绑定游戏角色。');
+    if (!cookie?.ck) return sendCard(event, false, [[['登录教程', '/米游社ck帮助']]], '请先私聊机器人扫码登录并绑定游戏角色。');
+    if (!games.length) {
+      return sendCard(
+        event,
+        false,
+        [
+          [
+            ['账号状态', '/米游社检查ck'],
+            ['全部签到', '/全部签到'],
+            ['游戏导航', '/米哈游帮助']
+          ]
+        ],
+        '当前账号没有可显示的便签角色。总便签支持原神、星穹铁道、绝区零和崩坏3。'
+      );
+    }
     const data = await Promise.all(
       games.map(async (game): Promise<NoteEntry> => {
         try {

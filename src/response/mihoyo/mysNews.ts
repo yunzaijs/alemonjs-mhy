@@ -24,7 +24,9 @@ const GAME_GID: Record<RecordGame, number> = {
 const formatDate = (timestamp: number): string => {
   const d = new Date(timestamp * 1000);
 
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/';
+
+  return `${year}${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
 // ─── 入口 ────────────────────────────────────────────
@@ -37,11 +39,15 @@ export default async (e: EventsEnum) => {
 
   const text = e.MessageText ?? '';
   const game = resolveGame(text);
-  const extra = /^[!！/#＃]星布/.test(text)
-    ? { name: '星布谷地', gid: 10, prefix: '/星布' }
-    : /^[!！/#＃](?:崩坏[：:]?)?因缘精灵/.test(text)
-      ? { name: '崩坏：因缘精灵', gid: 9, prefix: '/因缘精灵' }
-      : undefined;
+  const extra = /^[!！/#＃](?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)
+    ? { name: '崩坏学园2', gid: 3, prefix: '/崩坏2' }
+    : /^[!！/#＃]未定/.test(text)
+      ? { name: '未定事件簿', gid: 4, prefix: '/未定' }
+      : /^[!！/#＃]星布/.test(text)
+        ? { name: '星布谷地', gid: 10, prefix: '/星布' }
+        : /^[!！/#＃](?:崩坏[：:]?)?因缘精灵/.test(text)
+          ? { name: '崩坏：因缘精灵', gid: 9, prefix: '/因缘精灵' }
+          : undefined;
   const gameName = extra?.name ?? GAME_NAMES[game];
 
   let type = 1;
@@ -159,11 +165,6 @@ export default async (e: EventsEnum) => {
     if (article) navigation.push(['米游社原文', article]);
     rows.push(paging(cmd, { page: requestedPage, pages: posts.length }), navigation);
   }
-  rows.push([
-    ['公告', prefix + '公告'],
-    ['资讯', prefix + '资讯'],
-    ['活动', prefix + '活动'],
-    extra ? ['帮助', extra.gid === 10 ? '/星布帮助' : '/因缘精灵帮助'] : gameHelp(game)
-  ]);
+  rows.push([['公告', prefix + '公告'], ['资讯', prefix + '资讯'], ['活动', prefix + '活动'], extra ? ['帮助', prefix + '帮助'] : gameHelp(game)]);
   await sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data: cardData }), rows);
 };

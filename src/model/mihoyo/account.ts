@@ -1,4 +1,4 @@
-import { games } from '@src/constants/gameDirectory';
+import { games, navigationGames } from '@src/constants/gameDirectory';
 import { randomUUID } from 'node:crypto';
 /**
  * 米游社账号服务
@@ -226,13 +226,25 @@ export async function checkCurrentRoles(userId: string) {
     checks.push({ game, uid, bound: true, ...(code === undefined ? {} : { retcode: code }), message });
   }
 
+  // 未定仅核对登录时识别到的角色，不调用战绩接口或执行签到。
+  if (cookie.uids?.nxx?.length) {
+    const { fetchSignRoles, SIGN_GAMES } = await import('./sign');
+    const roles = await fetchSignRoles(cookie.ck, SIGN_GAMES.nxx.biz);
+
+    for (const uid of new Set(cookie.uids.nxx)) {
+      const bound = roles?.some(role => role.game_uid === uid);
+
+      checks.push({ game: 'nxx', uid, bound, message: bound === undefined ? '角色查询失败，请稍后重试' : bound ? '正常' : '当前登录账号未找到该角色' });
+    }
+  }
+
   return { bound: true as const, checks };
 }
 
 // ─── 绑定流程 ────────────────────────────────────────
 
 export async function syncAccountUids(userId: string, gameUids: AccountUids) {
-  for (const { id: game } of games) {
+  for (const { id: game } of navigationGames) {
     for (const uid of gameUids[game] ?? []) {
       await addUserUid(userId, game, uid);
     }

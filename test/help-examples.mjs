@@ -14,6 +14,7 @@ export const pages = [
   ['/星布帮助', Help, { data: { game: 'hyg' } }],
   ['/崩三帮助', Help, { data: { game: 'bh3' } }],
   ['/崩坏2帮助', Help, { data: { game: 'bh2' } }],
+  ['/未定帮助', Help, { data: { game: 'nxx' } }],
   ['/因缘精灵帮助', Help, { data: { game: 'hna' } }],
   ['/米游社帮助', Help, { data: { game: 'mhy' } }],
   ['/米游社ck帮助', CookieHelp, {}],
@@ -28,6 +29,7 @@ function exampleCommand(entry) {
     .replace(/ (?:<UID>|UID)$/, ' 100000001')
     .replace('<序号>', '2')
     .replace('<CDK>', 'DEMO123')
+    .replace('文章编号', '12345678')
     .replace('编号或名称', '1');
 }
 

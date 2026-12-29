@@ -117,6 +117,8 @@ test('米游社文章搜索按游戏去重，拒绝跨区链接与任意地址',
     return Response.json({ retcode: 0, data: { post: article } });
   });
   assert.equal(articleId(2, 'https://www.miyoushe.com/ys/article/58957682'), '58957682');
+  assert.equal(articleId(4, 'https://www.miyoushe.com/wd/article/58957682'), '58957682');
+  assert.equal(articleId(4, 'https://www.miyoushe.com/ys/article/58957682'), undefined);
   assert.equal(await publicArticle(2, 'https://example.com/58957682'), undefined);
   assert.equal(await publicArticle(6, 'https://www.miyoushe.com/ys/article/58957682'), undefined);
   assert.equal(calls, 0);

@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createRequire } from 'node:module';
 import { open, type Entry as ZipEntry } from 'yauzl';
-import { catalogInfo, directory, getBh2Catalog, imagePath, readCatalog, reloadCatalog } from './bh2Catalog';
+import { bh2ImageEntry, catalogInfo, directory, getBh2Catalog, imagePath, readCatalog, reloadCatalog } from './bh2Catalog';
 
 const repo = 'l52312516-cell/Honkai-Academy-2-Illustrated-Guide';
 const file = 'Honkai-Academy-2-Illustrated-Guide.zip';
@@ -21,7 +21,7 @@ export async function bh2Status() {
     for (const type of ['character', 'weapon']) {
       for (const name of await readdir(join(currentDir, 'resources/img', type)).catch(() => [])) images.add('img/' + type + '/' + name);
     }
-  const missing = entries.filter(e => !e.image || !images.has(e.image)).length;
+  const missing = entries.filter(e => !images.has(bh2ImageEntry(e, entries).image ?? '')).length;
 
   return [
     'alemonjs-mhy v' + version,

@@ -3,7 +3,10 @@ import { Metrics, RecordFrame } from './RecordFrame.js';
 import { CHARACTER_ICONS, GAME_ICONS } from '@src/assets/img/index.js';
 import type { SignRoleResult } from '@src/model/mihoyo/sign';
 
-type SignData = { game: 'gs' | 'sr' | 'bh3' | 'mhy'; games: Array<{ id: string; unavailable?: boolean; name: string; roles: SignRoleResult[] }> };
+type SignData = {
+  game: 'bh2' | 'nxx' | 'gs' | 'sr' | 'bh3' | 'hyg' | 'zzz' | 'mhy';
+  games: Array<{ id: string; unavailable?: boolean; name: string; roles: SignRoleResult[] }>;
+};
 export default function SignCard({ data }: { data: SignData }) {
   const all = data.games.flatMap(g => g.roles);
 
@@ -27,7 +30,11 @@ export default function SignCard({ data }: { data: SignData }) {
       {data.games.map(({ id, name, roles, unavailable }) => (
         <section key={id} style={{ marginBottom: 22 }}>
           <h2>
-            <img src={id === 'gs' ? CHARACTER_ICONS.paimon : id === 'sr' ? CHARACTER_ICONS.march7 : GAME_ICONS.bh3} width={44} style={{ borderRadius: 12 }} />
+            <img
+              src={id === 'gs' ? CHARACTER_ICONS.paimon : id === 'sr' ? CHARACTER_ICONS.march7 : GAME_ICONS[id as keyof typeof GAME_ICONS]}
+              width={44}
+              style={{ borderRadius: 12 }}
+            />
             {name}
             {!!roles.length && (
               <small style={{ marginLeft: 'auto' }}>

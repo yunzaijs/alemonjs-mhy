@@ -1,6 +1,6 @@
 import { replyText } from '@src/model/replyText';
 import { buttonLayout } from './buttonLayout';
-import { games } from '@src/constants/gameDirectory';
+import { navigationGames as games } from '@src/constants/gameDirectory';
 import { Format, ResultCode, useMedia, useMessage, type MediaResource } from 'alemonjs';
 import type { RecordGame } from '@src/model/mihoyo/types';
 

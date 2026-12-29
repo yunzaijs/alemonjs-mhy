@@ -1,3 +1,4 @@
+import { artwork } from '../materials/materials.js';
 /**
  * 米游社公告 / 资讯
  * 命令: #公告 / #资讯 / #活动 / #原神公告 / #星铁资讯
@@ -6,7 +7,7 @@ import { officialArtwork, prepareIcons } from './artwork';
 import { decodeHTMLStrict } from 'entities';
 
 // 米游社游戏列表的 en_name，星布谷地网页分区与游戏代号 hyg 不同。
-const forums: Record<number, string> = { 1: 'bh3', 2: 'ys', 6: 'sr', 8: 'zzz', 9: 'hna', 10: 'planet' };
+const forums: Record<number, string> = { 1: 'bh3', 2: 'ys', 3: 'bh2', 4: 'wd', 6: 'sr', 8: 'zzz', 9: 'hna', 10: 'planet' };
 
 export function newsLink(gid: number, id: string): string {
   return forums[gid] && /^\d+$/.test(id) ? 'https://www.miyoushe.com/' + forums[gid] + '/article/' + id : '';
@@ -104,6 +105,11 @@ export async function newsDetail(gid: number, item: NewsPost) {
 }
 export async function newsCover(item?: NewsPost) {
   if (!item) return '';
+  const game = ({ 1: 'bh3', 2: 'gs', 4: 'nxx', 6: 'sr', 8: 'zzz', 9: 'hna', 10: 'hyg' } as const)[Number(item.post.game_id) as 1 | 2 | 4 | 6 | 8 | 9 | 10];
+  const local = game && artwork(game, 'news', '#' + item.post.post_id);
+
+  if (local) return local;
+
   const images = Array.isArray(item.image_list) ? item.image_list : [];
   const wide = images.find(
     i => i?.width && i.height && i.width >= 400 && i.width / i.height >= 1.35 && i.width / i.height < 3.5 && i.url && officialArtwork(i.url)

@@ -38,7 +38,12 @@ export default function ExtraHelp({ game, master = false }: { game: GuideGame; m
           </div>
         </>
       )}
-      {game !== 'hna' && (
+      {game === 'nxx' && (
+        <div className='muted' style={{ marginTop: 20, fontSize: 19 }}>
+          选择列表下方的编号查看详情。文章编号可在米游社分享链接中找到。
+        </div>
+      )}
+      {game !== 'hna' && game !== 'nxx' && (
         <div className='muted' style={{ marginTop: 20, fontSize: 19 }}>
           UID 和序号请换成自己的信息。登录凭据仅限私聊发送。
         </div>

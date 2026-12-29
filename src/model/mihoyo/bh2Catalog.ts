@@ -194,7 +194,31 @@ export function searchBh2(entries: Entry[], command: string, arg: string) {
   return { item, keyword, page, pages, total: matches.length, suggestions, rows: page < 1 ? [] : matches.slice((page - 1) * 8, page * 8) };
 }
 
+// teos2.fandom.com/zh 的旧图鉴页面以首个装备 ID 标注基础形态，419 重定向至芬里尔獠牙。
+// 这里的编号对应图片文件编号，不等同于新版条目 gameId。
+const archivePictures: Record<string, [string, number, string]> = {
+  'fandom-2762': ['芙蕾雅的召唤', 384, '芙蕾雅的祈祷'],
+  'fandom-2737': ['普朗克阻击枪', 366, '普朗克狙击枪'],
+  'fandom-419': ['苏里尔獠牙', 137, '芬里尔獠牙'],
+  'fandom-431': ['F4N9高爆火焰弹发射器', 113, 'F4N9火焰弹发射器']
+};
+const sibling: Record<string, string> = { 'hsod2-cn-28036': 'hsod2-cn-21194', 'hsod2-cn-28026': 'hsod2-cn-21040' };
+
+export function bh2ImageEntry(item: Entry, entries: Entry[]) {
+  if (item.image) return item;
+  if (Object.hasOwn(archivePictures, item.id)) {
+    const [title, no, name] = archivePictures[item.id];
+
+    if (item.type !== 'weapon' || item.name !== title) return item;
+
+    return entries.find(e => e.type === 'weapon' && e.name === name && e.image === 'img/weapon/hsod2-' + no + '.png') ?? item;
+  }
+  if (!Object.hasOwn(sibling, item.id)) return item;
+
+  return entries.find(e => e.id === sibling[item.id] && e.name === item.name && e.type === item.type && e.rarity === item.rarity && e.image) ?? item;
+}
 export async function bh2Picture(item: Entry) {
+  item = bh2ImageEntry(item, cache);
   if (!item.image || !imagePath.test(item.image)) return;
   const bytes = await readFile(join(currentDir, 'resources', item.image)).catch(() => null);
 
