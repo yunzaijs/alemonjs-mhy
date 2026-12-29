@@ -102,3 +102,7 @@ const res = await mysApiFetch({
   game: 'gs'
 });
 ```
+
+### 原神养成缺口
+
+`getGsGrowthInventory({ userId, uid, avatarId, from, to })` 供私聊养成查询使用。起点和目标依次传入角色等级、普攻、战技、爆发四个等级，已突破节点按下一级传入。仅接受当前登录的国服主 UID。返回 `{ status: 'ok', rows: [{ name, count }] }`，空行表示已备齐。无有效库存返回 `unavailable`，未登录、身份不符或不适用时返回 `undefined`。调用方在失败时保留本地总需求。

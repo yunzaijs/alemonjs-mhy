@@ -50,6 +50,7 @@ export { performBbsSign, performGameSign, resolveSignGameKey } from '@src/model/
 
 // 统一查询
 export { queryMihoyoApi } from '@src/model/mihoyo/query';
+export { getGsGrowthInventory } from '@src/model/mihoyo/growthInventory';
 
 // 底层 API
 export { fetchGameRoles, fetchUserFullInfo, mysApiFetch } from '@src/model/mihoyo/mysApi';
