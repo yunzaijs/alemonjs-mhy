@@ -15,6 +15,7 @@
     "view": "npx lvy app.ts --jsxp",
     "build": "lvy build",
     "materials:check": "node --import tsx scripts/materials/check.mjs",
+    "materials:branches": "node --import tsx scripts/materials/branches.mjs",
     "materials:collect": "node --import tsx scripts/materials/collect.mjs",
     "materials:build": "node --import tsx scripts/materials/build.mjs",
     "materials:verify": "node --import tsx scripts/materials/verify.mjs",

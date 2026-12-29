@@ -41,3 +41,4 @@
 - 设置 `MATERIAL_CACHE` 为独立缓存目录，运行 `yarn materials:collect` 后执行 `yarn materials:build --check` 对照来源。需要生成离线包时去掉 `--check`，变更只增加对应包版本。`yarn materials:verify` 在独立目录试装并校验全部 mhy 包。
 - CI 在主干和合并请求上检查清单与安装流程，每周及手动触发时另查官方百科、资讯和崩坏2完整发布包。新资讯会使封面快照发生变化。检查不会自动提交或推送。
 - mhy 的 21 个独立分支与 miao 的 16 个原分支分别维护。发布时先核对各分支的 `materials.json`、`catalog.json` 和图片，再发布主干清单。仅发布主干无法提供图片下载。
+- 发布前运行 `yarn materials:branches`，核对两仓本地分支清单及 mhy 图片和 Git 对象的一致性。发布后运行 `yarn materials:branches --remote` 检查远端清单是否缺失、回退或同版本内容不一致。独立更新到更高版本时显示可更新提示。

@@ -33,8 +33,19 @@ test('图鉴更新经代理校验并切换，重复跳过、强制重装、损�
   let zip = zipSync(packageFiles('2.0.0'));
   let badDigest = false;
   const requests = [];
-  t.mock.method(globalThis, 'fetch', async url => {
+  let limited = false;
+  const base = 'https://github.com/l52312516-cell/Honkai-Academy-2-Illustrated-Guide/releases/';
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
     requests.push(url);
+    if (limited) {
+      if (url.startsWith('https://api.github.com/')) return new Response('', { status: 403 });
+      if (url === base + 'latest') return new Response(null, { status: 302, headers: { location: base + 'tag/v_2.0.0' } });
+      if (url === base + 'expanded_assets/v_2.0.0') {
+        const path = new URL(base + 'download/v_2.0.0/' + name).pathname;
+        return new Response('<li><a href="' + path + '">zip</a>sha256:' + hash(zip) + '</li>');
+      }
+      if (init?.method === 'HEAD') return new Response(null, { headers: { 'content-length': zip.length } });
+    }
     return url.startsWith('https://api.github.com/')
       ? Response.json({
           tag_name: 'v_2.0.0',
@@ -58,6 +69,10 @@ test('图鉴更新经代理校验并切换，重复跳过、强制重装、损�
   const updating = updateBh2Catalog(true);
   assert.match(await updateBh2Catalog(true), /正在进行/);
   assert.match(await updating, /已加载/);
+  limited = true;
+  assert.match(await updateBh2Catalog(true), /已加载图鉴 2.0.0/);
+  assert.ok(requests.includes(base + 'expanded_assets/v_2.0.0'));
+  limited = false;
   const pointer = await readFile(join(root, 'current'), 'utf8');
   const files = await readdir(root);
   badDigest = true;

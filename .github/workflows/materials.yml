@@ -30,3 +30,6 @@ jobs:
         env:
           MATERIAL_CACHE: ${{ runner.temp }}/material-cache
         run: yarn materials:collect && yarn materials:build --check
+      - name: 核对远端发布清单
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: yarn materials:branches --remote

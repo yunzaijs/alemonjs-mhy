@@ -91,8 +91,13 @@ async function unpack(path: string, stage: string) {
 type Asset = { name: string; size: number; digest: string; browser_download_url: string };
 async function download(asset: Asset, path: string) {
   for (const prefix of ['https://gh-proxy.com/', 'https://gh-proxy.org/', '']) {
+    // 大包在慢速网络上经常超过三分钟。持续有数据时保留连接，停滞后再切换镜像。
+    const idle = new AbortController();
+    const timer = setTimeout(() => idle.abort(), 30000);
+
     try {
-      const response = await fetch(prefix + asset.browser_download_url, { signal: AbortSignal.timeout(180000) });
+      const signal = AbortSignal.any([idle.signal, AbortSignal.timeout(20 * 60000)]);
+      const response = await fetch(prefix + asset.browser_download_url, { signal });
 
       if (!response.ok || !response.body) continue;
       let size = 0;
@@ -105,6 +110,7 @@ async function download(asset: Asset, path: string) {
             const { done, value } = await reader.read();
 
             if (done) break;
+            timer.refresh();
             size += value.length;
             if (size > asset.size) throw Error('图鉴包过大');
             hash.update(value);
@@ -118,6 +124,8 @@ async function download(asset: Asset, path: string) {
       if (size === asset.size && 'sha256:' + hash.digest('hex') === asset.digest) return;
     } catch {
       continue;
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw Error('下载或校验失败');
