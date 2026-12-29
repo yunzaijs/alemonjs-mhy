@@ -115,6 +115,38 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       return r.messages[0];
     };
 
+    await t.test('跨游戏便签仅读取当前账号的角色，签到读取失败不重复提交', async () => {
+      const key = keys.cookieByUser('test-user');
+      const saved = store.get(key);
+      const before = globalThis.fetch;
+      const calls = [];
+      try {
+        store.set(key, JSON.stringify({ ck: 'fixture', uids: { gs: ['100000001'], sr: ['100000001'], zzz: ['999999999'] } }));
+        globalThis.fetch = async (input, opts) => {
+          const url = new URL(String(input));
+          calls.push([url.pathname, opts?.method]);
+          if (url.pathname.includes('getUserGameRolesByCookie')) return Response.json({ retcode: -1 });
+          return Response.json({ retcode: 0, data });
+        };
+        const note = await dispatch('/米哈游便签');
+        assert.deepEqual(
+          note.nodes.map(n => n.type),
+          ['Image', 'BT.group']
+        );
+        assert.equal(calls.filter(([p]) => /dailyNote|note$/i.test(p)).length, 2, JSON.stringify(calls));
+        calls.length = 0;
+        const sign = await dispatch('/全部签到');
+        assert.deepEqual(
+          sign.nodes.map(n => n.type),
+          ['Image', 'BT.group']
+        );
+        assert.equal(calls.length, 3);
+        assert.ok(calls.every(([p, m]) => p.includes('getUserGameRolesByCookie') && m === 'GET'));
+      } finally {
+        store.set(key, saved);
+        globalThis.fetch = before;
+      }
+    });
     await t.test('别名、UID 隔离与切换、错误月份', async () => {
       const key = game => keys.uidByUserAndGame('test-user', game);
       const ids = game => JSON.parse(store.get(key(game)));

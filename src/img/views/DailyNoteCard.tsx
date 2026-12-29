@@ -69,7 +69,7 @@ const formatTime = (seconds: number): string => {
   return h > 0 ? `${h}小时${m}分` : `${m}分钟`;
 };
 
-const formatRecoverAt = (seconds: number): string => {
+export const formatRecoverAt = (seconds: number): string => {
   if (seconds <= 0) {
     return '';
   }
@@ -101,13 +101,17 @@ function DailyItem({ name, value, hint, icon }: { name: string; value: string; h
     </div>
   );
 }
+export function noteMeter(d: DailyNoteData | { game: 'bh3'; current_stamina: number; max_stamina: number; stamina_recover_time: number }) {
+  if (d.game === 'bh3') return ['体力', '', d.current_stamina, d.max_stamina, d.stamina_recover_time] as const;
+
+  return d.game === 'gs'
+    ? (['原粹树脂', UI_ICONS.resin, d.current_resin, d.max_resin, Number(d.resin_recovery_time)] as const)
+    : d.game === 'sr'
+      ? (['开拓力', SR_ICONS.power, d.current_stamina, d.max_stamina, d.stamina_recover_time] as const)
+      : (['电量', '', d.energy?.progress?.current, d.energy?.progress?.max, d.energy?.restore] as const);
+}
 export default function DailyNoteCard({ data: d }: DailyNoteCardProps) {
-  const [label, icon, cur, max, time] =
-    d.game === 'gs'
-      ? (['原粹树脂', UI_ICONS.resin, d.current_resin, d.max_resin, Number(d.resin_recovery_time)] as const)
-      : d.game === 'sr'
-        ? (['开拓力', SR_ICONS.power, d.current_stamina, d.max_stamina, d.stamina_recover_time] as const)
-        : (['电量', '', d.energy.progress.current, d.energy.progress.max, d.energy.restore] as const);
+  const [label, icon, cur, max, time] = noteMeter(d);
   const jobs = d.game === 'zzz' ? [] : (d.expeditions ?? []);
   const done = jobs.filter(job => Number('remaining_time' in job ? job.remaining_time : job.remained_time) <= 0).length;
   const trans = d.game === 'gs' && d.transformer?.obtained ? d.transformer.recovery_time : null;

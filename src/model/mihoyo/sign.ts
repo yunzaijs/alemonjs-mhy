@@ -90,6 +90,7 @@ const fetchApi = async (url: string, options: { method?: string; headers?: Recor
     const res = await fetch(url, {
       method: options.method ?? 'GET',
       headers: options.headers ?? {},
+      signal: AbortSignal.timeout(10000),
       body: options.body
     });
 
@@ -137,7 +138,7 @@ interface GameRole {
   level: number;
 }
 
-const fetchSignRoles = async (cookie: string, biz: string): Promise<GameRole[]> => {
+const fetchSignRoles = async (cookie: string, biz: string): Promise<GameRole[] | null> => {
   const url = `${MHY_WEB_API}/binding/api/getUserGameRolesByCookie?game_biz=${biz}`;
   const headers: Record<string, string> = {
     Cookie: cookie,
@@ -149,8 +150,8 @@ const fetchSignRoles = async (cookie: string, biz: string): Promise<GameRole[]> 
 
   const res = await fetchApi(url, { headers });
 
-  if (res?.retcode !== 0 || !res.data?.list) {
-    return [];
+  if (res?.retcode !== 0 || !Array.isArray(res.data?.list)) {
+    return null;
   }
 
   return res.data.list as GameRole[];
@@ -210,6 +211,7 @@ const fetchSignRewards = async (cookie: string, config: SignGameConfig): Promise
 export interface SignResult {
   success: boolean;
   message: string;
+  unavailable?: string[];
   details: SignRoleResult[];
 }
 
@@ -239,6 +241,7 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
 
   // 决定要签到哪些游戏
   const targetGames = gameKey ? [gameKey] : Object.keys(SIGN_GAMES);
+  const unavailable: string[] = [];
   const details: SignRoleResult[] = [];
   const lines: string[] = [];
 
@@ -252,7 +255,14 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
     lines.push(`【${config.name}】`);
 
     // 获取绑定角色
-    const roles = await fetchSignRoles(cookie, config.biz);
+    const found = await fetchSignRoles(cookie, config.biz);
+
+    if (!found) {
+      unavailable.push(key);
+      lines.push('  未能读取角色，未执行签到');
+      continue;
+    }
+    const roles = [...new Map(found.filter(r => r?.game_uid && r.region).map(r => [r.region + '-' + r.game_uid, r])).values()];
 
     if (roles.length === 0) {
       lines.push(`  未绑定${config.name}角色`);
@@ -355,7 +365,8 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
   return {
     success: true,
     message: lines.join('\n'),
-    details
+    details,
+    unavailable
   };
 };
 

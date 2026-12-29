@@ -46,6 +46,11 @@ function Hub() {
             <span>{community.desc}</span>
             <b>{community.command}</b>
           </section>
+          <section className='line' style={{ marginTop: 14 }}>
+            <strong>跨游戏</strong>
+            <b>/米哈游便签</b>
+            <b>/全部签到</b>
+          </section>
           <h2>米游社服务</h2>
           <div className='tools'>
             {services.map(([icon, label, cmd]) => (

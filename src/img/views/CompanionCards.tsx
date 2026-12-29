@@ -316,6 +316,15 @@ export function CalendarCard({
   const z = d.game === 'zzz',
     rail = d.game === 'sr';
 
+  const day = 86400000;
+  const first = d.items[0];
+  const now = first ? (first.active ? first.end : first.start) - first.remaining : Date.now();
+  const today = Math.floor((now + 8 * 3600000) / day) * day - 8 * 3600000;
+  const step = Math.max(2, Math.ceil(Math.max(...d.items.map(x => (x.start - today) / day + 1), 7) / 5));
+  const origin = today - step * day;
+  const pct = (at: number) => Math.max(0, Math.min(100, (100 * (at - origin)) / (6 * day * step))) + '%';
+  const lineColor = z ? '#ffdf00' : rail ? '#da933e' : '#b98b51';
+
   return (
     <RecordFrame
       game={d.game}
@@ -359,6 +368,26 @@ export function CalendarCard({
             </div>
           )}
           <div className='box' style={{ paddingTop: rail || z ? 32 : 20, display: 'grid', gap: 12 }}>
+            <div style={{ margin: '0 23px 0 23px', position: 'relative', height: 33 }}>
+              {Array.from({ length: 7 }, (_, idx) => (
+                <b
+                  key={idx}
+                  style={{
+                    position: 'absolute',
+                    left: (idx * 100) / 6 + '%',
+                    transform: 'translateX(-50%)',
+                    fontSize: 18,
+                    whiteSpace: 'nowrap',
+                    padding: '3px 6px',
+                    borderRadius: 7,
+                    background: idx === 1 ? lineColor : undefined,
+                    color: idx === 1 ? (z ? 'black' : 'white') : undefined
+                  }}
+                >
+                  {idx === 1 ? '今天' : date(origin + idx * step * day)}
+                </b>
+              ))}
+            </div>
             {d.items.map((a, i) => (
               <div
                 key={i}
@@ -386,11 +415,24 @@ export function CalendarCard({
                   </b>
                 </div>
                 <div style={{ fontWeight: 750, fontSize: 23, marginTop: 7, overflowWrap: 'anywhere' }}>{a.title}</div>
+                <div style={{ position: 'relative', height: 10, borderRadius: 6, margin: '20px 5px 8px 0', background: z ? '#383838' : '#e3e0d9' }}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: pct(a.start),
+                      right: 'calc(100% - ' + pct(a.end) + ')',
+                      height: 10,
+                      borderRadius: 6,
+                      background: !a.active ? '#859bb6' : a.remaining < day ? '#ed7357' : lineColor
+                    }}
+                  />
+                  <div style={{ position: 'absolute', left: pct(today), height: 22, top: -6, width: 3, background: z ? 'white' : '#333846' }} />
+                </div>
               </div>
             ))}
           </div>
           <div className='muted' style={{ marginTop: 20 }}>
-            时间按公告展示期计算，实际开放时间请以游戏内说明为准。
+            竖线为今日零点，红色表示不足一天。时间轴仅展示公告期，实际开放时间以游戏内为准。
           </div>
         </>
       )}

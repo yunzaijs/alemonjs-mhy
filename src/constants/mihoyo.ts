@@ -44,7 +44,7 @@ export const gsRouteRules = {
   ...common('gs'),
   hardChallenge: command('gs', /(?:幽境危战|幽境|危战)/),
   materials: command('gs', /(?:(?:今日|明日|今天|明天|每日|周[1-7一二三四五六日天])(?:素材|材料|天赋)|素材|材料)/),
-  dailyNote: command('gs', /(?:体力|树脂|查询体力|实时便笺|实时便签)/),
+  dailyNote: /^[!！/#＃](?:原神(?:体力|树脂|查询体力|实时便笺|实时便签)|米哈游(?:便签|便笺|日报)|全部体力)$/i,
   spiralAbyss: command('gs', /(?:上期|往期|本期)?(?:深渊|深境螺旋|深境)(?:上期|往期|本期)?/),
   roleExplore: command('gs', /(?:世界探索|宝箱|成就|尘歌壶|家园|探索|探险|声望|探险度|探索度)\s*\d*/),
   weapon: command('gs', /(?:五星|四星|5星|4星)?武器\s*\d*/),

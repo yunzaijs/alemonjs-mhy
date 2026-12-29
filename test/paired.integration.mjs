@@ -28,6 +28,10 @@ const { default: miao } = await import(new URL('index.js', root));
 const { default: community } = await import(new URL('router.js', root));
 const owners = [
   [
+    '米哈游便签',
+    '米哈游日报',
+    '全部体力',
+    '全部签到',
     '星布名片',
     '星布居邻',
     '星布谷地绑定uid 123456',
@@ -61,6 +65,12 @@ const owners = [
     '绝区零练度'
   ],
   [
+    '我的今日素材',
+    '我的明日素材',
+    '原神出金分布',
+    '原神抽卡分析',
+    '星铁跃迁分析',
+    '绝区零调频分析',
     '星布喵喵帮助',
     '星布成长记录',
     '星布保存快照',
@@ -218,6 +228,55 @@ test('星布个人记录、快照、群排行与撤回', async t => {
   }
   assert.deepEqual(board, {});
 });
+test('个人素材复用当前 Mhy 日程和角色列表，分页不逐角色请求', async t => {
+  const { mihoyoKeys: keys } = await import('../lib/model/keys.js');
+  const old = globalThis.ioRedis,
+    uid = '100000001';
+  const store = new Map([
+    [keys.cookieByUser('test-user'), JSON.stringify({ ck: 'fixture', uids: { gs: [uid] } })],
+    [keys.uidByUserAndGame('test-user', 'gs'), JSON.stringify([uid])],
+    [keys.deviceFp(uid), 'fixture']
+  ]);
+  const app = createTestApp({ timeoutMs: 20000 }),
+    events = createTestEvents();
+  globalThis.ioRedis = { get: async k => store.get(k) ?? null, setex: async (k, _, v) => store.set(k, v) };
+  t.after(async () => {
+    globalThis.ioRedis = old;
+    await app.dispose();
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async input => {
+    if (!String(input).includes('/character/list')) return new Response('', { status: 404 });
+    calls++;
+    return Response.json({
+      retcode: 0,
+      data: {
+        list: ['胡桃', '钟离', '甘雨', '夜兰', '行秋', '香菱'].map((name, i) => ({
+          name,
+          level: 80,
+          rarity: 5,
+          id: i + 1,
+          weapon: { name: '护摩之杖', level: 70 }
+        }))
+      }
+    });
+  });
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  const r = await app.dispatch(events.privateMessage({ text: '/我的今日素材' }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(calls, 1);
+  assert.equal(r.messages.length, 1);
+  assert.deepEqual(
+    r.messages[0].nodes.map(n => n.type),
+    ['Image', 'BT.group']
+  );
+  assert.deepEqual(r.messages[0].nodes[1].value.flatMap(row => row.value.map(b => b.options.data)).slice(0, 3), [
+    '/我的今日素材',
+    '/我的明日素材',
+    '/原神今日素材'
+  ]);
+});
 test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切到记录', async t => {
   const old = globalThis.ioRedis,
     store = new Map();
@@ -256,7 +315,8 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
   for (const [event, count] of [
     [events.groupMessage({ text }), 0],
     [events.privateMessage({ text }), 4],
-    [events.privateMessage({ text: '/原神抽卡记录' }), 5]
+    [events.privateMessage({ text: '/原神抽卡记录' }), 5],
+    [events.privateMessage({ text: '/原神出金分布' }), 6]
   ]) {
     await app.clock.advance(1500);
     const result = await app.dispatch(event);
@@ -292,7 +352,7 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
   assert.equal(bodies[0].markdown, undefined);
   assert.deepEqual(
     bodies[0].keyboard.content.rows[0].buttons.map(b => b.action.data),
-    ['/原神抽卡记录', '/喵喵帮助']
+    ['/原神抽卡记录', '/喵喵帮助', '/原神出金分布']
   );
 });
 test('喵喵手册的正文、说明和跨插件按钮均只有一个归属', async () => {

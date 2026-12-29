@@ -68,3 +68,4 @@ export default defineChildren({
     logger.info('Mihoyo API Server Done');
   }
 });
+export { materials as genshinMaterialSchedule } from './model/mihoyo/companion';

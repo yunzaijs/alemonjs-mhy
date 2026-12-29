@@ -13,7 +13,8 @@ export default async (e: EventsEnum) => {
   const result = await performGameSign(event.UserId, key);
   const actions: CardButton[][] = [
     [
-      ['账号中心', '/米游社帮助'],
+      ['便签', '/米哈游便签'],
+      ['账号', '/米游社帮助'],
       ['游戏导航', '/米哈游帮助']
     ]
   ];
@@ -23,6 +24,7 @@ export default async (e: EventsEnum) => {
   await prepareIcons(result.details.filter(role => role.icon));
   const games = (key ? [key] : Object.keys(SIGN_GAMES)).map(id => ({
     id,
+    unavailable: result.unavailable?.includes(id),
     name: SIGN_GAMES[id].name,
     roles: result.details.filter(role => role.gameName === SIGN_GAMES[id].name)
   }));

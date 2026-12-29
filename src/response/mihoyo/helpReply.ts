@@ -11,7 +11,15 @@ const cookie: HelpButton = ['登录教程', '/米游社ck帮助'];
 const pay: HelpButton = ['充值教程', '/米游社充值记录帮助'];
 const login: HelpButton = ['扫码登录', '/米游社扫码登录'];
 const menus: Record<HelpPage, HelpButton[][]> = {
-  hub: [...gameRows, [account, cookie, pay], [['因缘精灵', '/因缘精灵帮助']]],
+  hub: [
+    ...gameRows,
+    [account, cookie, pay],
+    [
+      ['因缘精灵', '/因缘精灵帮助'],
+      ['便签', '/米哈游便签'],
+      ['签到', '/全部签到']
+    ]
+  ],
   gs: [
     [
       ['日历', '/原神日历'],

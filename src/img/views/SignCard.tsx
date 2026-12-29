@@ -1,13 +1,30 @@
 import React from 'react';
-import { RecordFrame } from './RecordFrame.js';
+import { Metrics, RecordFrame } from './RecordFrame.js';
 import { CHARACTER_ICONS, GAME_ICONS } from '@src/assets/img/index.js';
 import type { SignRoleResult } from '@src/model/mihoyo/sign';
 
-type SignData = { game: 'gs' | 'sr' | 'bh3' | 'mhy'; games: Array<{ id: string; name: string; roles: SignRoleResult[] }> };
+type SignData = { game: 'gs' | 'sr' | 'bh3' | 'mhy'; games: Array<{ id: string; unavailable?: boolean; name: string; roles: SignRoleResult[] }> };
 export default function SignCard({ data }: { data: SignData }) {
+  const all = data.games.flatMap(g => g.roles);
+
   return (
-    <RecordFrame game={data.game} title='游戏签到'>
-      {data.games.map(({ id, name, roles }) => (
+    <RecordFrame
+      game={data.game}
+      title='游戏签到'
+      caption={data.game === 'mhy' ? '今日签到 · 按游戏角色统计' : undefined}
+      overview={
+        data.game === 'mhy' ? (
+          <Metrics
+            items={[
+              ['本次成功', all.filter(r => r.signed && !r.alreadySigned).length],
+              ['今日已签过', all.filter(r => r.alreadySigned).length],
+              ['未成功', all.filter(r => !r.signed).length]
+            ]}
+          />
+        ) : undefined
+      }
+    >
+      {data.games.map(({ id, name, roles, unavailable }) => (
         <section key={id} style={{ marginBottom: 22 }}>
           <h2>
             <img src={id === 'gs' ? CHARACTER_ICONS.paimon : id === 'sr' ? CHARACTER_ICONS.march7 : GAME_ICONS.bh3} width={44} style={{ borderRadius: 12 }} />
@@ -42,7 +59,7 @@ export default function SignCard({ data }: { data: SignData }) {
                 </div>
               ))
             ) : (
-              <small>未绑定{name}角色</small>
+              <small>{unavailable ? '角色列表获取失败，未执行签到' : '未绑定' + name + '角色'}</small>
             )}
           </div>
         </section>
