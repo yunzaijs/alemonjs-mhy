@@ -1,7 +1,8 @@
 import { closeRenderer } from './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTestApp, createTestEvents } from 'alemonjs/testing';
+import { createTestEvents } from 'alemonjs/testing';
+import { createTestApp } from './card-app.mjs';
 import { picture } from 'jsxp';
 import plugin, { resolveGame, bindUserCookie, resolveSignGameKey } from '../lib/index.js';
 import { archive, wikiLines, matchArmors } from '../lib/model/mihoyo/bh3Archive.js';

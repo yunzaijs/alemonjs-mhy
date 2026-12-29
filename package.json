@@ -29,7 +29,7 @@
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
   "dependencies": {
-    "@alemonjs/db": "^0.0.23",
+    "@alemonjs/db": "^0.0.21",
     "yauzl": "^2.10.0",
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
@@ -38,7 +38,7 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
-    "@alemonjs/qq-bot": "^2.1.44",
+    "@alemonjs/qq-bot": "^2.1.54",
     "@eslint/js": "^9.14.0",
     "@types/koa-bodyparser": "^4.3.13",
     "@types/koa-router": "^7.4.10",
@@ -46,7 +46,7 @@
     "@types/uuid": "^10.0.0",
     "@types/yauzl": "^2.9.1",
     "@types/ws": "8.18.1",
-    "alemonjs": "^2.1.119",
+    "alemonjs": "^2.1.140",
     "alemonjs-mhy": "^1.0.0-rc.3",
     "cssnano": "^7.0.6",
     "eslint": "^9.14.0",

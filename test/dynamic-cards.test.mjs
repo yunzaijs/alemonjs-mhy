@@ -2,7 +2,8 @@ import { closeRenderer } from './close-renderer.mjs';
 import { uidEval } from './uid-store.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTestApp, createTestEvents } from 'alemonjs/testing';
+import { createTestEvents } from 'alemonjs/testing';
+import { createTestApp, connectQQ } from './card-app.mjs';
 import React from 'react';
 import { RecordFrame, Portrait } from '../lib/img/views/RecordFrame.js';
 import { picture, renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -424,14 +425,34 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.ok(empty.equals(await render('data:image/png;base64,AAAA')));
       assert.ok(!empty.equals(await render(await QRCode.toDataURL('valid'))));
     });
-    const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
+    const sent = [];
     let fail = false;
     let duringUpload;
+    await connectQQ(
+      app,
+      async () => (fail ? {} : { file_info: 'fixture-file' }),
+      async (_, body) => {
+        sent.push(body);
+        return { id: 'fixture-reply' };
+      }
+    );
     app.actions.on('media.resource.upload', ({ payload }) => {
       assert.equal(payload.params.usage, 'message');
       duringUpload?.();
-
-      return [fail ? createResult(ResultCode.Fail, 'fixture', null) : createResult(ResultCode.Ok, 'fixture', { reference: 'fixture-file' })];
+      const resource = {
+        kind: 'media-resource',
+        type: 'image',
+        id: 'fixture-file',
+        reference: 'fixture-file',
+        owner: { platform: 'qq-bot', botId: payload.target.BotId ?? payload.BotId ?? 'test-bot' },
+        usage: 'message',
+        target: payload.target
+      };
+      return [createResult(ResultCode.Ok, 'fixture', resource)];
+    });
+    app.actions.on('media.resource.resolve', ({ payload }) => {
+      assert.equal(payload.params.usage, 'message');
+      return [createResult(ResultCode.Ok, 'fixture', payload.params.image)];
     });
     const lock = keys.qrLoginLock('test-user');
 
@@ -449,22 +470,13 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       fail = failed;
       await app.clock.advance(1200);
       const result = await app.dispatch(events[mode]({ text: command, platform: 'qq-bot' }));
-      const sends = result.actions.filter(a => a.name === 'message.send');
-
-      assert.equal(sends.length, 1);
-      const sent = [];
-      const record = (_, body) => {
-        sent.push(body);
-
-        return Promise.resolve({ id: 'fixture-reply' });
-      };
-
-      await handleFrameworkAction({ groupOpenMessages: record, usersOpenMessages: record }, sends[0].request, 'test-bot');
-      assert.equal(sent.length, 1);
+      assert.deepEqual(result.errors, []);
+      assert.equal(sent.length, 1, command);
       assert.equal(sent[0].msg_type, type, command);
       assert.equal(sent[0].markdown, undefined);
       assert.equal(sent[0].keyboard.content.rows[0].buttons[0].action.data, button, command);
       assert.ok(!JSON.stringify(sent).includes('authkey='));
+      sent.length = 0;
     }
     assert.equal(store.has(lock), false);
     await t.test('旧扫码按钮不能取消新会话，上传途中切换会话不发送旧二维码', async () => {

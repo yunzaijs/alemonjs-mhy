@@ -1,68 +1,30 @@
+import { createResult, ResultCode } from 'alemonjs';
 import { closeRenderer } from './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { createResult, ResultCode } from 'alemonjs';
-import { readFileSync } from 'node:fs';
 import { assertCardRoute, assertExternalRoute } from './card-routes.mjs';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createTestApp, createTestEvents } from 'alemonjs/testing';
+import { pages, documentedCommands, helpExamples, miaoReferences } from './help-examples.mjs';
+import { createTestEvents } from 'alemonjs/testing';
+import { createTestApp, connectQQ } from './card-app.mjs';
 import { picture, renderComponentIsHtmlToBuffer } from 'jsxp';
 import plugin from '../lib/index.js';
-import Help from '../lib/img/views/MihoyoHelp.js';
-import CookieHelp from '../lib/img/views/CkHelpCard.js';
-import { ServiceGuide } from '../lib/img/views/ServiceHelp.js';
-
-const pages = [
-  ['/米哈游帮助', Help, { data: { game: 'hub' } }],
-  ['/原神帮助', Help, { data: { game: 'gs' } }],
-  ['/原神完整帮助', Help, { data: { game: 'gs', full: true } }],
-  ['/星铁帮助', Help, { data: { game: 'sr' } }],
-  ['/绝区零帮助', Help, { data: { game: 'zzz' } }],
-  ['/星布帮助', Help, { data: { game: 'hyg' } }],
-  ['/崩三帮助', Help, { data: { game: 'bh3' } }],
-  ['/崩坏2帮助', Help, { data: { game: 'bh2' } }],
-  ['/因缘精灵帮助', Help, { data: { game: 'hna' } }],
-  ['/米游社帮助', Help, { data: { game: 'mhy' } }],
-  ['/米游社ck帮助', CookieHelp, {}],
-  ['/米游社充值记录帮助', ServiceGuide, { kind: 'pay' }]
-];
-
-const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
-function exampleCommand(entry) {
-  return entry
-    .trim()
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replace(/ (?:<UID>|UID)$/, ' 100000001')
-    .replace('<序号>', '2')
-    .replace('<CDK>', 'DEMO123')
-    .replace('编号或名称', '1');
-}
 test('文档中的指令与实际注册路由一致，Miao 专属入口不被 Mhy 拦截', () => {
-  const external = new Set(['/星布喵喵帮助', '/原神面板', '/星铁面板', '/喵喵帮助']);
-  for (const command of [...external, '/原神刷圣遗物', '/原神成就标记', '/原神生日查询 胡桃', '/原神材料反查 摩拉', '/星铁敌人图鉴', '/星铁抽卡记录'])
+  for (const command of [...miaoReferences, '/原神刷圣遗物', '/原神成就标记', '/原神生日查询 胡桃', '/原神材料反查 摩拉', '/星铁敌人图鉴', '/星铁抽卡记录'])
     assertExternalRoute(command);
   for (const file of ['README_COMMAND.md', 'README.md']) {
-    const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-    const commands = new Set(Array.from(source.matchAll(/\x60(\/[^\x60\n]+)\x60/g), m => exampleCommand(m[1])));
+    const commands = documentedCommands(new URL('../' + file, import.meta.url));
     assert.ok(commands.size > 0, file + ' 没有读到指令');
-    for (const command of commands) if (!external.has(command)) assertCardRoute(command, file);
+    for (const command of commands) if (!miaoReferences.has(command)) assertCardRoute(command, file);
   }
 });
 
 test('帮助图展示的指令示例能唯一匹配已注册路由', () => {
-  for (const [page, component, props] of pages) {
-    const markup = renderToStaticMarkup(createElement(component, props));
-    const entries = [...markup.matchAll(/>(\/[^\s<][^<]*)</g)];
-    assert.ok(entries.length > 0, page + ' 未找到指令');
-    for (const [, entry] of entries) {
-      const command = exampleCommand(entry);
-      assertCardRoute(command, page);
-    }
+  for (const { page, commands } of helpExamples()) {
+    assert.ok(commands.length > 0, page + ' 未找到指令');
+    for (const command of commands) assertCardRoute(command, page);
   }
 });
 test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
@@ -75,15 +37,20 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
     await app.mount(plugin, {}, 'alemonjs-mhy');
     const uploads = [];
     const requests = [];
-    app.actions.on('media.resource.upload', ({ payload }) => {
-      const { source, usage } = payload.params;
-      uploads.push({ usage, hash: digest(Buffer.from(source.data, 'base64')), scope: payload.target.scope });
-      return [createResult(ResultCode.Ok, 'fixture', { reference: 'fixture-image' })];
-    });
-    const collect = async (target, body) => {
-      requests.push({ target, body });
-      return { id: 'fixture-reply' };
-    };
+    let fail = false;
+    let timeout = false;
+    await connectQQ(
+      app,
+      async (_, body) => {
+        uploads.push(digest(Buffer.from(body.file_data, 'base64')));
+        return fail ? {} : { file_info: 'fixture-image' };
+      },
+      async (_, body) => {
+        requests.push(body);
+        if (timeout) throw new Error('ETIMEDOUT');
+        return { id: 'fixture-reply' };
+      }
+    );
     for (const [text, component, props] of pages) {
       const expected = await renderComponentIsHtmlToBuffer(component, props);
       assert.ok(Buffer.isBuffer(expected), text);
@@ -146,14 +113,15 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
           await app.clock.advance(1100);
           const qq = await app.dispatch(events[mode]({ text, platform: 'qq-bot' }));
           assert.deepEqual(qq.errors, []);
-          const scope = mode === 'groupMessage' ? 'group' : 'c2c';
-          assert.deepEqual(uploads.splice(0), [{ usage: 'message', hash, scope }]);
+          assert.deepEqual(uploads.splice(0), [hash]);
           const sends = qq.actions.filter(a => a.name === 'message.send');
           assert.equal(sends.length, 1);
-          const request = sends[0].request;
-          await handleFrameworkAction({ groupOpenMessages: collect, usersOpenMessages: collect }, request, 'test-bot');
+          assert.deepEqual(
+            sends[0].request.payload.params.format.map(item => item.type),
+            ['Image', 'BT.group']
+          );
           assert.equal(requests.length, 1);
-          const { body } = requests.shift();
+          const body = requests.shift();
           assert.ok(body.msg_id);
           assert.equal(body.msg_type, 7);
           assert.equal(body.media.file_info, 'fixture-image');
@@ -166,17 +134,73 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
       }
     }
     await t.test('QQ 图片上传失败保留文字和原生按钮', async () => {
-      app.actions.on('media.resource.upload', () => [createResult(ResultCode.Fail, 'fixture', null)]);
+      fail = true;
       await app.clock.advance(1100);
       const qq = await app.dispatch(events.groupMessage({ text: '/米哈游帮助', platform: 'qq-bot' }));
-      const sends = qq.actions.filter(a => a.name === 'message.send');
-      assert.equal(sends.length, 1);
-      await handleFrameworkAction({ groupOpenMessages: collect }, sends[0].request, 'test-bot');
-      const { body } = requests.shift();
+      assert.deepEqual(qq.errors, []);
+      assert.equal(requests.length, 1);
+      const body = requests.shift();
       assert.equal(body.msg_type, 0);
       assert.match(body.content, /原神帮助/);
       assert.ok(body.keyboard.content.rows.length);
       assert.equal(body.markdown, undefined);
+    });
+    await t.test('QQ 发送超时不重发，不转换为 Markdown', async () => {
+      fail = false;
+      timeout = true;
+      await app.clock.advance(1100);
+      const qq = await app.dispatch(events.groupMessage({ text: '/米哈游帮助', platform: 'qq-bot' }));
+      assert.deepEqual(qq.errors, []);
+      assert.deepEqual(
+        requests.splice(0).map(body => body.msg_type),
+        [7]
+      );
+      timeout = false;
+    });
+    await t.test('QQ 明确拒绝图片键盘时自动转换为 Markdown 图片并保留按钮', async () => {
+      const attempts = [];
+      app.actions.on('media.resource.capabilities', () => [
+        createResult(ResultCode.Ok, 'fixture', {
+          combinations: { image: { buttonGroup: !attempts.length }, markdown: { buttonGroup: true } },
+          usages: { message: { available: true, upload: true }, markdown: { available: true, upload: true, scope: 'bot', compatibleWith: ['message'] } }
+        })
+      ]);
+      app.actions.on('media.resource.resolve', ({ payload }) => {
+        assert.equal(payload.params.usage, 'markdown');
+        return [
+          createResult(ResultCode.Ok, 'fixture', {
+            kind: 'media-resource',
+            type: 'image',
+            id: 'fixture-md',
+            reference: 'https://example.invalid/help.png',
+            usage: 'markdown',
+            owner: { platform: 'qq-bot', botId: payload.target.BotId ?? payload.BotId ?? 'test-bot' }
+          })
+        ];
+      });
+      app.actions.on('message.send', ({ payload }) => {
+        const nodes = payload.params.format;
+        attempts.push(nodes.map(node => node.type));
+        if (nodes[0].type === 'Image')
+          return [
+            {
+              ...createResult(ResultCode.Fail, 'fixture', null),
+              media: { stage: 'send', reason: 'MESSAGE_COMBINATION_UNSUPPORTED', rejectedBeforeDelivery: true, resources: [] }
+            }
+          ];
+        return [createResult(ResultCode.Ok, 'fixture', { id: 'fixture' })];
+      });
+      await app.clock.advance(1100);
+      const qq = await app.dispatch(events.privateMessage({ text: '/米哈游帮助', platform: 'qq-bot' }));
+      assert.deepEqual(qq.errors, []);
+      assert.deepEqual(attempts, [
+        ['Image', 'BT.group'],
+        ['Markdown', 'BT.group']
+      ]);
+      assert.equal(qq.actions.filter(a => a.name === 'media.resource.resolve').length, 1);
+      const [original, converted] = qq.actions.filter(a => a.name === 'message.send').map(a => a.request.payload.params.format);
+      assert.deepEqual(converted[1], original[1]);
+      assert.ok(converted[0].value.some(node => node.type === 'MD.image'));
     });
   } finally {
     await app.dispose();

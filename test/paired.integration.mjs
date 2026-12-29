@@ -1,13 +1,16 @@
 // 在两个仓库均构建后执行。将同一进程内的插件和宿主绑定到当前工作区。
+import { documentedCommands, helpExamples, miaoReferences } from './help-examples.mjs';
 import { closeRenderer } from './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { createTestApp, createTestEvents } from 'alemonjs/testing';
+import { createTestEvents } from 'alemonjs/testing';
+import { createTestApp, connectQQ } from './card-app.mjs';
 import { picture } from 'jsxp';
-import { createResult, ResultCode } from 'alemonjs';
 import mhy, { prepareMihoyoIcons, sendMihoyoCard } from '../lib/index.js';
 import official from '../lib/response/router.js';
 
@@ -120,6 +123,37 @@ test('个人查询与社区指令分别只有一个处理器', () => {
         const text = prefix + command;
         assert.deepEqual(matched(text), [owner], text);
       }
+});
+test('两项目文档与 Mhy 帮助图在联合挂载时保持指令归属', () => {
+  const routes = [official, community].flatMap((router, owner) => router.current[0].children.map(r => ({ owner, rule: r.regular })));
+  const check = (cmd, owner) =>
+    assert.deepEqual(
+      routes.filter(r => r.rule.test(cmd)).map(r => r.owner),
+      [owner],
+      cmd
+    );
+  for (const { page, commands } of helpExamples()) {
+    check(page, 0);
+    for (const cmd of commands) check(cmd, 0);
+  }
+  for (const file of ['README.md', 'README_COMMAND.md']) {
+    for (const cmd of documentedCommands(new URL('../' + file, import.meta.url))) check(cmd, miaoReferences.has(cmd) ? 1 : 0);
+  }
+  const references = new Set([
+    '/原神绑定uid 100000001',
+    '/星铁绑定uid 100000001',
+    '/米哈游帮助',
+    '/米游社帮助',
+    '/原神角色',
+    '/星铁角色列表',
+    '/绝区零日历',
+    '/原神深渊',
+    '/原神今日素材',
+    '/星布名片'
+  ]);
+  const commands = documentedCommands(new URL('../README.md', root));
+  assert.ok(commands.has('/喵喵帮助'));
+  for (const cmd of commands) check(cmd, references.has(cmd) ? 0 : 1);
 });
 test('星布个人记录、快照、群排行与撤回', async t => {
   const redis = globalThis.ioRedis,
@@ -240,24 +274,20 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
     if (!count) assert.equal(store.size, 0);
     if (count === 4) assert.ok(nodes[1].value.flatMap(row => row.value).some(b => b.options.data === '/原神抽卡记录'));
   }
-  const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
-  app.actions.on('media.resource.upload', () => [createResult(ResultCode.Ok, 'fixture', { reference: 'gacha-image' })]);
+  const bodies = [];
+  await connectQQ(
+    app,
+    async () => ({ file_info: 'gacha-image' }),
+    async (_, body) => {
+      bodies.push(body);
+      return { id: 'fixture' };
+    }
+  );
   await app.clock.advance(1500);
   const qq = await app.dispatch(events.privateMessage({ text: '/原神抽卡统计', platform: 'qq-bot' }));
   assert.deepEqual(qq.errors, []);
   const sends = qq.actions.filter(a => a.name === 'message.send');
   assert.equal(sends.length, 1);
-  const bodies = [];
-  await handleFrameworkAction(
-    {
-      usersOpenMessages: async (_, body) => {
-        bodies.push(body);
-        return { id: 'fixture' };
-      }
-    },
-    sends[0].request,
-    'test-bot'
-  );
   assert.equal(bodies.length, 1);
   assert.equal(bodies[0].msg_type, 7);
   assert.equal(bodies[0].media.file_info, 'gacha-image');
@@ -285,33 +315,135 @@ test('喵喵手册的正文、说明和跨插件按钮均只有一个归属', as
     assert.deepEqual(hits, [command === '/米哈游帮助' || command === '/米游社帮助' ? 0 : 1], command);
   }
 });
-test('QQ 私聊的喵喵分类、设置与星布帮助提供原生查询按钮', async t => {
+test('圣遗物副本由 Miao 分页，Mhy 只加载当页图标，断网仍可查看', async t => {
+  const { domains } = await import(new URL('model/miao/domains.js', root));
+  const app = createTestApp({ timeoutMs: 20000 });
+  const events = createTestEvents();
+  const previous = process.env.MIAO_WIKI_DIR;
+  const path = await mkdtemp(resolve(tmpdir(), 'miao-drop-'));
+  process.env.MIAO_WIKI_DIR = path;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.MIAO_WIKI_DIR;
+    else process.env.MIAO_WIKI_DIR = previous;
+    await rm(path, { recursive: true, force: true });
+    await app.dispose();
+  });
+  const image = await readFile(new URL('../src/assets/img/stickers/gs.webp', import.meta.url));
+  const entries = domains
+    .flatMap(d => d.sets)
+    .map((name, i) => ({ name, icon: 'https://act-upload.mihoyo.com/wiki-user-upload/' + basename(path) + '/' + i + '.webp' }));
+  await writeFile(resolve(path, 'sets-218.json'), JSON.stringify({ time: Date.now(), value: entries }));
+  const seen = new Set();
+  let offline = false;
+  t.mock.method(globalThis, 'fetch', async input => {
+    seen.add(String(input).split('?')[0]);
+    if (offline) throw Error('offline');
+    return new Response(image, { headers: { 'content-type': 'image/webp' } });
+  });
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  for (const [index, page] of [4, 4, 1].entries()) {
+    offline = index === 2;
+    await app.clock.advance(1500);
+    seen.clear();
+    const text = '/喵喵查看副本别名 第' + page + '页';
+    const result = await app.dispatch(events.groupMessage({ text }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const nodes = result.messages[0].nodes;
+    assert.deepEqual(
+      nodes.map(n => n.type),
+      ['Image', 'BT.group']
+    );
+    const buttons = nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
+    assert.deepEqual(
+      buttons.slice(0, 6),
+      domains.slice((page - 1) * 6, page * 6).map(d => '/喵喵刷副本 ' + d.name)
+    );
+    for (const cmd of buttons) {
+      assert.equal(community.current[0].children.filter(x => x.regular.test(cmd)).length, 1, cmd);
+      assert.equal(
+        official.current[0].children.some(x => x.regular.test(cmd)),
+        false,
+        cmd
+      );
+    }
+    if (page === 4) assert.ok(buttons.includes('/喵喵查看副本别名 第3页'));
+    if (index === 0) {
+      assert.deepEqual(seen, new Set(entries.slice(36, 48).map(x => x.icon)));
+    } else if (index === 1) assert.equal(seen.size, 0);
+    else assert.deepEqual(seen, new Set(entries.slice(0, 12).map(x => x.icon)));
+  }
+});
+
+test('未绑定时面板、备份、抽卡与提交排名统一交给 Mhy 的对应游戏账号入口', async t => {
   const { handleFrameworkAction } = await import(new URL('./framework-actions.js', import.meta.resolve('@alemonjs/qq-bot')));
+  const previous = globalThis.ioRedis;
+  globalThis.ioRedis = { get: async () => null };
+  const app = createTestApp({ timeoutMs: 20000 });
+  const events = createTestEvents();
+  t.after(async () => {
+    globalThis.ioRedis = previous;
+    await app.dispose();
+  });
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  for (const [base, name] of [
+    ['/原神', '胡桃'],
+    ['/星铁', '希儿']
+  ]) {
+    for (const suffix of ['面板', '备份面板', '抽卡记录', name + '提交排名', 'uid']) {
+      const group = suffix.endsWith('提交排名');
+      const text = base + suffix;
+      await app.clock.advance(1500);
+      const input = { text, platform: 'qq-bot' };
+      const result = await app.dispatch(group ? events.groupMessage(input) : events.privateMessage(input));
+      assert.deepEqual(result.errors, []);
+      const sends = result.actions.filter(a => a.name === 'message.send');
+      assert.equal(sends.length, 1, text);
+      const bodies = [];
+      const record = async (_, body) => {
+        bodies.push(body);
+        return { id: 'fixture' };
+      };
+      await handleFrameworkAction({ groupOpenMessages: record, usersOpenMessages: record }, sends[0].request, 'test-bot');
+      assert.equal(bodies.length, 1, text);
+      const [body] = bodies;
+      assert.equal(body.msg_type, 0, text);
+      assert.ok(body.content.includes(base + '绑定uid <UID>'), text + ' ' + body.content);
+      const commands = body.keyboard.content.rows.flatMap(row => row.buttons.map(b => b.action.data));
+      if (suffix !== 'uid') assert.deepEqual(commands, ['/米游社帮助', base + 'uid', group ? '/喵喵社区帮助' : '/喵喵面板帮助'], text);
+      for (const cmd of commands.concat(base + '绑定uid 100000001')) {
+        const hits = [official, community].flatMap((router, i) => router.current[0].children.filter(r => r.regular.test(cmd)).map(() => i));
+        assert.deepEqual(hits, [cmd.startsWith('/喵喵') ? 1 : 0], cmd);
+      }
+    }
+  }
+});
+
+test('QQ 私聊的喵喵分类、设置与星布帮助提供原生查询按钮', async t => {
   const app = createTestApp({ timeoutMs: 20000 }),
     events = createTestEvents();
   t.after(() => app.dispose());
   await app.mount(mhy, {}, 'alemonjs-mhy');
   await app.mount(miao, {}, 'alemonjs-miao');
-  app.actions.on('media.resource.upload', () => [createResult(ResultCode.Ok, 'fixture', { reference: 'guide-image' })]);
-  for (const text of ['/喵喵帮助', '/喵喵社区帮助', '/星布喵喵帮助', '/喵喵设置', '/喵喵排名设置', '/喵喵系统设置', '/喵喵版本']) {
+  const bodies = [];
+  await connectQQ(
+    app,
+    async () => ({ file_info: 'guide-image' }),
+    async (_, body) => {
+      bodies.push(body);
+      return { id: 'fixture' };
+    }
+  );
+  for (const text of ['/喵喵帮助', '/喵喵面板帮助', '/喵喵社区帮助', '/星布喵喵帮助', '/喵喵设置', '/喵喵排名设置', '/喵喵系统设置', '/喵喵版本']) {
     await app.clock.advance(1500);
     const result = await app.dispatch(events.privateMessage({ text, platform: 'qq-bot' }));
     assert.deepEqual(result.errors, []);
     const sends = result.actions.filter(a => a.name === 'message.send');
     assert.equal(sends.length, 1);
-    const bodies = [];
-    await handleFrameworkAction(
-      {
-        usersOpenMessages: async (_, body) => {
-          bodies.push(body);
-          return { id: 'fixture' };
-        }
-      },
-      sends[0].request,
-      'test-bot'
-    );
     assert.equal(bodies.length, 1);
-    const [body] = bodies;
+    const body = bodies.shift();
     assert.equal(body.msg_type, 7);
     assert.equal(body.media.file_info, 'guide-image');
     assert.equal(body.markdown, undefined);
@@ -325,6 +457,7 @@ test('QQ 私聊的喵喵分类、设置与星布帮助提供原生查询按钮',
       assert.doesNotMatch(command, /排名重置|排名开启|排名关闭|安装素材|提交排名/);
       assert.equal([official, community].flatMap(router => router.current[0].children).filter(r => r.regular.test(command)).length, 1, command);
     }
+    if (text === '/喵喵面板帮助') assert.deepEqual(groups, [['/原神面板', '/星铁面板', '/原神抽卡统计', '/米游社帮助', '/喵喵帮助']]);
     if (text === '/喵喵系统设置') assert.deepEqual(groups[0].slice(0, 2), ['/米游社帮助', '/米哈游帮助']);
     if (text === '/喵喵排名设置') assert.deepEqual(groups[0], ['/喵喵社区帮助', '/喵喵设置', '/喵喵管理帮助']);
     if (text === '/喵喵社区帮助') assert.ok(groups.flat().includes('/星布喵喵帮助'));
@@ -387,6 +520,10 @@ test('展示柜与装备按钮保留指定 UID，群榜查询不提交、不取�
       return null;
     },
     eval: async (...args) => {
+      if (args[0] === "local a=redis.call('hget',KEYS[1],'active'); if a then return redis.call('hget',KEYS[1],'pic'..a) end return false") {
+        reads.push(args[2]);
+        return null;
+      }
       writes.push(args);
       return 'saved';
     },

@@ -1,5 +1,5 @@
 import { games } from '@src/constants/gameDirectory';
-import { Format, ResultCode, useMedia, useMessage } from 'alemonjs';
+import { Format, ResultCode, useMedia, useMessage, type MediaResource } from 'alemonjs';
 import type { RecordGame } from '@src/model/mihoyo/types';
 
 export type CardButton = readonly [label: string, data: string];
@@ -28,46 +28,46 @@ export async function sendCard(
 ) {
   const [message] = useMessage(event);
   const value = await Promise.resolve(rendered).catch(() => false);
-  const image = Buffer.isBuffer(value) && value.length ? value : false;
+  const qq = event.Platform === 'qq-bot';
   const rows = actions.filter(row => row.length);
-  const buttons = rows.map((row, i) =>
-    row.map(([label, data], j) => {
-      const type = data.startsWith('https://') ? ('link' as const) : ('command' as const);
-
-      return { id: `card-${i}-${j}`, label, style: i === 0 ? 1 : 0, action: { type, data, autoSend: type === 'command' } };
-    })
-  );
-
-  // QQ 的 Format 富媒体分支会把按钮转为文字。通过消息图片资源和原生键盘一次发送。
-  const scope = event.Target?.scope ?? (event.SpaceId?.startsWith('GROUP:') ? 'group' : event.IsPrivate ? 'c2c' : undefined);
-
-  if (event.Platform === 'qq-bot' && (scope === 'group' || scope === 'c2c')) {
-    const [media] = useMedia(event);
-    const uploaded = Buffer.isBuffer(image) ? await media.upload({ type: 'image', usage: 'message', data: image.toString('base64') }).catch(() => null) : null;
-    const fileId = uploaded?.code === ResultCode.Ok ? uploaded.data?.reference : undefined;
-    const body = fileId ? { media: { fileId } } : { text: fallback };
-
-    if (beforeSend && !(await beforeSend())) return;
-    await message.send({ replyId: event.MessageId, content: { ...body, keyboard: { rows: buttons } } });
-
-    return;
-  }
-
-  const format = Format.create();
   const group = Format.createButtonGroup();
 
-  for (const row of buttons) {
+  rows.forEach((row, index) => {
     group.addRow();
-    for (const { label, style, action } of row) {
-      group.addButton(label, action.data, { type: action.type, autoEnter: action.autoSend, style: style ? 'blue' : 'gray', rawData: {} });
+    for (const [label, data] of row) {
+      const type = data.startsWith('https://') ? 'link' : 'command';
+
+      group.addButton(label, data, { type, autoEnter: type === 'command', style: index === 0 ? 'blue' : 'gray', rawData: {} });
     }
+  });
+
+  let image: Buffer | MediaResource | undefined = Buffer.isBuffer(value) && value.length ? value : undefined;
+
+  // 扫码卡片必须在上传完成后复核会话，避免发送已被替换的二维码。
+  if (qq && beforeSend && image) {
+    const [media] = useMedia(event);
+    const uploaded = await media.upload({ type: 'image', usage: 'message', data: image.toString('base64') }).catch(() => null);
+
+    image = uploaded?.code === ResultCode.Ok ? uploaded.data : undefined;
   }
-  if (Buffer.isBuffer(image)) {
-    format.addImage(image);
-  } else {
-    format.addText(fallback);
+
+  const send = async (format: Format) => {
+    if (rows.length) format.addButtonGroup(group);
+    if (beforeSend && !(await beforeSend())) return;
+
+    return message.send({ format, replyId: event.MessageId });
+  };
+
+  if (image) {
+    const results = await send(Format.create().addImage(image));
+    const result = results?.length === 1 ? results[0] : undefined;
+
+    // 仅在确定消息未投递时回退。超时或未知回执不得重复发送。
+    if (!qq || !result || result.code === ResultCode.Ok) return;
+    const media = result.media;
+    const rejected = media && 'rejectedBeforeDelivery' in media && media.rejectedBeforeDelivery === true;
+
+    if (media?.stage !== 'prepare' && !rejected && result.message !== '媒体上传失败') return;
   }
-  format.addButtonGroup(group);
-  if (beforeSend && !(await beforeSend())) return;
-  await message.send({ format });
+  await send(Format.create().addText(fallback));
 }
