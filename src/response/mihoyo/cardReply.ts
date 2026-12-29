@@ -1,3 +1,4 @@
+import { replyText } from '@src/model/replyText';
 import { buttonLayout } from './buttonLayout';
 import { games } from '@src/constants/gameDirectory';
 import { Format, ResultCode, useMedia, useMessage, type MediaResource } from 'alemonjs';
@@ -81,5 +82,5 @@ export async function sendCard(
 
     if (media?.stage !== 'prepare' && !rejected && result.message !== '媒体上传失败') return;
   }
-  await send(Format.create().addText(fallback));
+  await send(Format.create().addText(replyText(fallback) || '暂时没有可显示的内容。'));
 }

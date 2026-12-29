@@ -101,10 +101,10 @@ export async function sendHelp(event: CardEvent, page: HelpPage, image: Buffer |
   const rows = extra ? [...menus[page], extra] : menus[page];
   const fallback =
     page === 'pay'
-      ? '在米游社 App 打开客服页面，复制含 authkey 的链接，仅私聊发送给可信机器人，再发送 /米游社充值记录。安卓教程 https://b23.tv/K5qfLad'
+      ? '充值记录查询\n\n1. 在米游社 App 打开原神客服。\n2. 复制含 authkey 的完整链接。\n3. 仅私聊发给可信机器人。\n4. 导入成功后发送\n/米游社充值记录\n\n安卓教程\nhttps://b23.tv/K5qfLad'
       : page === 'cookie'
-        ? '请私聊发送 /米游社扫码登录，使用米游社 App 扫码确认，随后发送 /米游社检查ck。'
-        : '帮助图片暂时无法加载，可用以下指令或按钮继续。\n' + rows.map(row => row.map(([, cmd]) => cmd).join('  ')).join('\n');
+        ? '请在私聊中操作\n\n1. 发送登录指令\n/米游社扫码登录\n\n2. 用米游社 App 扫码确认。\n\n3. 查看登录状态\n/米哈游状态'
+        : '帮助图片暂时无法加载，可用以下指令或按钮继续。\n' + rows.map(row => row.map(([, cmd]) => cmd).join('\n')).join('\n\n');
 
   await sendCard(event, image, rows, fallback);
 }
@@ -119,7 +119,7 @@ export function sendGuide(event: CardEvent, game: GuideGame, master = false, pla
   const fallback = [
     page.title,
     page.description,
-    ...page.groups.map(([title, ...items]) => title + '　' + items.map(([, cmd]) => cmd).join('  ')),
+    ...page.groups.map(([title, ...items]) => '\n【' + title + '】\n' + items.map(([, cmd]) => cmd).join('\n')),
     ...(game === 'bh3' ? ['/崩三伤害 人律 1200 300 50 80 150', '/崩三帮助文本'] : [])
   ].join('\n');
 

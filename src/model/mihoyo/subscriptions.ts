@@ -1,3 +1,4 @@
+import { replyText } from '../replyText';
 import { getIoRedis } from '@alemonjs/db';
 import { Format, MessageDirect, ResultCode } from 'alemonjs';
 import { mihoyoConstants } from '@src/constants/mihoyo';
@@ -134,7 +135,7 @@ export async function changeSubscription(job: Subscription, action: string, now 
 }
 
 export async function deliver(target: Destination, text: string) {
-  const results = await MessageDirect.create().sendToTarget({ target, format: Format.create().addText(text) });
+  const results = await MessageDirect.create().sendToTarget({ target, format: Format.create().addText(replyText(text)) });
 
   return results.some(r => r.code === ResultCode.Ok);
 }

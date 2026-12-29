@@ -2,6 +2,16 @@ import type { CardButton } from './cardReply';
 
 const shortNames = new Map(
   Object.entries({
+    舰长面板: '面板',
+    体力便笺: '体力',
+    角色装备: '装备',
+    量子奇点: '量子',
+    记忆战场: '战场',
+    往世乐土: '乐土',
+    乐土攻略: '攻略',
+    角色图鉴: '图鉴',
+    伤害估算: '伤害',
+    我的角色: '角色',
     星穹铁道: '星铁',
     崩坏3: '崩三',
     崩坏学园2: '崩二',
@@ -9,7 +19,6 @@ const shortNames = new Map(
     我的UID: 'UID',
     设为当前角色: '设为当前',
     代理人列表: '列表',
-    角色列表: '列表',
     幻想真境剧诗: '剧诗',
     账号中心: '账号',
     游戏导航: '导航',
@@ -42,10 +51,15 @@ function compact(label: string) {
 // 按原顺序分行。每行以六字为目标，最多八字，始终保留完整的指令和参数。
 export function buttonLayout(actions: CardButton[][]): CardButton[][] {
   const ends = new Set<number>();
+  const originals = new Map<string, string>();
   const items: CardButton[] = [];
 
   for (const row of actions) {
-    for (const [label, data] of row) items.push([compact(label), data]);
+    for (const [label, data] of row) {
+      if (!data.trim() || items.some(item => item[1] === data)) continue;
+      originals.set(data, label.trim());
+      items.push([compact(label), data]);
+    }
     ends.add(items.length);
   }
   if (items.length > 25) throw new RangeError('按钮超过 25 个，请分页发送');
@@ -61,7 +75,7 @@ export function buttonLayout(actions: CardButton[][]): CardButton[][] {
 
       for (let j = i; j < Math.min(i + 5, items.length); j++) {
         width += size[j];
-        const cost = best[left - 1][j + 1] + (6 - Math.min(width, 8)) ** 2 + Math.max(0, width - 8) * 200 + (ends.has(j + 1) ? 0 : 2);
+        const cost = best[left - 1][j + 1] + (6 - Math.min(width, 8)) ** 2 + Math.max(0, width - 8) * 200 + (ends.has(j + 1) ? 0 : 4);
 
         if (cost < best[left][i]) {
           best[left][i] = cost;
@@ -79,6 +93,31 @@ export function buttonLayout(actions: CardButton[][]): CardButton[][] {
     while (lengths.reduce((a, b) => a + b, 0) > 8) lengths[lengths.indexOf(Math.max(...lengths))]--;
     rows.push(items.slice(i, end).map(([label, data], j) => [Array.from(label).slice(0, lengths[j]).join(''), data]));
     i = end;
+  }
+
+  // 长角色名、相同前缀和压缩后的标签必须仍能指向不同操作。
+  const used = new Set<string>();
+
+  const suffixes = Array.from('①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕');
+  const labels = rows.flat().map(([label]) => label);
+
+  for (const row of rows) {
+    for (const [i, [label, data]] of row.entries()) {
+      let text = label;
+      const chars = Array.from(label);
+
+      const prefix = chars.slice(0, -1).join('');
+      const original = Array.from(originals.get(data)!);
+
+      if (labels.indexOf(label) !== labels.lastIndexOf(label) && original.length > chars.length) {
+        text = prefix + original[original.length - 1];
+      }
+      for (let n = 1; used.has(text); n++) {
+        text = prefix + suffixes[n];
+      }
+      used.add(text);
+      row[i] = [text, data];
+    }
   }
 
   return rows;
