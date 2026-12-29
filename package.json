@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.18",
+  "version": "0.0.19",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -58,5 +58,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "6a508cf5079b57029db0e023d8cecf0b0919cb2f"
+  "gitHead": "c97e1854053cd17534b2d20db795ae0b965020bf"
 }
