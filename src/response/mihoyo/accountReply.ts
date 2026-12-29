@@ -5,7 +5,7 @@ export function accountReply(event: CardEvent, content: string) {
     ? [
         [
           ['扫码登录', '/米游社扫码登录'],
-          ['检查登录', '/米游社检查ck'],
+          ['账号状态', '/米哈游状态'],
           ['账号中心', '/米游社帮助']
         ]
       ]

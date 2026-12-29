@@ -2,8 +2,9 @@
  * 通用查询服务
  * 根据用户 ID 获取 Cookie + UID，发起米游社 API 请求
  */
+import { renewSession } from './sessionMaintenance';
 import { mihoyoConstants } from '@src/constants/mihoyo';
-import { getUserCookie, getUserMainUid, getUserUids } from './account';
+import { expiredLogin, getUserCookie, getUserMainUid, getUserUids } from './account';
 import { type MysApiResponse, mysApiFetch } from './mysApi';
 import type { RecordGame } from './types';
 
@@ -81,7 +82,7 @@ export const queryMihoyoApi = async (params: {
   }
 
   // 3. 请求 API
-  const res = await mysApiFetch({
+  const request = {
     uid,
     cookie: cookieData.ck,
     userId,
@@ -91,7 +92,18 @@ export const queryMihoyoApi = async (params: {
     query: game === 'bh3' && cookieData.bh3Servers?.[uid] ? { ...query, server: cookieData.bh3Servers[uid] } : query,
     body,
     cached: cached ?? true
-  });
+  };
+  let res = await mysApiFetch(request);
+
+  if (expiredLogin(res?.retcode)) {
+    const renewed = await renewSession(userId, cookieData);
+
+    if (!renewed) return { success: false, uid, message: '登录已失效，请私聊发送 /米游社扫码登录。' };
+    if (!renewed.uids[game]?.includes(uid) || (!requested && (await getUserMainUid(userId, game)) !== uid))
+      return { success: false, message: '当前角色已变化，请私聊发送 /米哈游状态。' };
+    res = await mysApiFetch({ ...request, cookie: renewed.ck, sessionId: renewed.sessionId, cached: false });
+    if (expiredLogin(res?.retcode)) return { success: false, uid, message: '登录仍不可用，请私聊发送 /米游社扫码登录。' };
+  }
 
   if (!res) {
     return {

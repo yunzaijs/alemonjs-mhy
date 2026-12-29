@@ -526,7 +526,10 @@ test('QQ 私聊的喵喵分类、设置与星布帮助提供原生查询按钮',
       ]);
     for (const { buttons } of body.keyboard.content.rows) {
       const widths = buttons.map(b => Array.from(b.render_data.label).length);
-      assert.ok(widths.every(width => width >= 1 && width <= 4), text);
+      assert.ok(
+        widths.every(width => width >= 1 && width <= 4),
+        text
+      );
       assert.ok(widths.reduce((a, b) => a + b, 0) <= 8, text);
     }
     for (const command of groups.flat()) {
@@ -666,7 +669,10 @@ test('展示柜与装备按钮保留指定 UID，群榜查询不提交、不取�
     assert.ok((await check(detail)).includes(art));
     assert.ok((await check(art)).includes(list));
   }
-  assert.equal(profiles.length, 7);
+  // 每个游戏的名单、详情、装备在同一个刷新周期中复用一次展示柜查询。
+  assert.equal(profiles.length, 3);
+  assert.match(profiles[1], /\/uid\//);
+  assert.match(profiles[2], /\/sr_info\//);
   for (const path of profiles.slice(1)) assert.match(path, /100000009$/);
   assert.deepEqual(writes, []);
   assert.ok(!reads.some(k => k.includes(':uid:user:')));

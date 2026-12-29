@@ -7,12 +7,12 @@ import { randomUUID } from 'node:crypto';
 import { getIoRedis } from '@alemonjs/db';
 import { mihoyoKeys } from '../keys';
 import { buildCookieString, extractGameUids, parseCookieFields } from './cookie';
-import { fetchGameRoles, fetchUserFullInfo, mysApiFetch } from './mysApi';
+import { type GameRoleInfo, fetchGameRoles, fetchUserFullInfo, mysApiFetch } from './mysApi';
 import type { AccountGame, AccountUids, RecordGame } from './types';
 
 // ─── 常量 ────────────────────────────────────────────
 
-const COOKIE_EXPIRY_SECONDS = 86400 * 30; // 30 天
+export const COOKIE_EXPIRY_SECONDS = 86400 * 30; // 30 天
 const UID_EXPIRY_SECONDS = 86400 * 90; // 90 天
 
 // ─── UID 管理 ────────────────────────────────────────
@@ -108,6 +108,7 @@ export function switchUserUid(userId: string, game: AccountGame, uid: string) {
 /** 存储在 Redis 中的 cookie 数据 */
 export interface StoredCookieData {
   sessionId?: string;
+  qrDevice?: string;
   bh3Servers?: Record<string, string>;
   ck: string;
   ltuid: string;
@@ -149,6 +150,15 @@ export const deleteUserCookie = async (userId: string): Promise<boolean> => {
 
   return (await redis.del(key)) > 0;
 };
+
+export const expiredLogin = (code?: number) => code !== undefined && [-100, -10001, 10001, 10103].includes(code);
+
+export function sessionRoles(roles: GameRoleInfo[]) {
+  return {
+    uids: extractGameUids(roles),
+    bh3Servers: Object.fromEntries(roles.filter(role => role.game_biz === 'bh3_cn' && role.region).map(role => [role.game_uid, role.region]))
+  };
+}
 
 export interface CookieCheck {
   game: AccountGame;
@@ -205,7 +215,7 @@ export async function checkCurrentRoles(userId: string) {
         ? '正常'
         : code === undefined
           ? '请求失败'
-          : [-100, -10001, 10001].includes(code)
+          : expiredLogin(code)
             ? '登录已失效，请重新登录'
             : code === 10101
               ? '查询次数已用完'
@@ -238,7 +248,7 @@ export interface BindCookieResult {
 /**
  * 绑定 Cookie：解析 → 验证 → 获取角色 → 存储
  */
-export const bindUserCookie = async (userId: string, rawCookie: string): Promise<BindCookieResult> => {
+export const bindUserCookie = async (userId: string, rawCookie: string, qrDevice?: string): Promise<BindCookieResult> => {
   // 1. 解析 cookie 字段
   const fields = parseCookieFields(rawCookie);
   const cookieResult = buildCookieString(fields);
@@ -284,16 +294,17 @@ export const bindUserCookie = async (userId: string, rawCookie: string): Promise
   }
 
   // 4. 提取各游戏 UID
-  const gameUids = extractGameUids(roleResult.roles);
+  const { uids: gameUids, bh3Servers } = sessionRoles(roleResult.roles);
 
   // 5. 存储 cookie 数据
   const storeData: StoredCookieData = {
     sessionId: randomUUID(),
+    ...(qrDevice ? { qrDevice } : {}),
     ck: cookieResult.ck,
     ltuid: finalLtuid,
     isV2: cookieResult.isV2,
     uids: gameUids,
-    bh3Servers: Object.fromEntries(roleResult.roles.filter(role => role.game_biz === 'bh3_cn' && role.region).map(role => [role.game_uid, role.region]))
+    bh3Servers
   };
 
   await saveUserCookie(userId, storeData);

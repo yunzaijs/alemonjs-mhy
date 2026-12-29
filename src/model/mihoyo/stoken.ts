@@ -23,6 +23,7 @@ const VALID_GAME_BIZ = ['hyg_cn', 'bh3_cn', 'bh2_cn', 'hk4e_cn', 'hk4e_global', 
 // ─── 存储类型 ────────────────────────────────────────
 
 export interface StokenData {
+  device?: string;
   stuid: string;
   stoken: string;
   ltoken: string;

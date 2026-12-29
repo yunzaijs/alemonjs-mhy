@@ -10,6 +10,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { existsSync } from 'node:fs';
 import Redis from 'ioredis';
 import { addUserUid, removeUserUid, switchUserUid, getUserUids, removeSelectedUid } from '../lib/model/mihoyo/account.js';
+import { renewSession } from '../lib/model/mihoyo/sessionMaintenance.js';
+import { queryMihoyoApi } from '../lib/model/mihoyo/query.js';
 import { mihoyoKeys } from '../lib/model/keys.js';
 
 test('两个独立 Redis 连接竞争写入同一账号', async t => {
@@ -110,4 +112,64 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
   assert.match((await late).message, /变化/);
   assert.equal(await clients[0].get(auth), 'second');
   assert.equal((await readPayLog('payer')).uid, '200000002');
+
+  await t.test('过期只换票一次，保留主 UID 和 Stoken 有效期，并阻止失效请求覆盖新会话', async child => {
+    const db = clients[0];
+    globalThis.ioRedis = db;
+    const userId = 'renew',
+      uid = '100000001',
+      ck = mihoyoKeys.cookieByUser(userId),
+      st = mihoyoKeys.stokenByUser(userId);
+    const old = { ck: 'old', ltuid: '123', sessionId: 'session1', qrDevice: 'device', uids: { gs: [uid] } };
+    const token = { userId, stuid: '123', stoken: 'ST', mid: 'fixture', device: 'device', ltoken: 'old' };
+    await db.set(ck, JSON.stringify(old), 'EX', 100);
+    await db.set(st, JSON.stringify(token), 'EX', 500);
+    await db.set(mihoyoKeys.uidByUserAndGame(userId, 'gs'), JSON.stringify([uid, '100000002']));
+    await db.set(mihoyoKeys.deviceFp(uid), 'fixture');
+    let exchanges = 0,
+      requests = 0,
+      replace = false,
+      code = -100;
+    child.mock.method(globalThis, 'fetch', async (input, opts) => {
+      const path = new URL(input).pathname;
+      if (path.endsWith('/exchange')) {
+        exchanges++;
+        const type = JSON.parse(opts.body).dst_token_type;
+        return Response.json({ retcode: 0, data: { token: { token: type === 2 ? 'v2_NEW_LT' : 'v2_NEW_CT' } } });
+      }
+      if (path.includes('getUserGameRolesByCookie')) {
+        if (replace) await db.set(ck, 'new login');
+        return Response.json({ retcode: 0, data: { list: [{ game_uid: uid, game_biz: 'hk4e_cn', region: 'cn_gf01' }] } });
+      }
+      if (path.endsWith('/getFp')) return Response.json({ retcode: 0, data: { device_fp: 'fixture' } });
+      requests++;
+      return Response.json({ retcode: opts.headers.Cookie === 'old' ? code : 0, data: { ok: true } });
+    });
+    const runQuery = () => queryMihoyoApi({ userId, game: 'gs', api: 'index', cached: false });
+    code = 1034;
+    assert.equal((await runQuery()).success, false);
+    assert.equal(exchanges, 0);
+    requests = 0;
+    code = -100;
+    const result = await runQuery();
+    assert.equal(result.success, true, result.message);
+    assert.equal(exchanges, 2);
+    assert.equal(requests, 2);
+    assert.deepEqual(await getUserUids(userId, 'gs'), [uid, '100000002']);
+    assert.ok((await db.ttl(st)) > 0 && (await db.ttl(st)) <= 500);
+    assert.equal(JSON.parse(await db.get(st)).ltoken, 'v2_NEW_LT');
+    assert.notEqual(JSON.parse(await db.get(ck)).sessionId, old.sessionId);
+    const changed = { ...old, sessionId: 'session2' };
+    await db.set(ck, JSON.stringify(changed));
+    await db.set(st, JSON.stringify({ ...token, stuid: '456' }));
+    assert.equal(await renewSession(userId, changed), undefined);
+    assert.equal(exchanges, 2);
+    await db.set(st, JSON.stringify(token));
+    replace = true;
+    const jobs = await Promise.all([renewSession(userId, changed), renewSession(userId, changed)]);
+    assert.deepEqual(jobs, [undefined, undefined]);
+    assert.equal(exchanges, 4);
+    assert.equal(await db.get(ck), 'new login');
+    assert.equal(JSON.parse(await db.get(st)).ltoken, 'old');
+  });
 });

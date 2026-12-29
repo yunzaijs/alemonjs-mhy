@@ -68,7 +68,7 @@ export const accountRouteRules = {
   bindCk: /^\/米游社绑定c(oo)?k(ie)?$/i,
   myCk: /^\/米游社(我的|删除|解绑)c(oo)?k(ie)?$/i,
   ckHelp: /^\/米游社(ck|cookie)(帮助|说明|教程)$/i,
-  ckCheck: /^\/米游社(检查|验证|测试)c(oo)?k(ie)?$/i,
+  ckCheck: /^\/(?:米哈游状态|米游社状态|米游社(?:检查|验证|测试)c(?:oo)?k(?:ie)?)$/i,
   bindStoken: /^\/米游社(绑定)?stoken$/i,
   myStoken: /^\/米游社我的stoken$/i,
   delStoken: /^\/米游社删除(我的)?stoken$/i,

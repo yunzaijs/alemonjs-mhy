@@ -92,10 +92,11 @@ export async function pollLogin(userId: string, expected?: QrSession) {
 
     if (!('cookie' in tokens)) return { status: 'error', message: tokens.message } as const;
     if ((await getQrSession(userId))?.device !== session.device) return { status: 'expired' } as const;
-    const bound = await bindUserCookie(userId, tokens.cookie);
+    const bound = await bindUserCookie(userId, tokens.cookie, session.device);
 
     if (!bound.success) return { status: 'error', message: bound.message } as const;
     await saveUserStoken(userId, {
+      device: session.device,
       stuid: tokens.stuid,
       stoken: tokens.stoken,
       ltoken: tokens.ltoken,

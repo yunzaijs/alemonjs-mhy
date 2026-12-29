@@ -459,10 +459,12 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         store.set(cookieKey, JSON.stringify({ ck: 'fixture', uids: { hyg: ['112233'] } }));
         store.set(hygKey, '["112233"]');
         const start = urls.length;
-        await dispatch('/米游社检查ck');
+        await dispatch('/米哈游状态');
         assert.equal(urls.length, start);
-        const message = await dispatch('/米游社检查ck', true);
+        const message = await dispatch('/米哈游状态', true);
         const text = JSON.stringify(message.nodes);
+        assert.match(text, /米哈游账号状态.*Cookie.*Stoken/);
+        assert.doesNotMatch(text, /sessionId|qrDevice|fixture/);
         assert.match(text, /原神.*星穹铁道.*绝区零.*崩坏3.*崩坏学园2 · 未选择角色.*星布谷地 · 112233 · 正常/);
         assert.equal(urls.length, start + 1);
         assert.ok(urls.at(-1).pathname.endsWith('/hyg/role/basicInfo'));
