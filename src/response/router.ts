@@ -1,5 +1,6 @@
 import {
   communityNews,
+  subscriptionCommand,
   planetCommand,
   bh3RouteRules,
   bh2Command,
@@ -17,6 +18,7 @@ export default defineRouter([
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'],
     handler: lazy(() => import('@src/response/mw')),
     children: [
+      { regular: subscriptionCommand, handler: lazy(() => import('@src/response/mihoyo/subscriptions')) },
       { regular: planetCommand, handler: lazy(() => import('@src/response/mihoyo/planet')) },
       {
         regular: communityNews,

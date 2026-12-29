@@ -4,6 +4,7 @@ import { UI_ICONS, SR_ICONS } from '@src/assets/img/index.js';
 
 export interface GsAbyssData {
   game: 'gs';
+  selectedFloor?: number;
   uid: string;
   schedule_id: number;
   start_time: string;
@@ -57,7 +58,13 @@ export interface SrAbyssData {
 }
 
 export function highFloors(d: GsAbyssData) {
-  return (d.floors ?? []).filter(f => f.index >= 9).map(f => ({ floor: f, battles: f.levels?.filter(l => l.battles?.length).at(-1) }));
+  return (d.floors ?? [])
+    .filter(f => (d.selectedFloor ? f.index === d.selectedFloor : f.index >= 9))
+    .map(f => {
+      const rooms = (f.levels ?? []).filter(l => l.battles?.length);
+
+      return { floor: f, battles: rooms.at(-1), rooms: d.selectedFloor ? rooms : rooms.slice(-1) };
+    });
 }
 export type SpiralAbyssData = GsAbyssData | SrAbyssData;
 
@@ -119,9 +126,10 @@ export default function SpiralAbyssCard({ data: d }: SpiralAbyssCardProps) {
                 最高单次伤害<b className='accent'>{d.damage_rank[0].value.toLocaleString()}</b>
               </div>
             )}
-            <h2>高层记录</h2>
+            <h2>{d.selectedFloor ? '第 ' + d.selectedFloor + ' 层 · 分间战绩' : '高层记录'}</h2>
+            {d.selectedFloor && !highFloors(d).length && <Empty>该期没有此层挑战记录</Empty>}
             <GridRows>
-              {highFloors(d).map(({ floor: f, battles }) => {
+              {highFloors(d).map(({ floor: f, rooms }) => {
                 return (
                   <div key={f.index} className='box'>
                     <div className='split'>
@@ -139,9 +147,12 @@ export default function SpiralAbyssCard({ data: d }: SpiralAbyssCardProps) {
                         ))}
                       </div>
                     )}
-                    {battles?.battles.map(b => (
-                      <Squad key={b.index} label={battles.index + '间' + (b.index === 1 ? '上半' : '下半')} team={b.avatars} />
-                    ))}
+                    {d.selectedFloor && !rooms.length && <small>暂无分间阵容</small>}
+                    {rooms.flatMap(battles =>
+                      battles.battles.map(b => (
+                        <Squad key={battles.index + '-' + b.index} label={battles.index + '间' + (b.index === 1 ? '上半' : '下半')} team={b.avatars} />
+                      ))
+                    )}
                   </div>
                 );
               })}

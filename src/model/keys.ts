@@ -4,6 +4,8 @@
 const mihoyoKeyPrefix = 'data:alemonjs-mhy';
 
 export const mihoyoKeys = {
+  reminders: mihoyoKeyPrefix + ':reminders',
+  archiveQueue: mihoyoKeyPrefix + ':ledger:queue',
   bh2CookieByUser: (userId: string) => `${mihoyoKeyPrefix}:bh2:cookie:user:${userId}`,
   cookieByUser: (userId: string | number) => `${mihoyoKeyPrefix}:cookie:user:${userId}`,
   stokenByUser: (userId: string | number) => `${mihoyoKeyPrefix}:stoken:user:${userId}`,

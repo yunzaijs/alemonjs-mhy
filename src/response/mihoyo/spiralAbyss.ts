@@ -1,3 +1,4 @@
+import { abyssFloor } from '@src/model/mihoyo/battle';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { resolveGame } from '@src/model/mw';
 import { paginate } from '@src/img/views/shared.js';
@@ -49,7 +50,8 @@ export default async (e: EventsEnum) => {
   if (!result.success)
     return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${fiction ? '虚构叙事' : ABYSS_NAMES[game]}] ${result.message}`);
 
-  const cardData = { ...result.data, game, fiction, previous: isLast, uid: result.uid ?? '' } as SpiralAbyssData;
+  const selectedFloor = game === 'gs' ? abyssFloor(text) : undefined;
+  const cardData = { ...result.data, selectedFloor, game, fiction, previous: isLast, uid: result.uid ?? '' } as SpiralAbyssData;
   const cmd = gamePrefix[game] + (fiction ? '虚构叙事' : '深渊');
   const page = cardData.game === 'sr' ? paginate(cardData.all_floor_detail ?? [], text, 4) : undefined;
 
@@ -61,13 +63,20 @@ export default async (e: EventsEnum) => {
     );
   } else {
     await prepareIcons(
-      highFloors(cardData).flatMap(({ battles }) => battles?.battles.flatMap(b => b.avatars ?? []) ?? []),
+      highFloors(cardData).flatMap(({ rooms }) => rooms.flatMap(r => r.battles.flatMap(b => b.avatars ?? []))),
       'gs'
     );
   }
+  const suffix = selectedFloor ? selectedFloor + '层' : '';
   const rows: CardButton[][] = [
+    game === 'gs' ? [9, 10, 11, 12].map((n): CardButton => [String(n), cmd + (isLast ? '上期' : '') + n + '层']) : [],
     page ? paging(cmd + (isLast ? '上期' : '本期'), page) : [],
-    [['上期', cmd + '上期'], ['本期', cmd + '本期'], ['角色', gamePrefix[game] + '角色'], gameHelp(game)]
+    [
+      ['上期', cmd + '上期' + suffix],
+      ['本期', cmd + '本期' + suffix],
+      selectedFloor ? ['总览', cmd + (isLast ? '上期' : '')] : ['角色', gamePrefix[game] + '角色'],
+      gameHelp(game)
+    ]
   ];
 
   await sendCard(event, renderComponentIsHtmlToBuffer(SpiralAbyssCard, { data: { ...cardData, page: page?.page, pages: page?.pages } }), rows);

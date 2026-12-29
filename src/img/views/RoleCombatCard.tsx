@@ -48,9 +48,12 @@ export interface CombatStat {
 
 export interface RoleCombatData {
   uid: string;
+  previous?: boolean;
   has_data: boolean;
   has_detail_data: boolean;
   data: Array<{
+    has_data?: boolean;
+    has_detail_data?: boolean;
     detail: CombatDetail;
     stat: CombatStat;
     schedule: CombatSchedule;
@@ -67,10 +70,10 @@ export default function RoleCombatCard({ data }: RoleCombatCardProps) {
   const rounds = run?.detail?.rounds_data;
 
   return (
-    <RecordFrame game='gs' title='幻想真境剧诗' uid={data.uid}>
+    <RecordFrame game='gs' title={data.previous ? '上期 · 幻想真境剧诗' : '幻想真境剧诗'} uid={data.uid}>
       <div className='battle'>
         {!run ? (
-          <Empty>本期暂无剧诗记录</Empty>
+          <Empty>{data.previous ? '上期' : '本期'}暂无剧诗记录</Empty>
         ) : (
           <>
             <div className='box split' style={{ background: 'linear-gradient(115deg,#3b2c50,#693847)', color: '#ffe5af', marginBottom: 12 }}>

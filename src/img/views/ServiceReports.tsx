@@ -1,7 +1,7 @@
 import React from 'react';
 import { RecordFrame, Metrics, Meter } from './RecordFrame';
 import { UI_ICONS } from '@src/assets/img/index';
-import type { ledgerHistory } from '@src/model/mihoyo/ledgerHistory';
+import { ledgerState, type ledgerHistory } from '@src/model/mihoyo/ledgerHistory';
 import type { coinBalance } from '@src/model/mihoyo/sign';
 type History = Exclude<Awaited<ReturnType<typeof ledgerHistory>>, string>;
 type Balance = Extract<Awaited<ReturnType<typeof coinBalance>>, { balance: number }>;
@@ -47,9 +47,12 @@ export function IncomeReport({ data: d }: { data: History }) {
               <b>
                 {m.year}.{String(m.month).padStart(2, '0')}
               </b>
-              {m.stored && m.at && (
+              {m.at && (
                 <div>
-                  <small>存于 {new Date(m.at).toISOString().slice(5, 10)}</small>
+                  <small style={{ display: 'block', fontSize: 17 }}>{ledgerState(m, m.at)}</small>
+                  <small style={{ fontSize: 16 }}>
+                    {m.stored ? '存于' : '更新'} {new Date(m.at + 28800000).toISOString().slice(5, 10)}
+                  </small>
                 </div>
               )}
             </div>
@@ -68,7 +71,7 @@ export function IncomeReport({ data: d }: { data: History }) {
         ))}
       </div>
       <div className='muted' style={{ marginTop: 16 }}>
-        历史月份取最后一次查询值，可能只覆盖部分月份。未收录月份不计入合计。
+        北京时间 · 月中快照仅含采集时的累计收入，未收录月份不计入合计。
       </div>
     </RecordFrame>
   );

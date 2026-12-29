@@ -4,8 +4,8 @@ import PayLogCard from '@src/img/views/PayLogCard';
 import { sendHelp } from './helpReply';
 import { ServiceGuide } from '@src/img/views/ServiceHelp';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-import { createEvent, EventsEnum } from 'alemonjs';
-import { formatPayData, parsePayLink, readPayLog, updatePayLog } from '@src/model/mihoyo/payLog';
+import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
+import { exportPayLog, formatPayData, parsePayLink, readPayLog, updatePayLog } from '@src/model/mihoyo/payLog';
 import type { PayLogData } from '@src/model/mihoyo/payLog';
 export default async (e: EventsEnum) => {
   const text = (e.MessageText ?? '').includes('authkey=') ? takeSensitiveInput(e, '充值授权') : (e.MessageText ?? '');
@@ -33,7 +33,8 @@ export default async (e: EventsEnum) => {
       renderComponentIsHtmlToBuffer(PayLogCard, { data }),
       [
         [
-          ['更新记录', '/米游社更新充值记录'],
+          ['更新', '/米游社更新充值记录'],
+          ['导出', '/米游社导出充值记录'],
           ['账号中心', '/米游社帮助']
         ]
       ],
@@ -51,6 +52,26 @@ export default async (e: EventsEnum) => {
       ],
       msg
     );
+
+  if (text.startsWith('/米游社导出充值记录') && !text.includes('authkey=')) {
+    const month = text.split(/\s+/)[1];
+    const data = await exportPayLog(userId, month);
+
+    if (!data.csv) return hint(data.message ?? '没有可导出数据。');
+    const [message] = useMessage(event);
+    const format = Format.create().addAttachment('base64://' + Buffer.from(data.csv).toString('base64'), { filename: 'crystal-' + (month ?? 'all') + '.csv' });
+
+    try {
+      const result = await message.send({ format });
+
+      if (result && typeof result === 'object' && 'code' in result && Number(result.code) !== 0) return hint('当前平台无法发送附件。');
+    } catch {
+      return hint('附件发送失败，请稍后重试。');
+    }
+    if (data.omitted) return hint('另有 ' + data.omitted + ' 条日期未知的记录未计入，可省略月份导出全部。');
+
+    return;
+  }
   const importing = text.includes('authkey=');
   const key = importing ? parsePayLink(text) : undefined;
 

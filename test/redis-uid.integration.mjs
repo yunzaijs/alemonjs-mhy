@@ -113,6 +113,87 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
   assert.equal(await clients[0].get(auth), 'second');
   assert.equal((await readPayLog('payer')).uid, '200000002');
 
+  await t.test('本人主动开启归档，双实例只拉取一次，关闭后不再读', async child => {
+    const { archiveDue, archivePreference, archiveSlot } = await import('../lib/model/mihoyo/monthlyArchive.js');
+    const db = clients[0],
+      user = 'archive',
+      uid = '100000005';
+    globalThis.ioRedis = db;
+    const now = Date.parse('2027-01-02T06:10:00+08:00');
+    const member = JSON.stringify([user, 'gs']);
+    await db.set(mihoyoKeys.cookieByUser(user), JSON.stringify({ ck: 'test', uids: { gs: [uid] } }));
+    await db.set(mihoyoKeys.uidByUserAndGame(user, 'gs'), JSON.stringify([uid]));
+    await db.set(mihoyoKeys.deviceFp(uid), 'fixture');
+    let reads = 0;
+    child.mock.method(globalThis, 'fetch', async input => {
+      reads++;
+      assert.equal(new URL(input).searchParams.get('month'), '12');
+      return Response.json({ retcode: 0, data: { data_month: '202612', month_data: { current_primogems: 0, current_mora: 23 } } });
+    });
+    await archiveDue(now);
+    assert.equal(reads, 0);
+    assert.match(await archivePreference(user, 'gs', '开启'), /已开启/);
+    await db.zadd(mihoyoKeys.archiveQueue, now, member);
+    await Promise.all([archiveDue(now), archiveDue(now)]);
+    assert.equal(reads, 1);
+    assert.equal(Number(await db.zscore(mihoyoKeys.archiveQueue, member)), archiveSlot(now).next);
+    assert.equal(JSON.parse(await db.get(mihoyoKeys.ledgerMonth(user, 'gs', uid, 2026, 12))).amount, 0);
+    await archivePreference(user, 'gs', '关闭');
+    await archiveDue(archiveSlot(now).next);
+    assert.equal(reads, 1);
+  });
+  await t.test('阈值跨越、失败重试、切号停止、公告基线和并发去重', async child => {
+    const { changeSubscription, remindersDue } = await import('../lib/model/mihoyo/subscriptions.js');
+    const db = clients[0],
+      userId = 'energy',
+      uid = '100000007';
+    globalThis.ioRedis = db;
+    const now = Date.parse('2027-01-02T10:00:00+08:00');
+    const target = { scope: 'c2c', BotId: 'test-only', targetId: userId };
+    const job = { platform: 'qq-bot', game: 'gs', topic: '体力', threshold: 180, userId, uid, seen: [], target };
+    await db.set(mihoyoKeys.cookieByUser(userId), JSON.stringify({ ck: 'test', uids: { gs: [uid] } }));
+    await db.set(mihoyoKeys.uidByUserAndGame(userId, 'gs'), JSON.stringify([uid]));
+    await db.set(mihoyoKeys.deviceFp(uid), 'fixture');
+    const ids = ['11'];
+    let energy = 180;
+    child.mock.method(globalThis, 'fetch', async input => {
+      if (String(input).includes('getNewsList'))
+        return Response.json({ retcode: 0, data: { list: ids.map(post_id => ({ post: { post_id, subject: '公告' + post_id } })) } });
+      return Response.json({ retcode: 0, data: { current_resin: energy, max_resin: 200 } });
+    });
+    const logs = [];
+    const poll = (n, ok = true) =>
+      remindersDue(now + n * 60000, async (dest, text) => {
+        assert.deepEqual(dest, target);
+        logs.push(text);
+        return ok;
+      });
+    assert.match(await changeSubscription(job, '开启', now), /已开启/);
+    await Promise.all([poll(1), poll(1)]);
+    assert.equal(logs.length, 1);
+    await poll(12);
+    assert.equal(logs.length, 1);
+    energy = 10;
+    await poll(23);
+    energy = 199;
+    await poll(34, false);
+    await poll(50);
+    assert.equal(logs.length, 3);
+    await db.del(mihoyoKeys.uidByUserAndGame(userId, 'gs'));
+    await poll(62);
+    assert.equal(await db.zcard(mihoyoKeys.reminders), 0);
+    const news = { platform: 'qq-bot', topic: '公告', game: 'gs', target, seen: [] };
+    await changeSubscription(news, '开启', now);
+    ids.unshift('12');
+    assert.match(await changeSubscription(news, '预览', now), /公告12/);
+    await poll(1);
+    await poll(32);
+    assert.equal(logs.length, 4);
+    assert.doesNotMatch(logs[3], /公告11/);
+    assert.match(logs[3], /公告12/);
+    await changeSubscription(news, '关闭', now);
+    assert.equal(await db.zcard(mihoyoKeys.reminders), 0);
+  });
   await t.test('过期只换票一次，保留主 UID 和 Stoken 有效期，并阻止失效请求覆盖新会话', async child => {
     const db = clients[0];
     globalThis.ioRedis = db;

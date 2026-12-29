@@ -89,6 +89,33 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     const url = new URL(String(input));
 
     urls.push(url);
+    const article = {
+      post: { post_id: '58957682', game_id: 2, subject: '胡桃攻略', content: '测试文章', created_at: 1770000000 },
+      user: { nickname: '测试作者' }
+    };
+    if (url.pathname.endsWith('/searchPosts')) return Promise.resolve(Response.json({ retcode: 0, data: { posts: [article] } }));
+    if (url.pathname.endsWith('/getPostFull')) return Promise.resolve(Response.json({ retcode: 0, data: { post: article } }));
+    if (url.pathname.endsWith('/hard_challenge')) {
+      const mode = second => ({
+        has_data: true,
+        best: { second, difficulty: 5 },
+        challenge: [{ name: '测试首领', second, teams: [{ name: '琴', level: 80 }] }]
+      });
+      return Promise.resolve(Response.json({ retcode: 0, data: { data: [{ single: mode(60) }, { mp: mode(75) }] } }));
+    }
+    if (url.pathname.endsWith('/role_combat')) {
+      const run = max_round_id => ({
+        has_data: true,
+        has_detail_data: true,
+        stat: { max_round_id, coin_num: 100, rent_cnt: 1 },
+        detail: { rounds_data: [{ round_id: 1, avatars: [] }] }
+      });
+      return Promise.resolve(Response.json({ retcode: 0, data: { data: [run(8), run(6)] } }));
+    }
+    if (url.pathname.endsWith('/spiralAbyss')) {
+      const levels = [1, 2, 3].map(index => ({ index, star: 3, battles: [1, 2].map(index => ({ index, avatars: [{ level: 90 }] })) }));
+      return Promise.resolve(Response.json({ retcode: 0, data: { ...data, floors: [{ index: 12, star: 9, max_star: 9, levels }] } }));
+    }
     const list = Array.from({ length: url.pathname.endsWith('getNewsList') ? 10 : 15 }, (_, id) => ({
       id,
       name: '邦布',
@@ -256,6 +283,8 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/原神五星武器2', '/原神五星武器3'],
       ['/邦布2', '/邦布1'],
       ['/原神深渊', '/原神深渊上期'],
+      ['/原神上期深渊12层', '/原神深渊本期12层'],
+      ['/原神上期剧诗', '/原神剧诗'],
       ['/星铁虚构叙事', '/星铁虚构叙事上期'],
       ['/星铁虚构叙事上期', '/星铁虚构叙事本期'],
       ['/星铁深渊', '/星铁深渊上期'],
@@ -268,10 +297,15 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/原神角色列表2', '/原神角色列表3'],
       ['/星铁五星角色', '/星铁四星角色'],
       ['/绝区零S级代理人', '/绝区零A级代理人'],
+      ['/原神搜索文章 胡桃', '/原神文章58957682'],
+      ['/原神文章58957682', '/原神公告'],
+      ['/原神五星练度', '/原神四星练度'],
+      ['/绝区零S级练度', '/绝区零A级练度'],
       ['/原神练度', '/原神角色列表'],
       ['/星铁练度', '/星铁角色列表'],
       ['/绝区零练度', '/绝区零代理人列表'],
       ['/原神幽境危战', '/原神剧诗'],
+      ['/原神上期幽境合作', '/原神上期幽境单人'],
       ['/原神今日素材', '/原神明日素材'],
       ['/原神周日素材', '/原神周三素材'],
       ['/原神剧诗', '/原神深渊'],
@@ -280,6 +314,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/星铁资讯1', '/星铁资讯2']
     ]) {
       await t.test(cmd, async () => {
+        const beforeRequest = urls.length;
         const message = await dispatch(cmd);
 
         assert.deepEqual(
@@ -290,10 +325,15 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         const buttons = message.nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
 
         assert.ok(buttons.includes(button), cmd);
-        for (const value of buttons) assertCardRoute(value, cmd);
+        if (cmd === '/原神文章58957682') assert.ok(buttons.includes('https://www.miyoushe.com/ys/article/58957682'));
+        for (const value of buttons) {
+          if (cmd === '/原神文章58957682' && value === 'https://www.miyoushe.com/ys/article/58957682') continue;
+          assertCardRoute(value, cmd);
+        }
         if (cmd === '/原神幽境危战') {
-          assert.ok(urls.at(-1).pathname.endsWith('/hard_challenge'));
-          assert.equal(urls.at(-1).searchParams.get('need_detail'), 'true');
+          const requests = urls.slice(beforeRequest).filter(u => u.pathname.endsWith('/hard_challenge'));
+          assert.equal(requests.length, 1);
+          assert.equal(requests[0].searchParams.get('need_detail'), 'true');
         }
         if (cmd === '/崩三公告') assert.equal(urls.at(-1).searchParams.get('gids'), '1');
         if (cmd.includes('虚构叙事')) {

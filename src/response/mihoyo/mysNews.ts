@@ -4,7 +4,7 @@ import type { MysNewsData } from '@src/img/views/MysNewsCard.js';
 import MysNewsCard from '@src/img/views/MysNewsCard.js';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-import { fetchNewsList, newsCover, newsDetail, newsLink, newsText } from '@src/model/mihoyo/mysNews';
+import { fetchNewsList, publicArticle, searchArticles, newsCover, newsDetail, newsLink, newsText } from '@src/model/mihoyo/mysNews';
 import type { RecordGame } from '@src/model/mihoyo/types';
 
 const GAME_NAMES: Record<RecordGame, string> = {
@@ -39,7 +39,7 @@ export default async (e: EventsEnum) => {
   const game = resolveGame(text);
   const extra = /^[!！/#＃]星布/.test(text)
     ? { name: '星布谷地', gid: 10, prefix: '/星布' }
-    : text.includes('因缘精灵')
+    : /^[!！/#＃](?:崩坏[：:]?)?因缘精灵/.test(text)
       ? { name: '崩坏：因缘精灵', gid: 9, prefix: '/因缘精灵' }
       : undefined;
   const gameName = extra?.name ?? GAME_NAMES[game];
@@ -60,9 +60,51 @@ export default async (e: EventsEnum) => {
   const requestedPage = pageMatch ? Number(pageMatch[0]) : 0;
 
   const gid = extra?.gid ?? GAME_GID[game];
-  const posts = await fetchNewsList(gid, type, 10);
-
   const prefix = extra?.prefix ?? gamePrefix[game];
+  const search = text.match(/搜索文章(.+)$/)?.[1]?.trim();
+  const input = text.match(/文章\s*(\d+|https:\/\/\S+)$/)?.[1];
+  const back: CardButton[][] = [
+    [
+      ['公告', prefix + '公告'],
+      ['导航', '/米哈游帮助']
+    ]
+  ];
+
+  if (text.includes('搜索文章')) {
+    if (!search || /(?:authkey|cookie|token|https?:|[?&=])/i.test(search)) return sendCard(event, false, back, '请只填写公开关键词。');
+    const results = await searchArticles(gid, search);
+
+    if (!results?.length) return sendCard(event, false, back, results ? '当前游戏没有匹配文章。' : '米游社搜索暂时不可用。');
+    const data: MysNewsData = {
+      game: gameName,
+      mode: 'list',
+      typeName: '文章',
+      firstCommand: prefix + '文章' + results[0].post.post_id,
+      items: results.map(({ post, user }) => ({ subject: post.subject, author: user?.nickname?.slice(0, 24), date: formatDate(post.created_at) }))
+    };
+    const buttons = results.map(({ post }, i): CardButton => [String(i + 1), prefix + '文章' + post.post_id]);
+
+    return sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data }), [buttons.slice(0, 5), buttons.slice(5), ...back]);
+  }
+  if (input) {
+    const item = await publicArticle(gid, input);
+
+    if (!item) return sendCard(event, false, back, '文章不可用，请核对游戏分区和文章编号。');
+    const { post, user } = item;
+    const data: MysNewsData = {
+      game: gameName,
+      mode: 'detail',
+      typeName: '文章',
+      subject: newsText(post.subject),
+      date: formatDate(post.created_at),
+      author: user?.nickname?.slice(0, 24),
+      content: newsText(post.content),
+      cover: await newsCover(item)
+    };
+
+    return sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data }), [[['原文', newsLink(gid, post.post_id)]], ...back]);
+  }
+  const posts = await fetchNewsList(gid, type, 10);
   const cmd = prefix + typeName;
 
   if (pageMatch && (requestedPage < 1 || requestedPage > posts.length))

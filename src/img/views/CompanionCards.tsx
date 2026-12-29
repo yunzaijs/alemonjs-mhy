@@ -115,14 +115,14 @@ export function RosterCard({
     </RecordFrame>
   );
 }
-export function TrainingCard({ data: d }: { data: { game: MihoyoGame; uid: string; stats: ReturnType<typeof training>; top: Member[] } }) {
+export function TrainingCard({ data: d }: { data: { game: MihoyoGame; uid: string; stats: ReturnType<typeof training>; filter?: string; top: Member[] } }) {
   const s = d.stats,
     z = d.game === 'zzz';
 
   return (
     <RecordFrame
       game={d.game}
-      title={z ? '代理人练度' : '角色练度'}
+      title={(d.filter ?? '') + (z ? '代理人练度' : '角色练度')}
       uid={d.uid}
       overview={
         <Metrics
@@ -213,7 +213,8 @@ export function ChallengeCard({ data: d }: { data: ReturnType<typeof challenge> 
       }
     >
       <h2>
-        本期战绩{' '}
+        {d.previous ? '上期' : '本期'} · {d.mode}
+        {d.source !== d.mode ? '（' + d.source + '）' : ''}战绩{' '}
         {d.start && d.end ? (
           <small style={{ marginLeft: 'auto' }}>
             {date(d.start)} — {date(d.end)}
@@ -252,7 +253,9 @@ export function ChallengeCard({ data: d }: { data: ReturnType<typeof challenge> 
           ))}
         </div>
       ) : (
-        <Empty>本期暂无挑战记录</Empty>
+        <Empty>
+          {d.previous ? '上期' : '本期'}暂无{d.mode}挑战记录
+        </Empty>
       )}
     </RecordFrame>
   );
@@ -422,7 +425,8 @@ export function CalendarCard({
                 <div style={{ fontWeight: 750, fontSize: 23, marginTop: 7, overflowWrap: 'anywhere' }}>{a.title}</div>
                 {!a.actual && a.until && (
                   <div className='accent' style={{ marginTop: 8, fontSize: 19 }}>
-                    活动截止 {date(a.until)} {clockTime(a.until)} · 版本更新后开放
+                    活动截止 {date(a.until)} {clockTime(a.until)}
+                    {a.afterUpdate ? ' · 版本更新后开放' : ''} · {remaining(a.until - now)}后截止
                   </div>
                 )}
                 {!a.actual && a.maintenance && (

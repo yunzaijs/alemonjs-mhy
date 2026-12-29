@@ -1,3 +1,4 @@
+import { battlePeriod, battleQuery } from '@src/model/mihoyo/battle';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { sendCard, gameHelp, type CardButton } from './cardReply';
 /**
@@ -28,10 +29,25 @@ export default async (e: EventsEnum) => {
 
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp('gs')]], `[剧诗] ${result.message}`);
 
-  const cardData = { ...result.data, uid: result.uid ?? '' } as RoleCombatData;
+  const { previous } = battleQuery(e.MessageText ?? '');
+  const source = result.data as unknown as RoleCombatData;
+  const run = battlePeriod(source.data, previous);
+  const cardData: RoleCombatData = {
+    previous,
+    uid: result.uid ?? '',
+    data: run ? [run] : [],
+    has_data: !!run?.stat && (run.has_data ?? source.has_data ?? true),
+    has_detail_data: run?.has_detail_data ?? source.has_detail_data ?? !!run?.detail?.rounds_data?.length
+  };
 
   if (cardData.has_data && cardData.has_detail_data) await prepareIcons(cardData.data?.[0]?.detail?.rounds_data?.flatMap(r => r.avatars ?? []) ?? [], 'gs');
-  const rows: CardButton[][] = [[['深境螺旋', '/原神深渊'], ['角色', '/原神角色'], gameHelp('gs')]];
+  const rows: CardButton[][] = [
+    [
+      ['本期', '/原神剧诗'],
+      ['上期', '/原神上期剧诗']
+    ],
+    [['深境螺旋', '/原神深渊'], ['角色', '/原神角色'], gameHelp('gs')]
+  ];
 
   await sendCard(event, renderComponentIsHtmlToBuffer(RoleCombatCard, { data: cardData }), rows);
 };

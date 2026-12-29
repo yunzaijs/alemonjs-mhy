@@ -1,3 +1,4 @@
+import { archivePreference } from '@src/model/mihoyo/monthlyArchive';
 import { rulesByGame } from '@src/constants/mihoyo';
 import { resolveGame } from '@src/model/mw';
 import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
@@ -78,6 +79,23 @@ export default async (e: EventsEnum) => {
     base = gamePrefix[game],
     stats = coin + '统计';
 
+  if (text.endsWith('月末归档')) {
+    if (event.name !== 'private.message.create') return sendCard(event, false, [[gameHelp(game)]], '请在私聊管理月末归档。');
+    const status = await archivePreference(userId, game, text);
+
+    return sendCard(
+      event,
+      false,
+      [
+        [
+          ['开启', base + '开启月末归档'],
+          ['关闭', base + '关闭月末归档'],
+          ['今年', base + '今年' + stats]
+        ]
+      ],
+      status
+    );
+  }
   if (text.endsWith('统计')) {
     const report = await ledgerHistory(userId, game, text);
     const nav: CardButton[][] = [

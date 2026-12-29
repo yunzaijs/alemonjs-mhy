@@ -67,7 +67,7 @@ export default async (e: EventsEnum) => {
   const uid = result.uid ?? '';
 
   if (hard) {
-    const data = challenge(result.data);
+    const data = challenge(result.data, text);
     const missing = data.fights.flatMap(f => f.team).filter(m => !m.icon && m.id);
 
     if (missing.length && uid) {
@@ -88,24 +88,46 @@ export default async (e: EventsEnum) => {
       )
     ]);
 
-    return sendCard(event, render(ChallengeCard, { data: { ...data, uid } }), [[['深境螺旋', '/原神深渊'], ['剧诗', '/原神剧诗'], help]]);
+    const base = data.previous ? '/原神上期幽境' : '/原神幽境';
+
+    return sendCard(event, render(ChallengeCard, { data: { ...data, uid } }), [
+      [
+        ['单人', base + '单人'],
+        ['合作', base + '合作'],
+        ['最佳', base + '最佳']
+      ],
+      [
+        ['上期', '/原神上期幽境' + data.mode],
+        ['本期', '/原神幽境' + data.mode]
+      ],
+      [['深渊', '/原神深渊'], ['剧诗', '/原神剧诗'], help]
+    ]);
   }
   const members = roster(result.data, game);
-  const stats = training(members, game);
+
   const agent = game === 'zzz';
   const name = agent ? '代理人' : '角色';
   const list = prefix + name + '列表';
 
-  if (rules.training.test(text)) {
-    await prepareIcons(members.slice(0, 5), game);
-
-    return sendCard(event, render(TrainingCard, { data: { game, uid, stats, top: members.slice(0, 5) } }), [
-      [['全部' + name, list], ['总览', prefix + '角色'], help]
-    ]);
-  }
   const high = agent ? 'S级' : '五星';
   const standard = agent ? 'A级' : '四星';
   const filter = /^(五星|5星|S级)/i.test(body) ? high : /^(四星|4星|A级)/i.test(body) ? standard : '';
+
+  if (rules.training.test(text)) {
+    const selected = members.filter(m => !filter || m.rarity === (filter === high ? 5 : 4));
+    const stats = training(selected, game);
+
+    await prepareIcons(selected.slice(0, 5), game);
+
+    return sendCard(event, render(TrainingCard, { data: { game, uid, stats, filter, top: selected.slice(0, 5) } }), [
+      [['全部' + name, list], ['总览', prefix + '角色'], help],
+      [
+        ['全部', prefix + '练度'],
+        [high, prefix + high + '练度'],
+        [standard, prefix + standard + '练度']
+      ]
+    ]);
+  }
   const page = paginate(
     members.filter(m => !filter || m.rarity === (filter === high ? 5 : 4)),
     text
@@ -113,6 +135,7 @@ export default async (e: EventsEnum) => {
 
   await prepareIcons(page.items, game);
   const cmd = filter ? prefix + filter + name : list;
+  const stats = training(members, game);
 
   return sendCard(event, render(RosterCard, { data: { game, uid, ...page, filter, total: stats.total, high: stats.high, standard: stats.standard } }), [
     paging(cmd, page),

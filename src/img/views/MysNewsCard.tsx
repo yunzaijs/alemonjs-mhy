@@ -2,6 +2,7 @@ import React from 'react';
 import { RecordFrame, Empty } from './RecordFrame.js';
 
 export interface NewsItem {
+  author?: string;
   subject: string;
   date: string;
 }
@@ -11,6 +12,7 @@ export interface NewsDetailData {
   game: string;
   cover?: string;
   typeName: string;
+  author?: string;
   subject: string;
   date: string;
   content: string;
@@ -22,6 +24,7 @@ export interface NewsListData {
   cover?: string;
   typeName: string;
   items: NewsItem[];
+  firstCommand?: string;
 }
 
 export type MysNewsData = NewsDetailData | NewsListData;
@@ -58,7 +61,10 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
       {d.mode === 'detail' ? (
         <div className='box'>
           <div style={{ fontSize: 30, fontWeight: 800, overflowWrap: 'anywhere' }}>{d.subject}</div>
-          <small>{d.date}</small>
+          <small>
+            {d.author && d.author + ' · '}
+            {d.date}
+          </small>
           {cover}
           <div
             style={{
@@ -84,7 +90,10 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
               <div className='item' key={i}>
                 <div className='row'>
                   <span className='tag'>{String(i + 1).padStart(2, '0')}</span>
-                  <div style={{ flex: 1, overflowWrap: 'anywhere', fontWeight: i === 0 ? 800 : 500 }}>{n.subject}</div>
+                  <div style={{ flex: 1, overflowWrap: 'anywhere', fontWeight: i === 0 ? 800 : 500 }}>
+                    {n.subject}
+                    {n.author && <small style={{ display: 'block' }}>作者 · {n.author}</small>}
+                  </div>
                   <small style={{ flexShrink: 0 }}>{n.date}</small>
                 </div>
                 {i === 0 && cover}
@@ -92,11 +101,7 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
             ))}
           </div>
           <div style={{ marginTop: 15 }}>
-            查看第 1 条
-            <b className='accent'>
-              /{prefix}
-              {d.typeName}1
-            </b>
+            查看第 1 条<b className='accent'>{d.firstCommand ?? '/' + prefix + d.typeName + '1'}</b>
           </div>
         </>
       ) : (

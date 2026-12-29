@@ -40,6 +40,10 @@ const details = [
       [icons.tcg, '七圣召唤', '/原神七圣召唤查询'],
       [icons.keqing, '生日留影', '/原神生日卡'],
       [icons.abyss, '上期战绩', '/原神上期深渊'],
+      [icons.abyss, '深渊分间', '/原神深渊12层'],
+      [icons.team, '上期剧诗', '/原神上期剧诗'],
+      [icons.abyss, '合作战绩', '/原神幽境合作'],
+      [icons.record, '文章搜索', '/原神搜索文章 胡桃'],
       [icons.fate, '兑换奖励', '/原神兑换码使用 <CDK>']
     ]
   },

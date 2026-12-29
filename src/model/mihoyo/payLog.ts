@@ -75,7 +75,8 @@ const request = async (api: 'getUserInfo' | 'getCrystalLog', key: string, cursor
 const priceMap: Record<number, number> = { 8080: 648, 3880: 328, 2240: 198, 1090: 98, 330: 30, 60: 6, 300: 30, 680: 68 };
 const digits = (value: unknown) => (typeof value === 'string' ? /^[0-9]+$/.test(value) : Number.isSafeInteger(value) && Number(value) >= 0);
 
-async function fetchSummary(key: string, expectedUid?: string) {
+type ExportRow = { day: string; amount: number; estimate: number | null };
+async function fetchSummary(key: string, expectedUid?: string, rows?: ExportRow[]) {
   const info = await request('getUserInfo', key);
 
   if (!info.data) return { error: info.error };
@@ -113,6 +114,12 @@ async function fetchSummary(key: string, expectedUid?: string) {
       data.records++;
       const price = priceMap[amount];
 
+      if (rows) {
+        const date = String(row.datetime ?? row.time ?? '').slice(0, 10);
+        const valid = /^20\d\d-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+
+        rows.push({ day: valid ? date : '日期未知', amount, estimate: price ?? null });
+      }
       if (price === undefined) data.unmatchedRecords++;
       else data.totalRmb += price;
     }
@@ -212,4 +219,29 @@ export async function updatePayLog(userId: string, importKey?: string) {
   if (!committed) return { message: '授权或记录已变化，请重新查看充值记录' };
 
   return { data: result.data, errors: [] };
+}
+
+// 导出时重新校验客服角色。明细只在本次请求内使用，不写 Redis。
+export async function exportPayLog(userId: string, month?: string) {
+  const db = getIoRedis();
+  const keys = [mihoyoKeys.authKeyByUser(userId), mihoyoKeys.payLogByUser(userId)];
+  const [key, raw] = await db.mget(...keys);
+  const saved = parseSummary(raw);
+
+  if (!key || !saved) return { message: '请先在私聊重新导入客服链接。' };
+  if (month && !/^20\d{2}-(?:0[1-9]|1[0-2])$/.test(month)) return { message: '请用 YYYY-MM 指定月份。' };
+  const rows: ExportRow[] = [];
+  const result = await fetchSummary(key, saved.uid, rows).catch(() => null);
+
+  if (!result?.data) return { message: result?.error ?? '客服查询暂时不可用。' };
+  const [current, latest] = await db.mget(...keys);
+
+  if (key !== current || raw !== latest) return { message: '充值授权或统计已变化，请重新导出。' };
+  const filtered = rows.filter(r => !month || r.day.startsWith(month + '-'));
+  const omitted = month ? rows.filter(r => r.day === '日期未知').length : 0;
+
+  if (!filtered.length) return { message: omitted ? '记录缺少日期，请省略月份导出全部。' : '查询范围内没有符合条件的结晶收入。' };
+  const csv = ['日期,创世结晶,档位估算人民币（非实付）', ...filtered.map(r => [r.day, r.amount, r.estimate ?? '未匹配'].join(','))].join('\r\n');
+
+  return { csv: '\uFEFF' + csv, omitted };
 }

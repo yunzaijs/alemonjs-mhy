@@ -29,7 +29,7 @@ function common(game: keyof typeof gameNames) {
       game,
       game === 'zzz' ? /(?:(?:代理人|角色)(?:列表|卡片)|[SA]级代理人(?:列表)?)\s*\d*/ : /(?:角色(?:列表|卡片)|(?:四|五|4|5)星角色(?:列表)?)\s*\d*/
     ),
-    training: command(game, /(?:角色练度|练度统计|角色统计|练度)/),
+    training: command(game, game === 'zzz' ? /(?:[SA]级)?(?:角色练度|练度统计|角色统计|练度)/ : /(?:(?:四|五|4|5)星)?(?:角色练度|练度统计|角色统计|练度)/),
     bindUid: command(game, /绑定(?:uid)?[\s+]*(\d+)/),
     showUid: command(game, /(?:我的)?uid\d{0,2}/),
     switchUid: command(game, /切换uid\s*(\d{1,2}|\d{8,10})/),
@@ -37,19 +37,22 @@ function common(game: keyof typeof gameNames) {
     playerIndex: command(game, game === 'zzz' ? /(?:角色|面板|我的角色|代理人|我的代理人|卡片)/ : /(?:角色|我的角色|卡片)/),
     exchange: command(game, /兑换码/),
     useCode: command(game, /(?:兑换码使用|cdk-u)\s*(.*)/),
-    mysNews: command(game, /(?:公告|资讯|活动)(?:列表)?\s*\d*/)
+    mysNews: command(
+      game,
+      /(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))/
+    )
   };
 }
 export const gsRouteRules = {
   ...common('gs'),
-  hardChallenge: command('gs', /(?:幽境危战|幽境|危战)/),
+  hardChallenge: command('gs', /(?:本期|上期|往期)?(?:幽境危战|幽境|危战)(?:单人|单挑|组队|多人|合作|最佳)?/),
   materials: command('gs', /(?:(?:今日|明日|今天|明天|每日|周[1-7一二三四五六日天])(?:素材|材料|天赋)|素材|材料)/),
   dailyNote: /^[!！/#＃](?:原神(?:体力|树脂|查询体力|实时便笺|实时便签)|米哈游(?:便签|便笺|日报)|全部体力)$/i,
-  spiralAbyss: command('gs', /(?:上期|往期|本期)?(?:深渊|深境螺旋|深境)(?:上期|往期|本期)?/),
+  spiralAbyss: command('gs', /(?:上期|往期|本期)?(?:深渊|深境螺旋|深境)(?:上期|往期|本期)?(?:第?(?:9|1[012]|九|十[一二]?)层)?/),
   roleExplore: command('gs', /(?:世界探索|宝箱|成就|尘歌壶|家园|探索|探险|声望|探险度|探索度)\s*\d*/),
   weapon: command('gs', /(?:五星|四星|5星|4星)?武器\s*\d*/),
-  roleCombat: command('gs', /(?:幻想真境剧诗|剧诗|月谕圣牌|幻想卡片|圣牌)/),
-  ledger: command('gs', /(?:(?:原石|旅行者札记|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:原石|札记)统计)/),
+  roleCombat: command('gs', /(?:(?:本期|上期|往期)?(?:幻想真境剧诗|剧诗)|月谕圣牌|幻想卡片|圣牌)/),
+  ledger: command('gs', /(?:(?:开启|关闭|查看)月末归档|(?:原石|旅行者札记|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:原石|札记)统计)/),
   gameSign: command('gs', /签到/),
   sevenSaints: command('gs', /七圣(?:召唤)?查询.*/),
   birthday: command('gs', /(?:留影(?:叙佳期)?|领?(?:角色)?生日卡?)/)
@@ -59,10 +62,11 @@ export const srRouteRules = {
   dailyNote: command('sr', /(?:体力|开拓力|查询体力|实时便笺|实时便签)/),
   roleExplore: command('sr', /(?:探索|开拓档案)/),
   spiralAbyss: command('sr', /(?:上期|往期|本期)?(?:深渊|忘却之庭|忘却|混沌回忆|混沌|虚构叙事)(?:上期|往期|本期)?\d*/),
-  ledger: command('sr', /(?:(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:星琼|札记)统计)/),
+  ledger: command('sr', /(?:(?:开启|关闭|查看)月末归档|(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:星琼|札记)统计)/),
   gameSign: command('sr', /签到/)
 } as const;
-export const communityNews = /^[!！/#＃](?:星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:公告|资讯|活动)(?:列表)?\s*\d*$/;
+export const communityNews =
+  /^[!！/#＃](?:星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))$/;
 export const accountRouteRules = {
   help: /^\/(米哈游帮助|(?:崩坏[：:]?)?因缘精灵帮助|米游社(帮助|help|模块))$/,
   bindCk: /^\/米游社绑定c(oo)?k(ie)?$/i,
@@ -74,7 +78,7 @@ export const accountRouteRules = {
   delStoken: /^\/米游社删除(我的)?stoken$/i,
   qrLogin: /^\/米游社(?:(扫码|二维码)(登录|绑定|登陆)|取消扫码(?: [a-f0-9]{16})?|扫码状态)$/,
   bbsSign: /^\/(?:米游社(?:签到|任务|积分)|米游币查询)$/,
-  payLog: /^\/米游社(更新)?(充值|消费)(记录|统计)(帮助)?$/,
+  payLog: /^\/米游社(?:(更新)?(充值|消费)(记录|统计)(帮助)?|导出充值记录(?:\s+20\d{2}-\d{2})?)$/,
   cookieAccept: /^(?=[\s\S]*\bltoken(?:_v2)?=)(?=[\s\S]*\b(?:ltuid(?:_v2)?|login_uid|ltmid_v2)=)[\s\S]+$/,
   stokenAccept: /stoken=.+/,
   payLogAuth: /(user-game-search|bill-record-user|customer-claim|player-log|user\.mihoyo\.com).*authkey=/
@@ -85,7 +89,10 @@ export const mihoyoRouteRules = {
   dailyNote: command('zzz', /(?:体力|电量|查询体力|实时便笺|实时便签)/),
   roleExplore: command('zzz', /(?:绳匠档案|宝箱|成就|探索|探险|声望|探险度|探索度)\s*\d*/),
   buddy: /^[!！/#＃](?:绝区零|zzz)?邦布(?:图鉴)?\s*\d*$/i,
-  bh3News: command('bh3', /(?:公告|资讯|活动)(?:列表)?\s*\d*/),
+  bh3News: command(
+    'bh3',
+    /(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))/
+  ),
   gameSign: /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|bh3|bbb|全部)签到$/i
 } as const;
 export const bh3RouteRules = {
@@ -112,3 +119,11 @@ export const bh2Command =
   /^(?:[!！/#＃]?\s*(?:崩坏(?:学园)?[2二]|崩[2二]|bh2|b2|bb)|[¥￥])\s*(帮助|菜单|使用|help|版本|状态|更新日志|图鉴强制更新|强制图鉴更新|图鉴更新|强制更新|更新|删除cookie|cookie|账号|账户|角色(?!图鉴)|卡片|战绩|登[录陆]天数|展柜|我的uid|uid|绑定(?:uid)?|切换(?:uid)?|(?:解绑|删除)(?:uid)?|(?:角色|武器)?图鉴(?:详情)?)\s*([^\r\n]*)$/i;
 
 export const planetCommand = /^[!！/#＃]星布(?:谷地)?(?:(帮助|help|状态|uid|名片|卡片|数据|居邻|收藏|图鉴进度|刷新)|(绑定|切换|解绑)(?:uid)?\s*(\d{0,12}))$/i;
+
+export const subscriptionCommand = new RegExp(
+  '^[!！/#＃](?:' +
+    [gameNames.gs, gameNames.sr, gameNames.zzz].join('|') +
+    ')' +
+    String.raw`(?:(?:开启|查看|关闭)(?:公告订阅|活动提醒)|预览公告订阅|开启体力提醒(?:\s*\d{1,3})?|(?:查看|关闭)体力提醒)$`,
+  'i'
+);

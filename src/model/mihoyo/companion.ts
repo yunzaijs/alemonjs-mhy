@@ -1,3 +1,4 @@
+import { battlePeriod, battleQuery } from './battle';
 import type { MihoyoGame } from './types';
 
 type Raw = Record<string, unknown>;
@@ -53,10 +54,24 @@ export function training(members: Member[], game: MihoyoGame) {
     }))
   };
 }
-export function challenge(data: Raw = {}) {
-  const best = data?.best as Raw | undefined;
+export function challenge(data: Raw = {}, command = '') {
+  const { previous, mode } = battleQuery(command);
+  const record = Array.isArray(data?.data) ? battlePeriod<Raw>(data.data, previous) : previous ? undefined : data;
+  const options = (mode === 'best' ? ['single', 'mp', 'best'] : [mode])
+    .flatMap(key => {
+      const entry = record?.[key] as Raw | undefined;
+      const score = entry?.best as Raw | undefined;
+
+      if (!entry || entry.has_data === false || score?.has_data === false || (!rows(entry.challenge).length && !score?.difficulty)) return [];
+
+      return [{ key, entry, difficulty: number(score?.difficulty) ?? 0, seconds: number(score?.second) || Infinity }];
+    })
+    .sort((a, b) => b.difficulty - a.difficulty || a.seconds - b.seconds);
+  const selected = options[0];
+  const best = selected?.entry;
   const score = best?.best as Raw | undefined;
-  const period = data?.schedule as Raw | undefined;
+  const period = record?.schedule as Raw | undefined;
+  const label = (key: string) => (key === 'single' ? '单人' : key === 'mp' ? '合作' : '最佳');
   // 危战排期使用 Unix 秒，卡片和日历统一使用毫秒。
   const timestamp = (input: unknown) => {
     const value = number(input);
@@ -65,6 +80,9 @@ export function challenge(data: Raw = {}) {
   };
 
   return {
+    previous,
+    mode: label(mode),
+    source: label(selected?.key ?? mode),
     start: timestamp(period?.start_time),
     end: timestamp(period?.end_time),
     difficulty: number(score?.difficulty),
@@ -193,7 +211,13 @@ function eventTimes(raw: string) {
     .replace(/[（(](?:服务器时间|北京时间|UTC\+8)[）)]/gi, '')
     .replace(/\s+/g, ' ');
   const stamp = String.raw`(20\d{2}[年/.-]\d{1,2}[月/.-]\d{1,2}日? +\d{1,2}:\d\d(?::\d\d)?)`;
-  const range = new RegExp('(?:整体活动|活动|祈愿|活动跃迁|跃迁|调频|任务开放|限时开放|更新)时间[ 〓】」:：]*' + stamp + ' *[至~～—–-] *' + stamp, 'g');
+  const range = new RegExp(
+    '(?:(?:整体活动|活动|祈愿|活动跃迁|跃迁|调频|任务开放|限时开放|更新)时间|第[一二三四五六七八九十0-9]+(?:阶段|期)(?:开放时间|时间)?)[ 〓】」:：]*' +
+      stamp +
+      ' *[至~～—–-] *' +
+      stamp,
+    'g'
+  );
   const windows = new Map<string, { start: number; end: number }>();
   const time = (v: string) => {
     const [y, m, d, h, i, sec = 0] = v.split(/\D+/).map(Number);
@@ -223,7 +247,9 @@ function eventTimes(raw: string) {
   const until = single(String.raw`(?:活动|开放|开启|祈愿|跃迁|调频)时间[ 〓】」:：]*(?:\d+\.\d+)?版本更新后 *[至~～—–-] *`);
   const maintenance = single('更新时间[ 〓】」:：]*');
 
-  return { window, until, maintenance };
+  const deadline = single('(?:活动截止时间|活动截止至|活动结束时间|截止时间|活动截至)[ 〓】」:：]*');
+
+  return { window, phases: [...windows.values()].sort((a, b) => a.start - b.start), until: until ?? deadline, afterUpdate: !!until, maintenance };
 }
 export function eventWindow(raw: string) {
   return eventTimes(raw).window;
@@ -252,20 +278,37 @@ export function calendar(data: Raw, now = Date.now(), content: Raw = {}) {
         .trim();
       const tag = text(a.tag_label);
       const key = String(a.ann_id ?? title);
-      const { window, until, maintenance } = eventTimes(bodies.get(key) || text(a.content));
+      const { phases, until, afterUpdate, maintenance } = eventTimes(bodies.get(key) || text(a.content));
 
-      if (!window && until && until <= now) return [];
-      const start = window?.start ?? parse(a.start_time),
-        end = window?.end ?? parse(a.end_time);
-
-      if (!title || seen.has(key) || !(start < end && end > now && start <= now + 30 * 86400000) || end - start > 365 * 86400000) return [];
+      if (!title || seen.has(key) || (!phases.length && until && until <= now)) return [];
       const pool = /卡池|扭蛋/.test(tag) || /祈愿|跃迁活动|活动跃迁|独家频段|音擎频段/.test(title);
 
-      if (!pool && !window && !maintenance && !until && !/活动/.test(tag) && !/活动|征集|问卷|勋礼|限时|双倍|签到|挑战|福利/.test(title)) return [];
-      seen.add(key);
-      const active = start <= now;
+      if (!pool && !phases.length && !maintenance && !until && !/活动/.test(tag) && !/活动|征集|问卷|勋礼|限时|双倍|签到|挑战|福利/.test(title)) return [];
+      const periods = phases.length ? phases : [{ start: parse(a.start_time), end: parse(a.end_time) }];
+      const entries = periods.flatMap(({ start, end }, i) => {
+        if (!(start < end && end > now && start <= now + 30 * 86400000) || end - start > 365 * 86400000) return [];
+        const active = start <= now;
 
-      return [{ title, actual: !!window, until, maintenance, icon: text(a.banner), start, end, pool, active, remaining: (active ? end : start) - now }];
+        return [
+          {
+            title: phases.length > 1 ? title + ' · 时段 ' + (i + 1) : title,
+            actual: !!phases.length,
+            until,
+            afterUpdate,
+            maintenance,
+            icon: text(a.banner),
+            start,
+            end,
+            pool,
+            active,
+            remaining: (active ? end : start) - now
+          }
+        ];
+      });
+
+      if (entries.length) seen.add(key);
+
+      return entries;
     })
     .sort((a, b) => Number(b.actual) - Number(a.actual) || Number(b.active) - Number(a.active) || a.remaining - b.remaining);
 }

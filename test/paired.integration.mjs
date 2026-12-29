@@ -2,7 +2,9 @@
 import { documentedCommands, helpExamples, miaoReferences } from './help-examples.mjs';
 import './close-renderer.mjs';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
+// 非应用作用域内的配置读取会打开进程级文件监听，联合测试退出前释放。
+after(() => globalThis.__config?.dispose?.());
 import { registerHooks } from 'node:module';
 import { basename, resolve } from 'node:path';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
@@ -68,8 +70,12 @@ const owners = [
     '绝区零练度'
   ],
   [
-    '我的今日素材',
-    '我的明日素材',
+    '喵喵天赋分布',
+    '喵喵今日天赋分布',
+    '原神导出抽卡记录',
+    '星铁导出抽卡记录',
+    '喵喵我的今日素材',
+    '喵喵我的明日素材',
     '原神出金分布',
     '原神四星分析',
     '星铁角色四星分析',
@@ -256,6 +262,8 @@ test('个人素材复用当前 Mhy 日程和角色列表，分页不逐角色请
   });
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async input => {
+    if (String(input).includes('/character/detail'))
+      return Response.json({ retcode: 0, data: { list: [{ base: { id: 1 }, skills: [6, 8, 10].map(level => ({ level, skill_type: 1 })) }] } });
     if (!String(input).includes('/character/list')) return new Response('', { status: 404 });
     calls++;
     return Response.json({
@@ -273,7 +281,7 @@ test('个人素材复用当前 Mhy 日程和角色列表，分页不逐角色请
   });
   await app.mount(mhy, {}, 'alemonjs-mhy');
   await app.mount(miao, {}, 'alemonjs-miao');
-  const r = await app.dispatch(events.privateMessage({ text: '/我的今日素材' }));
+  const r = await app.dispatch(events.privateMessage({ text: '/喵喵我的今日素材' }));
   assert.deepEqual(r.errors, []);
   assert.equal(calls, 1);
   assert.equal(r.messages.length, 1);
@@ -282,10 +290,18 @@ test('个人素材复用当前 Mhy 日程和角色列表，分页不逐角色请
     ['Image', 'BT.group']
   );
   assert.deepEqual(r.messages[0].nodes[1].value.flatMap(row => row.value.map(b => b.options.data)).slice(0, 3), [
-    '/我的今日素材',
-    '/我的明日素材',
+    '/喵喵我的今日素材',
+    '/喵喵我的明日素材',
     '/原神今日素材'
   ]);
+  await app.clock.advance(1500);
+  const report = await app.dispatch(events.privateMessage({ text: '/喵喵天赋分布' }));
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(
+    report.messages[0].nodes.map(n => n.type),
+    ['Image', 'BT.group']
+  );
+  assert.equal(calls, 1);
 });
 test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切到记录', async t => {
   const old = globalThis.ioRedis,
@@ -316,7 +332,11 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
     const type = url.searchParams.get('gacha_type');
     return Response.json({
       retcode: 0,
-      data: { list: [{ uid: '100000001', gacha_type: type, id: '111', rank_type: '5', item_type: '角色', name: '胡桃', time: '2026-01-01' }] }
+      data: {
+        list: [
+          { uid: '100000001', gacha_type: type, id: '111', rank_type: '5', item_type: '角色', name: '胡桃', time: '2026-01-01 00:00:00', item_id: '10000046' }
+        ]
+      }
     });
   });
   await app.mount(mhy, {}, 'alemonjs-mhy');
@@ -345,10 +365,30 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
     if (!count) assert.equal(store.size, 0);
     if (count === 4) assert.ok(nodes[1].value.flatMap(row => row.value).some(b => b.options.data === '/原神抽卡记录'));
   }
-  const bodies = [];
+  for (const group of [true, false]) {
+    await app.clock.advance(1500);
+    const text = '/原神导出抽卡记录';
+    const result = await app.dispatch(group ? events.groupMessage({ text }) : events.privateMessage({ text }));
+    assert.deepEqual(result.errors, []);
+    const nodes = result.messages[0].nodes;
+    assert.equal(calls, 12);
+    if (group) {
+      assert.ok(!nodes.some(n => n.type === 'Attachment'));
+      continue;
+    }
+    assert.equal(nodes[0].type, 'Attachment');
+    const file = Buffer.from(nodes[0].value.slice('base64://'.length), 'base64').toString();
+    assert.doesNotMatch(file, /PRIVATE_EXAMPLE|authkey/);
+    assert.equal(JSON.parse(file).hk4e[0].list.length, 4);
+  }
+  const bodies = [],
+    uploads = [];
   await connectQQ(
     app,
-    async () => ({ file_info: 'gacha-image' }),
+    async (_, payload) => {
+      uploads.push(payload);
+      return { file_info: payload.file_type === 4 ? 'gacha-archive' : 'gacha-image' };
+    },
     async (_, body) => {
       bodies.push(body);
       return { id: 'fixture' };
@@ -367,6 +407,12 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
     bodies[0].keyboard.content.rows.flatMap(row => row.buttons.map(b => b.action.data)),
     ['/原神抽卡记录', '/喵喵帮助', '/原神出金分布', '/原神版本统计']
   );
+  await app.clock.advance(1500);
+  const exported = await app.dispatch(events.privateMessage({ text: '/原神导出抽卡记录', platform: 'qq-bot' }));
+  assert.deepEqual(exported.errors, []);
+  assert.equal(uploads.at(-1)?.file_type, 4);
+  assert.equal(bodies.at(-1)?.media?.file_info, 'gacha-archive');
+  assert.equal(JSON.parse(Buffer.from(uploads.at(-1).file_data, 'base64').toString()).hk4e[0].list.length, 4);
 });
 test('喵喵手册的正文、说明和跨插件按钮均只有一个归属', async () => {
   const { guideContent } = await import(new URL('img/views/MiaoHelp.js', root));

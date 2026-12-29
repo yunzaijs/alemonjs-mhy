@@ -89,3 +89,40 @@ test('已保存年度汇总仅对当前登录角色可见，损坏月份不影�
   store.delete(mihoyoKeys.cookieByUser(id));
   assert.equal(typeof (await ledgerHistory(id, game, '2020年原石统计')), 'string');
 });
+test('归档按北京时间跨年，月中快照与已结月、缺失分开', async () => {
+  const { ledgerState } = await import('../lib/model/mihoyo/ledgerHistory.js');
+  const { archiveSlot } = await import('../lib/model/mihoyo/monthlyArchive.js');
+  const jan = Date.parse('2027-01-01T00:00:00+08:00');
+  const { period, ready, next } = archiveSlot(jan);
+  assert.deepEqual(period, { year: 2026, month: 12 });
+  assert.equal(ready, Date.parse('2027-01-02T06:00:00+08:00'));
+  assert.equal(next, Date.parse('2027-02-02T06:00:00+08:00'));
+  assert.equal(ledgerState(period, jan - 1, jan), '月中快照');
+  assert.equal(ledgerState(period, jan, jan), '已结月');
+  assert.equal(ledgerState(period, undefined, jan), '未收录');
+});
+test('米游社文章搜索按游戏去重，拒绝跨区链接与任意地址', async t => {
+  const { searchArticles, publicArticle, articleId } = await import('../lib/model/mihoyo/mysNews.js');
+  const post = { post_id: '58957682', game_id: 2, subject: '<em>胡桃</em>攻略', content: '测试正文' };
+  const article = { post, user: { nickname: '作者' } };
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls++;
+    const target = new URL(url);
+    assert.equal(target.hostname, 'bbs-api.miyoushe.com');
+    if (target.pathname.endsWith('searchPosts')) {
+      assert.equal(target.searchParams.get('keyword'), '胡桃');
+      return Response.json({ retcode: 0, data: { posts: [article, article, { post: { ...post, game_id: 6, post_id: '12' } }] } });
+    }
+    return Response.json({ retcode: 0, data: { post: article } });
+  });
+  assert.equal(articleId(2, 'https://www.miyoushe.com/ys/article/58957682'), '58957682');
+  assert.equal(await publicArticle(2, 'https://example.com/58957682'), undefined);
+  assert.equal(await publicArticle(6, 'https://www.miyoushe.com/ys/article/58957682'), undefined);
+  assert.equal(calls, 0);
+  const results = await searchArticles(2, '胡桃');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].post.subject, '胡桃攻略');
+  assert.equal((await publicArticle(2, '58957682')).user.nickname, '作者');
+  assert.equal(await publicArticle(6, '58957682'), undefined);
+});

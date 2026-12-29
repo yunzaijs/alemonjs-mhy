@@ -54,3 +54,36 @@ test('客服查询只保存完整结果，跨页去重并区分未匹配金额',
   store.set(mihoyoKeys.payLogByUser('a'), '{bad');
   assert.equal(await readPayLog('a'), null);
 });
+test('私聊导出金额按月份筛选并去标识，失效或中途换号不返回文件', async t => {
+  const { exportPayLog } = await import('../lib/model/mihoyo/payLog.js');
+  const old = globalThis.ioRedis,
+    store = new Map();
+  globalThis.ioRedis = payStore(store);
+  t.after(() => {
+    globalThis.ioRedis = old;
+  });
+  let change = false;
+  t.mock.method(globalThis, 'fetch', async input => {
+    if (change) store.set(mihoyoKeys.authKeyByUser('user'), 'changed');
+    return Response.json({
+      retcode: 0,
+      data: String(input).includes('GetUserInfo')
+        ? { uid: '123456789' }
+        : {
+            list: [
+              { id: '999999', add_num: '60', datetime: '2026-12-01 18:45:23', order: 'private' },
+              { id: '222222', add_num: '8080', time: '2026-11-01 10:22:00' },
+              { id: '333333', add_num: '61', datetime: '=unsafe' }
+            ]
+          }
+    });
+  });
+  await updatePayLog('user', 'secret');
+  const bill = await exportPayLog('user', '2026-12');
+  assert.match(bill.csv, /2026-12-01,60,6/);
+  assert.doesNotMatch(bill.csv, /123456789|999999|secret|private|8080|unsafe|18:45/);
+  assert.equal(bill.omitted, 1);
+  assert.match((await exportPayLog('user')).csv, /日期未知,61,未匹配/);
+  change = true;
+  assert.equal((await exportPayLog('user')).csv, undefined);
+});

@@ -6,7 +6,13 @@ import { queryMihoyoApi } from './query';
 type Game = 'gs' | 'sr';
 type Period = { year: number; month: number };
 type Totals = { amount: number; extra: number; at: number };
-export function ledgerPeriods(text: string, now = new Date()) {
+export function ledgerState(period: Period, at?: number, now = Date.now()) {
+  if (!at) return '未收录';
+  const end = Date.UTC(period.year, period.month, 1) - 28800000;
+
+  return at >= end ? '已结月' : now < end ? '本月累计' : '月中快照';
+}
+export function ledgerPeriods(text: string, now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))) {
   const year = now.getFullYear();
   const target = text.match(/(今年|去年|20\d\d年)/)?.[1];
   const selected = target === '今年' ? year : target === '去年' ? year - 1 : Number(target?.slice(0, 4));
@@ -40,17 +46,19 @@ export async function readMonth(userId: string, game: Game, period: Period, expe
   const result = await queryMihoyoApi({ userId, game, api: 'ys_ledger', query: { month: formatLedgerMonth(period, game) }, cached: false });
   const totals = result.success && result.uid && (!expected || expected === result.uid) ? ledgerTotals(game, period, result.data) : undefined;
 
+  let saved = false;
+
   if (totals && result.uid) {
     const key = mihoyoKeys.ledgerMonth(userId, game, result.uid, period.year, period.month);
 
     try {
-      await getIoRedis().setex(key, 800 * 86400, JSON.stringify(totals));
+      saved = (await getIoRedis().setex(key, 800 * 86400, JSON.stringify(totals))) === 'OK';
     } catch {
       // 历史写入失败仍返回本次已获取的官方数据。
     }
   }
 
-  return { result, totals };
+  return { result, totals, saved };
 }
 export async function ledgerHistory(userId: string, game: Game, text: string) {
   const uid = await getUserMainUid(userId, game);

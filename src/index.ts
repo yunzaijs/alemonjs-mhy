@@ -1,3 +1,5 @@
+import { archiveDue } from './model/mihoyo/monthlyArchive';
+import { remindersDue } from './model/mihoyo/subscriptions';
 import { GAME_ICONS, UI_ICONS, SR_ICONS } from './assets/img/index';
 import { mhyExpose } from './expose';
 import router from './response/router';
@@ -57,6 +59,18 @@ export { fetchGameRoles, fetchUserFullInfo, mysApiFetch } from '@src/model/mihoy
 
 // ─── 模块注册 ────────────────────────────────────────
 
+let timer: ReturnType<typeof setInterval> | undefined;
+let polling = false;
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    await Promise.allSettled([archiveDue(), remindersDue()]);
+  } finally {
+    polling = false;
+  }
+}
 export default defineChildren({
   register() {
     return {
@@ -64,7 +78,12 @@ export default defineChildren({
       expose: mhyExpose
     };
   },
+  onDispose() {
+    clearInterval(timer);
+    timer = undefined;
+  },
   onCreated() {
+    timer ??= setInterval(() => void poll(), 60000).unref();
     logger.info('Mihoyo API Server Done');
   }
 });

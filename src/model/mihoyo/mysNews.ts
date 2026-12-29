@@ -32,9 +32,11 @@ interface NewsImage {
   height?: number;
 }
 interface NewsPost {
+  user?: { nickname?: string };
   cover?: NewsImage;
   image_list?: NewsImage[];
   post: {
+    game_id?: number;
     post_id: string;
     subject: string;
     cover?: string;
@@ -93,7 +95,8 @@ export async function newsDetail(gid: number, item: NewsPost) {
       const json = (await res.json()) as { retcode: number; data?: { post?: NewsPost } };
       const full = json.data?.post;
 
-      if (json.retcode === 0 && full?.post?.post_id === id && full.post.content) return { ...item, ...full, post: { ...item.post, ...full.post } };
+      if (json.retcode === 0 && full?.post?.post_id === id && (full.post.content || full.post.subject))
+        return { ...item, ...full, post: { ...item.post, ...full.post } };
     }
   } catch {}
 
@@ -113,4 +116,43 @@ export async function newsCover(item?: NewsPost) {
   await prepareIcons([cover], 'banner');
 
   return cover.icon;
+}
+
+export function articleId(gid: number, input: string) {
+  const id = input.match(/(?:^|\/)([1-9]\d{0,17})$/)?.[1];
+
+  return id && (input === id || input === newsLink(gid, id)) ? id : undefined;
+}
+export async function searchArticles(gid: number, keyword: string) {
+  const params = new URLSearchParams({ gids: String(gid), size: '10', keyword });
+
+  try {
+    const res = await fetch('https://bbs-api.miyoushe.com/post/wapi/searchPosts?' + params, { headers, redirect: 'error', signal: AbortSignal.timeout(5000) });
+
+    if (!res.ok) return;
+    const json = (await res.json()) as { retcode: number; data?: { posts: NewsPost[] } };
+
+    if (json.retcode !== 0 || !Array.isArray(json.data?.posts)) return;
+    const unique = new Map<string, NewsPost>();
+
+    for (const item of json.data.posts) {
+      const p = item?.post;
+
+      if (p && Number(p.game_id) === gid && typeof p.subject === 'string' && /^\d{1,18}$/.test(p.post_id)) {
+        unique.set(p.post_id, { ...item, post: { ...p, subject: newsText(p.subject).slice(0, 100) } });
+      }
+    }
+
+    return [...unique.values()].slice(0, 10);
+  } catch {
+    // 上游暂时不可用，区别于空搜索结果。
+  }
+}
+export async function publicArticle(gid: number, input: string) {
+  const id = articleId(gid, input);
+
+  if (!id) return;
+  const result = await newsDetail(gid, { post: { post_id: id, subject: '', content: '', created_at: 0 } });
+
+  if (Number(result.post.game_id) === gid && result.post.subject) return result;
 }
