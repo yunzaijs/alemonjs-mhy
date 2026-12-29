@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.22",
+  "version": "0.0.23",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -14,6 +14,7 @@
     "dev": "npx lvy app.ts",
     "view": "npx lvy app.ts --jsxp",
     "materials:check": "node --import tsx scripts/materials/check.mjs",
+    "materials:branches": "node --import tsx scripts/materials/branches.mjs",
     "materials:collect": "node --import tsx scripts/materials/collect.mjs",
     "materials:build": "node --import tsx scripts/materials/build.mjs",
     "materials:verify": "node --import tsx scripts/materials/verify.mjs",
@@ -63,5 +64,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "8d4f4d0c5b866c08c2fd9b2da20af2a177144e37"
+  "gitHead": "5b720c1d2e36ab9648f59260c6d722ffb3ca12fb"
 }
