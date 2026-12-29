@@ -454,7 +454,7 @@ test('QQ 私聊的喵喵分类、设置与星布帮助提供原生查询按钮',
     for (const { buttons } of body.keyboard.content.rows) {
       const widths = buttons.map(b => Array.from(b.render_data.label).length);
       assert.ok(widths.every(width => width >= 1 && width <= 4), text);
-      assert.ok(widths.reduce((a, b) => a + b, 0) <= 10, text);
+      assert.ok(widths.reduce((a, b) => a + b, 0) <= 8, text);
     }
     for (const command of groups.flat()) {
       assert.doesNotMatch(command, /排名重置|排名开启|排名关闭|安装素材|提交排名/);

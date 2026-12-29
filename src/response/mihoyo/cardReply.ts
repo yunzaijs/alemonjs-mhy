@@ -44,27 +44,38 @@ export async function sendCard(
 
   let image: Buffer | MediaResource | undefined = Buffer.isBuffer(value) && value.length ? value : undefined;
 
+  let separateButtons = false;
+
   // 扫码卡片必须在上传完成后复核会话，避免发送已被替换的二维码。
   if (qq && beforeSend && image) {
     const [media] = useMedia(event);
+    // 普通附件凭据不能转成 Markdown 素材，私密二维码也不应进入素材库。
+    const capabilities = await media.capabilities().catch(() => null);
+
+    separateButtons = rows.length > 0 && capabilities?.data?.combinations?.image?.buttonGroup === false;
     const uploaded = await media.upload({ type: 'image', usage: 'message', data: image.toString('base64') }).catch(() => null);
 
     image = uploaded?.code === ResultCode.Ok ? uploaded.data : undefined;
   }
 
-  const send = async (format: Format) => {
-    if (rows.length) format.addButtonGroup(group);
+  const send = async (format: Format, withButtons = true) => {
+    if (withButtons && rows.length) format.addButtonGroup(group);
     if (beforeSend && !(await beforeSend())) return;
 
     return message.send({ format, replyId: event.MessageId });
   };
 
   if (image) {
-    const results = await send(Format.create().addImage(image));
+    const results = await send(Format.create().addImage(image), !separateButtons);
     const result = results?.length === 1 ? results[0] : undefined;
 
     // 仅在确定消息未投递时回退。超时或未知回执不得重复发送。
-    if (!qq || !result || result.code === ResultCode.Ok) return;
+    if (!qq || !result) return;
+    if (result.code === ResultCode.Ok) {
+      if (separateButtons) await send(Format.create().addText('米游社登录操作'));
+
+      return;
+    }
     const media = result.media;
     const rejected = media && 'rejectedBeforeDelivery' in media && media.rejectedBeforeDelivery === true;
 

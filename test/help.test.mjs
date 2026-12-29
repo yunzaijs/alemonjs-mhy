@@ -136,7 +136,7 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
           for (const row of body.keyboard.content.rows) {
             const widths = row.buttons.map(b => Array.from(b.render_data.label).length);
             assert.ok(widths.every(width => width >= 1 && width <= 4));
-            assert.ok(widths.reduce((a, b) => a + b, 0) <= 10);
+            assert.ok(widths.reduce((a, b) => a + b, 0) <= 8);
           }
           assert.equal(body.media.file_info, 'fixture-image');
           assert.equal(body.markdown, undefined);

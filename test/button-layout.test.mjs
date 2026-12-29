@@ -16,9 +16,14 @@ test('按钮分行保留指令、参数和顺序，按 Unicode 字符计算宽�
       assert.ok(row.length > 0 && row.length <= 5);
       const widths = row.map(([name]) => Array.from(name).length);
       assert.ok(widths.every(n => n >= 1 && n <= 4));
-      assert.ok(widths.reduce((a, b) => a + b, 0) <= 10);
+      assert.ok(widths.reduce((a, b) => a + b, 0) <= 8);
     }
   }
   const menu = ['面板', '资料', '社区', '管理'].map(name => [name, '/喵喵' + name + '帮助']);
   assert.deepEqual(buttonLayout([menu]), [menu]);
+});
+
+test('连续六个双字按钮优先分成两行六字', () => {
+  const menu = ['面板', '资料', '社区', '管理', '星布', '全部'].map(name => [name, '/' + name]);
+  assert.deepEqual(buttonLayout([menu]), [menu.slice(0, 3), menu.slice(3)]);
 });
