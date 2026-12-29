@@ -1,13 +1,20 @@
-import { parseCatalog, bh2ImageEntry } from '../../src/model/mihoyo/bh2Catalog.ts';
 import assert from 'node:assert/strict';
-const root = 'https://raw.githubusercontent.com/l52312516-cell/Honkai-Academy-2-Illustrated-Guide/HEAD/';
-async function get(path) {
-  const r = await fetch(root + path, { signal: AbortSignal.timeout(60000), redirect: 'error' });
-  if (!r.ok) throw Error('崩坏2图鉴 HTTP ' + r.status);
-  return Buffer.from(await r.arrayBuffer());
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// HEAD 是精简版，只有 Release 与机器人实际安装的全量图鉴一致。
+const dir = await mkdtemp(join(tmpdir(), 'mhy-bh2-audit-'));
+process.env.BH2_CATALOG_DIR = dir;
+try {
+  const { updateBh2Catalog } = await import('../../src/model/mihoyo/bh2Update.ts');
+  const { auditBh2 } = await import('../../src/model/materials/bh2.ts');
+  const status = await updateBh2Catalog(true);
+  assert.match(status, /已加载图鉴/);
+  const a = await auditBh2();
+  console.log(a.version, a.total, '条目', a.images, '原图', a.reused, '复用');
+  assert.deepEqual(a.missing, []);
+  assert.deepEqual(a.broken, []);
+} finally {
+  await rm(dir, { recursive: true, force: true });
 }
-const manifest = JSON.parse(await get('manifest.json'));
-const entries = parseCatalog(manifest, await get('data/catalog.json'));
-const missing = entries.filter(e => !bh2ImageEntry(e, entries).image);
-console.log('崩坏2在线图鉴', manifest.version, entries.length, '条目，未配图', missing.length);
-assert.deepEqual(missing.map(e => e.name).slice(0, 20), []);

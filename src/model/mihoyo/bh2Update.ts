@@ -123,6 +123,35 @@ async function download(asset: Asset, path: string) {
   throw Error('下载或校验失败');
 }
 
+type Release = { tag_name: string; assets: Asset[] };
+async function latestRelease(): Promise<Release> {
+  const response = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', { signal: AbortSignal.timeout(10000) });
+
+  if (response.ok) return response.json();
+  if (![403, 429].includes(response.status)) throw Error('版本查询失败');
+  // 公共 API 限流时从同一仓库的 Release 页面读取摘要，镜像只提供文件。
+  const base = 'https://github.com/' + repo + '/releases/';
+  const latest = await fetch(base + 'latest', { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+  const location = latest.headers.get('location') ?? '';
+  const tag = location.slice((base + 'tag/').length);
+
+  if (!location.startsWith(base + 'tag/') || !/^v_?\d+(?:\.\d+)+$/.test(tag)) throw Error('版本重定向异常');
+  const page = await fetch(base + 'expanded_assets/' + tag, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+
+  if (!page.ok) throw Error('版本页面不可用');
+  const url = base + 'download/' + tag + '/' + file;
+  const link = 'href="' + new URL(url).pathname + '"';
+  const row = (await page.text()).split('</li>').find(r => r.includes(link));
+  const digest = row?.match(/sha256:[0-9a-f]{64}\b/)?.[0];
+
+  if (!digest) throw Error('缺少发布摘要');
+  const head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(15000) });
+
+  if (!head.ok) throw Error('无法获取发布文件大小');
+
+  return { tag_name: tag, assets: [{ name: file, size: Number(head.headers.get('content-length')), digest, browser_download_url: url }] };
+}
+
 let busy = false;
 
 export async function updateBh2Catalog(force: boolean) {
@@ -132,10 +161,7 @@ export async function updateBh2Catalog(force: boolean) {
   let archive = '';
 
   try {
-    const response = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', { signal: AbortSignal.timeout(10000) });
-
-    if (!response.ok) throw Error('版本查询失败');
-    const release = (await response.json()) as { tag_name: string; assets: Asset[] };
+    const release = await latestRelease();
     const asset = release.assets.find(a => a.name === file);
     const revision = release.tag_name.replace(/^v_?/, '');
 
