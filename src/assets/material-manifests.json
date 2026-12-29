@@ -1,17 +1,17 @@
 {
   "icons": {
     "key": "icons",
-    "version": 2,
+    "version": 3,
     "count": 1420,
-    "size": "23.1",
-    "digest": "a436ef7862b86352922e98a403c0da56c5c1eff78befae65d90c70edae726487"
+    "size": "17.7",
+    "digest": "dd68b65fbe72ec225b06e9718a23d72fc80993e18302cf8b6283c738cce2548c"
   },
   "common": {
     "key": "common",
-    "version": 2,
+    "version": 3,
     "count": 88,
     "size": "0.4",
-    "digest": "f9dec9f27073d1cd57cfc924917124bfe932ec5122b22853cce841aac4ddafcf"
+    "digest": "9ad8227b28827bf72c418c378e0b5b39ecea23995384a82717fc6f02b1838b4d"
   },
   "gs": {
     "key": "gs",
@@ -22,17 +22,17 @@
   },
   "gsArt": {
     "key": "gsArt",
-    "version": 2,
+    "version": 3,
     "count": 638,
     "size": "88.7",
-    "digest": "2701be8877e0dd27a4755052ae16bc62cac00264a4be65e4a084988d6019111d"
+    "digest": "7cf786664e260eb465a5f0bb65fc348830da4af1fe8c6136f3389f720461b91f"
   },
   "gsRole": {
     "key": "gsRole",
-    "version": 2,
+    "version": 3,
     "count": 1643,
-    "size": "19.6",
-    "digest": "1de6aa2a5b942009deddb4d9e830920e2eb3ee25cec37c40563d300832e82e1e"
+    "size": "19.5",
+    "digest": "d15919f6ac31256539a022d7f7fd71718c15c0dd7a35e6cefb3ade207af06a75"
   },
   "gsEquip": {
     "key": "gsEquip",
@@ -43,59 +43,59 @@
   },
   "gsItem": {
     "key": "gsItem",
-    "version": 3,
+    "version": 4,
     "count": 2257,
-    "size": "66.9",
-    "digest": "f7a1e50f7bdb6132c2cb6a1a9d41245899314b9f7f2f3beb145a7b5022d8c260"
+    "size": "59.2",
+    "digest": "222c91b9e63cf3f9e10c2b9db63c74f0b7d156e80a865fe4c4b76fae3aeccbf8"
   },
   "sr": {
     "key": "sr",
-    "version": 3,
+    "version": 4,
     "count": 109,
     "size": "3.6",
-    "digest": "82975ffbe2c70471c51954b3e6b5d557753191a5c05ab31b397d199bc9df5d1d"
+    "digest": "9b99c85b60c33a88eaee69e54145daec1d517d4584a27810e12c38833b239670"
   },
   "srArt": {
     "key": "srArt",
-    "version": 2,
+    "version": 3,
     "count": 390,
-    "size": "148.4",
-    "digest": "3dc29e5e1f84430fa6b70ddb26f9dab729be1ebb9760592904b411fcdc97dbb1"
+    "size": "142.4",
+    "digest": "e34578f5d5fa08ca130420575f07a7ac858a5f92472cacbbc42992e12a4feb26"
   },
   "srRole": {
     "key": "srRole",
-    "version": 2,
+    "version": 3,
     "count": 1599,
-    "size": "31.6",
-    "digest": "b31edeb1e92541c2b0a85bd7c74c9ff22b692352a9cfe50b99e96a7d4252d314"
+    "size": "27.8",
+    "digest": "af987376bfb405da417660dc725757913f53ad67d342c2ea6c490b6eb0a5337e"
   },
   "srEquip": {
     "key": "srEquip",
-    "version": 3,
+    "version": 4,
     "count": 439,
-    "size": "11.7",
-    "digest": "ad36c75ccbb3f1c7f085a57bab574ecab874ca966c85a0443b5f34e4bda1208b"
+    "size": "11.8",
+    "digest": "651fa282c11008f5a014ab353a4ea2652430667725f1422e74238cf58244a00a"
   },
   "srItem": {
     "key": "srItem",
-    "version": 2,
+    "version": 3,
     "count": 349,
     "size": "3.4",
-    "digest": "4cb97f3770f5fb33d367a23c6128a9a241cafb7dd1de6329a21c78fb91421180"
+    "digest": "ea81dd39c7f794950180b14af850335a290f299be31e60f2111cc1a1f8bd5742"
   },
   "zzzRole": {
     "key": "zzzRole",
-    "version": 2,
+    "version": 3,
     "count": 141,
-    "size": "11.3",
-    "digest": "2b40f28a2641973c85bf29332e68417d56427cefa268ddcb168c0bac9e51422e"
+    "size": "11.0",
+    "digest": "fc9a4f817d427e4cb87e32978af153ae7803aee23236fcd516f613448a86ddca"
   },
   "zzzArt": {
     "key": "zzzArt",
-    "version": 2,
+    "version": 3,
     "count": 259,
-    "size": "94.1",
-    "digest": "472fd8d2ffb0f233d446088ac0a5847368f57d6d0a5aa5a07865cc9894b41053"
+    "size": "93.6",
+    "digest": "02452fa4714b264cd6753a8b571cbad99880691455a16ddc723a0f9de42d794f"
   },
   "zzzEquip": {
     "key": "zzzEquip",
@@ -106,101 +106,101 @@
   },
   "zzzItem": {
     "key": "zzzItem",
-    "version": 2,
+    "version": 3,
     "count": 402,
-    "size": "22.4",
-    "digest": "fb479c16ac3f8d9e8d472c4a5e7a19d1c93e50ff89cf604d7f908715b28f278b"
+    "size": "22.0",
+    "digest": "b0df8da854d8f37bf1a6cb3965fb43cf290549c977977af73aae145dd95a1bbc"
   },
   "bh3Role": {
     "key": "bh3Role",
-    "version": 2,
+    "version": 3,
     "count": 273,
-    "size": "9.9",
-    "digest": "937219e6f6f9301e5ee138919322641dbc773ef7280f5f30407977bc8fc08c54"
+    "size": "8.9",
+    "digest": "f657419bb1338cf2248385894fbea21531994ad29408e0e02a5f5037c2248f5a"
   },
   "bh3Equip": {
     "key": "bh3Equip",
-    "version": 2,
+    "version": 3,
     "count": 1098,
-    "size": "31.7",
-    "digest": "ef66262cdc565a2d740ce38b9c9b2671a4c073e7de67771632ff78f6f6223d4f"
+    "size": "29.7",
+    "digest": "3f77836c8c6771077c8ecc90f1238e478a8b61a02fe544eff622dbb1d8dba8e7"
   },
   "bh3Item": {
     "key": "bh3Item",
-    "version": 2,
+    "version": 3,
     "count": 671,
-    "size": "105.6",
-    "digest": "39aeffbc87ee16d09f1471e7629a382499c905de523cee651790be7762fcf927"
+    "size": "89.3",
+    "digest": "230a7cf70ef9da7457e1674c9502898f4363f3ce11a272e1c48f59e012444bdb"
   },
   "hygRole": {
     "key": "hygRole",
-    "version": 2,
+    "version": 3,
     "count": 10,
     "size": "0.4",
-    "digest": "eeda7123322d36c84c2f817abec76c8e0a70605c4c285e39b4edb43a75381a52"
+    "digest": "9e0fe54a0ff6fd2c8f885951c1f3d9bb78d69d93fd51f2298f68297a2a46987d"
   },
   "hygItem": {
     "key": "hygItem",
-    "version": 2,
+    "version": 3,
     "count": 624,
-    "size": "100.7",
-    "digest": "1c56fcb6e26b09892b0bf8c4c474a9eece32d19c0b1dfd9e0fdfb3795e01d13c"
+    "size": "92.4",
+    "digest": "63c8c355fc4c7d91769e927832d1c0d6cf10e0734fda867295f89f803378b6ee"
   },
   "bh3Art3": {
     "key": "bh3Art3",
-    "version": 2,
+    "version": 4,
     "count": 24,
-    "size": "118.7",
-    "digest": "a65df60a9d8c2fdb624455d1a8af5ac315cd25b895793de96162d0d91c7de407"
+    "size": "96.7",
+    "digest": "f67171648b558fd415b233d92cd6ada5990374c6cb1da9d8690c1b87d41922db"
   },
   "bh3Art4": {
     "key": "bh3Art4",
-    "version": 2,
+    "version": 4,
     "count": 23,
-    "size": "108.4",
-    "digest": "d5510c1a47c9f1479b34bf48bdb9845086c9fd4d2105a46b6c185c7b32e07adf"
+    "size": "92.3",
+    "digest": "4e1e69cdc95c234392974fb5d3b025623b7cad241acdf75047ce645007fc60eb"
   },
   "bh3Art0": {
     "key": "bh3Art0",
-    "version": 2,
+    "version": 4,
     "count": 24,
-    "size": "142.8",
-    "digest": "624e8ea66e026d895661f465d257e8adcc85f21a51aa1245263b8696ed3c5108"
+    "size": "119.4",
+    "digest": "e70bef4ba3da9bf3ee2da59584be8e9e329059a3f3c70b2d48c8c6ac209a4c15"
   },
   "bh3Art5": {
     "key": "bh3Art5",
-    "version": 2,
+    "version": 4,
     "count": 28,
-    "size": "148.7",
-    "digest": "e1e74fe473ba621a3ad2920fde3d85978095a91e4e73ee99e215294e65e7e668"
+    "size": "134.9",
+    "digest": "4d39fd32c8673b85dbe4fe3337f47141b458e08ca437f8294157b8f475eeb877"
   },
   "bh3Art1": {
     "key": "bh3Art1",
-    "version": 2,
+    "version": 4,
     "count": 25,
-    "size": "123.0",
-    "digest": "b8b918fdfde574d32bebfa630c8b29582b7a78365ab966102bfcbe49913e8305"
+    "size": "106.4",
+    "digest": "d9dbaed7793b755ccf0955e43c932191260c6a5895c3e2b3c3ce79afd439c7af"
   },
   "bh3Art6": {
     "key": "bh3Art6",
-    "version": 3,
+    "version": 5,
     "count": 34,
-    "size": "188.1",
-    "digest": "4f494eb1e85124d7b290cf50990a6ce0d4d307156fd7a7879ab3c13875b99733"
+    "size": "167.0",
+    "digest": "92a6082f05f02fa0f82794b30627edbe9c68f4eefd4be98d5900c23ef4b6c6d5"
   },
   "bh3Art2": {
     "key": "bh3Art2",
-    "version": 2,
+    "version": 4,
     "count": 30,
-    "size": "180.5",
-    "digest": "c9beda7ade4a21ce69643db94faab513217cfd8eeab77a30f73993308ab6330e"
+    "size": "149.4",
+    "digest": "3317a15a784ab50cea9f06f151765675759f41ea0882b44572f15f81ceab70fa"
   },
   "bh3Art7": {
     "key": "bh3Art7",
-    "version": 2,
+    "version": 4,
     "count": 26,
-    "size": "124.1",
-    "digest": "49bda31a0bdc91f9a36ae318f03b231b1eafd643935151a320bbc271b5c78ac2"
+    "size": "104.1",
+    "digest": "3c4e4390e98f5cd847402459d547abfa4006bc7e94066eac4b6fac27f10defdd"
   },
   "nxxNews": {
     "key": "nxxNews",
@@ -225,10 +225,10 @@
   },
   "gsCards": {
     "key": "gsCards",
-    "version": 2,
+    "version": 3,
     "count": 727,
-    "size": "185.6",
-    "digest": "05f4d23412b77bc6514fd8394fd30cd4216b20eed3f1cc5139d4a3a65a0cbf20"
+    "size": "175.5",
+    "digest": "4f3cda2627720da6da437d1543962043f0f312e132bde4e51fc984c251b67117"
   },
   "bh3News": {
     "key": "bh3News",

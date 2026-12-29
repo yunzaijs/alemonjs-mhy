@@ -1,0 +1,58 @@
+{
+  "gsCards": {
+    "source": "05f4d23412b77bc6514fd8394fd30cd4216b20eed3f1cc5139d4a3a65a0cbf20",
+    "compressed": "4f3cda2627720da6da437d1543962043f0f312e132bde4e51fc984c251b67117"
+  },
+  "bh3Role": {
+    "source": "937219e6f6f9301e5ee138919322641dbc773ef7280f5f30407977bc8fc08c54",
+    "compressed": "f657419bb1338cf2248385894fbea21531994ad29408e0e02a5f5037c2248f5a"
+  },
+  "bh3Equip": {
+    "source": "ef66262cdc565a2d740ce38b9c9b2671a4c073e7de67771632ff78f6f6223d4f",
+    "compressed": "3f77836c8c6771077c8ecc90f1238e478a8b61a02fe544eff622dbb1d8dba8e7"
+  },
+  "bh3Item": {
+    "source": "39aeffbc87ee16d09f1471e7629a382499c905de523cee651790be7762fcf927",
+    "compressed": "230a7cf70ef9da7457e1674c9502898f4363f3ce11a272e1c48f59e012444bdb"
+  },
+  "bh3Art0": {
+    "source": "624e8ea66e026d895661f465d257e8adcc85f21a51aa1245263b8696ed3c5108",
+    "compressed": "e70bef4ba3da9bf3ee2da59584be8e9e329059a3f3c70b2d48c8c6ac209a4c15"
+  },
+  "bh3Art1": {
+    "source": "b8b918fdfde574d32bebfa630c8b29582b7a78365ab966102bfcbe49913e8305",
+    "compressed": "d9dbaed7793b755ccf0955e43c932191260c6a5895c3e2b3c3ce79afd439c7af"
+  },
+  "bh3Art2": {
+    "source": "c9beda7ade4a21ce69643db94faab513217cfd8eeab77a30f73993308ab6330e",
+    "compressed": "3317a15a784ab50cea9f06f151765675759f41ea0882b44572f15f81ceab70fa"
+  },
+  "bh3Art3": {
+    "source": "a65df60a9d8c2fdb624455d1a8af5ac315cd25b895793de96162d0d91c7de407",
+    "compressed": "f67171648b558fd415b233d92cd6ada5990374c6cb1da9d8690c1b87d41922db"
+  },
+  "bh3Art4": {
+    "source": "d5510c1a47c9f1479b34bf48bdb9845086c9fd4d2105a46b6c185c7b32e07adf",
+    "compressed": "4e1e69cdc95c234392974fb5d3b025623b7cad241acdf75047ce645007fc60eb"
+  },
+  "bh3Art5": {
+    "source": "e1e74fe473ba621a3ad2920fde3d85978095a91e4e73ee99e215294e65e7e668",
+    "compressed": "4d39fd32c8673b85dbe4fe3337f47141b458e08ca437f8294157b8f475eeb877"
+  },
+  "bh3Art6": {
+    "source": "4f494eb1e85124d7b290cf50990a6ce0d4d307156fd7a7879ab3c13875b99733",
+    "compressed": "92a6082f05f02fa0f82794b30627edbe9c68f4eefd4be98d5900c23ef4b6c6d5"
+  },
+  "bh3Art7": {
+    "source": "49bda31a0bdc91f9a36ae318f03b231b1eafd643935151a320bbc271b5c78ac2",
+    "compressed": "3c4e4390e98f5cd847402459d547abfa4006bc7e94066eac4b6fac27f10defdd"
+  },
+  "hygRole": {
+    "source": "eeda7123322d36c84c2f817abec76c8e0a70605c4c285e39b4edb43a75381a52",
+    "compressed": "9e0fe54a0ff6fd2c8f885951c1f3d9bb78d69d93fd51f2298f68297a2a46987d"
+  },
+  "hygItem": {
+    "source": "1c56fcb6e26b09892b0bf8c4c474a9eece32d19c0b1dfd9e0fdfb3795e01d13c",
+    "compressed": "63c8c355fc4c7d91769e927832d1c0d6cf10e0734fda867295f89f803378b6ee"
+  }
+}

@@ -47,6 +47,7 @@ for (const [gid, g] of news) {
 }
 const json = 'src/assets/material-manifests.json';
 const index = read(json);
+const compressed = read('scripts/materials/compression.json');
 const save = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
 for (const [key, { files, rows }] of Object.entries(groups)) {
   const dir = 'data/alemonjs-miao/bundles/materials-' + libraries[key][1];
@@ -60,6 +61,14 @@ for (const [key, { files, rows }] of Object.entries(groups)) {
   }
   if (size > 256 * 1024 * 1024) throw Error(key);
   const digest = hash.digest('hex');
+  // 官方原图与已发布的无损压缩包有不同摘要。只接受同一批次的配对，避免每周误报或覆盖压缩结果。
+  if (compressed[key]?.source === digest && index[key]?.digest === compressed[key].compressed) {
+    if (!process.argv.includes('--check') && !fs.existsSync(dir + '/materials.json')) {
+      throw Error(key + ' 已发布无损压缩版，请先获取对应的离线包');
+    }
+    console.log(key, '原图未变化，保留无损压缩版');
+    continue;
+  }
   const version = index[key]?.digest === digest ? index[key].version : (index[key]?.version ?? 1) + 1;
   index[key] = { key, version, count: files.size, size: (size / 1048576).toFixed(1), digest };
   console.log(key, files.size, index[key].size);
