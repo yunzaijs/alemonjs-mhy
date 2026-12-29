@@ -1,5 +1,5 @@
 import { createResult, ResultCode } from 'alemonjs';
-import { closeRenderer } from './close-renderer.mjs';
+import './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
@@ -7,7 +7,8 @@ import { assertCardRoute, assertExternalRoute } from './card-routes.mjs';
 import { pages, documentedCommands, helpExamples, miaoReferences } from './help-examples.mjs';
 import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp, connectQQ } from './card-app.mjs';
-import { picture, renderComponentIsHtmlToBuffer } from 'jsxp';
+import { Component, Playwright } from 'jsxp';
+import { createElement } from 'react';
 import plugin from '../lib/index.js';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -31,9 +32,19 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
   const app = createTestApp({ timeoutMs: 20000 });
   const events = createTestEvents();
   const hashes = new Set();
-  const renderer = await picture();
+  // Playwright 对同一页多次截图可能存在像素差异。核对完整 HTML 和每次实际发送的 PNG。
+  const render = t.mock.method(Playwright.prototype, 'render');
+  const renderedHash = async expectedHtmlHash => {
+    const calls = render.mock.calls;
+    render.mock.resetCalls();
+    assert.equal(calls.length, 1);
+    assert.equal(digest(calls[0].arguments[0]), expectedHtmlHash);
+    const png = await calls[0].result;
+    assert.ok(Buffer.isBuffer(png));
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    return digest(png);
+  };
   try {
-    assert.ok(renderer, '需要可用的 Chrome 或 Chromium');
     await app.mount(plugin, {}, 'alemonjs-mhy');
     const uploads = [];
     const requests = [];
@@ -52,9 +63,7 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
       }
     );
     for (const [text, component, props] of pages) {
-      const expected = await renderComponentIsHtmlToBuffer(component, props);
-      assert.ok(Buffer.isBuffer(expected), text);
-      assert.equal(expected.subarray(1, 4).toString(), 'PNG');
+      const expected = await new Component().compile({ component: createElement(component, props) }, 'local');
       const hash = digest(expected);
       assert.ok(!hashes.has(hash), text + ' 与其他帮助页重复');
       hashes.add(hash);
@@ -107,13 +116,13 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
           assert.equal(images.length, 1);
           assert.ok(images[0].value.startsWith('base64://'));
           const actual = Buffer.from(images[0].value.slice('base64://'.length), 'base64');
-          assert.equal(digest(actual), hash);
+          assert.equal(digest(actual), await renderedHash(hash));
 
           // 使用已安装的 QQ 适配器组装出站请求，仅替换上传和 HTTP 传输。
           await app.clock.advance(1100);
           const qq = await app.dispatch(events[mode]({ text, platform: 'qq-bot' }));
           assert.deepEqual(qq.errors, []);
-          assert.deepEqual(uploads.splice(0), [hash]);
+          assert.deepEqual(uploads.splice(0), [await renderedHash(hash)]);
           const sends = qq.actions.filter(a => a.name === 'message.send');
           assert.equal(sends.length, 1);
           assert.deepEqual(
@@ -190,6 +199,5 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
     });
   } finally {
     await app.dispose();
-    await closeRenderer(renderer);
   }
 });

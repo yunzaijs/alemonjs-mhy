@@ -1,9 +1,8 @@
-import { closeRenderer } from './close-renderer.mjs';
+import './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp } from './card-app.mjs';
-import { picture } from 'jsxp';
 import plugin, { resolveGame, bindUserCookie, resolveSignGameKey } from '../lib/index.js';
 import { archive, wikiLines, matchArmors } from '../lib/model/mihoyo/bh3Archive.js';
 import { bh3RouteRules } from '../lib/constants/mihoyo.js';
@@ -170,6 +169,5 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
     await app.dispose();
     globalThis.ioRedis = previous.redis;
     globalThis.fetch = previous.fetch;
-    await closeRenderer(await picture());
   }
 });

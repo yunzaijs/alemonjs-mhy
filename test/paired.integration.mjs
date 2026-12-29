@@ -1,6 +1,6 @@
 // 在两个仓库均构建后执行。将同一进程内的插件和宿主绑定到当前工作区。
 import { documentedCommands, helpExamples, miaoReferences } from './help-examples.mjs';
-import { closeRenderer } from './close-renderer.mjs';
+import './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp, connectQQ } from './card-app.mjs';
-import { picture } from 'jsxp';
 import mhy, { prepareMihoyoIcons, sendMihoyoCard } from '../lib/index.js';
 import official from '../lib/response/router.js';
 
@@ -199,7 +198,6 @@ test('星布个人记录、快照、群排行与撤回', async t => {
     globalThis.ioRedis = redis;
     globalThis.fetch = fetch;
     await app.dispose();
-    await closeRenderer(await picture());
   });
   await app.mount(mhy, {}, 'alemonjs-mhy');
   await app.mount(miao, {}, 'alemonjs-miao');
@@ -611,7 +609,6 @@ test('双插件按任意顺序挂载均只回复一次', async t => {
     globalThis.ioRedis = redis;
     globalThis.fetch = fetch;
     hooks.deregister();
-    await closeRenderer(await picture());
   });
   const games = [
     ['alemonjs-mhy', mhy],

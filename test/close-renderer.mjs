@@ -1,9 +1,10 @@
-// macOS Chrome 更新进程可能在浏览器退出后继续持有 stderr 的写端。
-// 等待 Puppeteer 正常关闭，只释放本次启动的浏览器管道对 Node 事件循环的引用。
-export async function closeRenderer(renderer) {
-  const browser = renderer?.puppeteer.browser;
-  if (!browser) return;
-  const child = browser.process();
-  await browser.close();
-  if (child && (child.exitCode !== null || child.signalCode !== null)) child.stderr?.unref?.();
-}
+import { after, mock } from 'node:test';
+import { Playwright } from 'jsxp';
+
+// jsxp 1.4 直接复用内部 Playwright 实例。记录真实启动调用，文件结束时统一关闭。
+const start = mock.method(Playwright.prototype, 'start');
+after(async () => {
+  const renderers = new Set(start.mock.calls.map(call => call.this));
+  start.mock.restore();
+  for (const renderer of renderers) await renderer.close();
+});

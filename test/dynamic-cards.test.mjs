@@ -1,4 +1,4 @@
-import { closeRenderer } from './close-renderer.mjs';
+import './close-renderer.mjs';
 import { uidEval } from './uid-store.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -6,7 +6,7 @@ import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp, connectQQ } from './card-app.mjs';
 import React from 'react';
 import { RecordFrame, Portrait } from '../lib/img/views/RecordFrame.js';
-import { picture, renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import { createResult, ResultCode } from 'alemonjs';
 import QRCode from 'qrcode';
 import plugin from '../lib/index.js';
@@ -515,6 +515,5 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
     await app.dispose();
     globalThis.fetch = previous.fetch;
     globalThis.ioRedis = previous.redis;
-    await closeRenderer(await picture());
   }
 });

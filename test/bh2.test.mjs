@@ -1,9 +1,8 @@
-import { closeRenderer } from './close-renderer.mjs';
+import './close-renderer.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp } from './card-app.mjs';
-import { picture } from 'jsxp';
 import plugin from '../lib/index.js';
 import { bh2Command } from '../lib/constants/mihoyo.js';
 import { bh2Lines, queryBh2 } from '../lib/model/mihoyo/bh2.js';
@@ -62,7 +61,6 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
   for (const expected of ['300 天', '23.5%', '装备图鉴　0', '1 / 0 / —', '1 天 1 小时']) assert.ok(lines.includes(expected), expected);
   const app = createTestApp({ timeoutMs: 20000 });
   const events = createTestEvents();
-  const renderer = await picture();
   try {
     await app.mount(plugin, {}, 'alemonjs-mhy');
     for (const [mode, text] of [
@@ -117,7 +115,6 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
     assert.deepEqual(await getUserUids('test-user', 'bh2'), ['123456', '234567']);
   } finally {
     await app.dispose();
-    await closeRenderer(renderer);
   }
 });
 
@@ -205,7 +202,6 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
     return Response.json({ retcode: 0, data: { list: [role] } });
   });
   const app = createTestApp({ timeoutMs: 20000 });
-  const renderer = await picture();
   const events = createTestEvents();
   const send = async (mode, master, body) => {
     await app.clock.advance(1100);
@@ -233,6 +229,5 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
     assert.equal(hashes.size, 0);
   } finally {
     await app.dispose();
-    await closeRenderer(renderer);
   }
 });
