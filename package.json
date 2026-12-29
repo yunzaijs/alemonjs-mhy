@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.21",
+  "version": "0.0.22",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -13,13 +13,17 @@
     "app": "node index.js",
     "dev": "npx lvy app.ts",
     "view": "npx lvy app.ts --jsxp",
+    "materials:check": "node --import tsx scripts/materials/check.mjs",
+    "materials:collect": "node --import tsx scripts/materials/collect.mjs",
+    "materials:build": "node --import tsx scripts/materials/build.mjs",
+    "materials:verify": "node --import tsx scripts/materials/verify.mjs",
     "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
     "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "precommit": "lint-staged",
     "check": "tsc --noEmit && yarn lint && yarn test",
-    "test": "yarn build && node --test --test-concurrency=1 test/*.test.mjs",
+    "test": "yarn materials:check && yarn build && node --test --test-concurrency=1 test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
     "test:cards": "yarn build && node --test --test-concurrency=1 test/dynamic-cards.test.mjs test/help.test.mjs",
@@ -28,14 +32,15 @@
   },
   "dependencies": {
     "@alemonjs/db": "^0.0.21",
-    "yauzl": "^2.10.0",
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
+    "isomorphic-git": "^1.37.4",
     "jsxp": "^1.4.0",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.5",
-    "react-dom": "^19.2.5"
+    "react-dom": "^19.2.5",
+    "yauzl": "^2.10.0"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
@@ -58,5 +63,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "14779e97094a3d324bef13979df7cd36a740ddb1"
+  "gitHead": "8d4f4d0c5b866c08c2fd9b2da20af2a177144e37"
 }
