@@ -6,7 +6,7 @@ import { mihoyoConstants } from '@src/constants/mihoyo';
 type Note =
   | DailyNoteData
   | { game: 'bh3'; current_stamina: number; max_stamina: number; stamina_recover_time: number; current_train_score: number; max_train_score: number };
-export type NoteEntry = { game: Note['game']; note?: Note; error?: string };
+export type NoteEntry = { nickname?: string; game: Note['game']; note?: Note; error?: string };
 const themes = {
   gs: ['#f5efe4', '#39445a', '#a47a41', '✦ 每日委托'],
   sr: ['#eeeeef', '#24242a', '#b2701b', '每日实训'],
@@ -37,13 +37,13 @@ export function summarizeNote({ game, note: d, error }: NoteEntry) {
   };
 }
 export default function NoteOverview({ data }: { data: NoteEntry[] }) {
-  const notes = data.map(summarizeNote);
+  const notes = data.map(d => ({ ...summarizeNote(d), nickname: d.nickname }));
 
   return (
     <RecordFrame
       game='mhy'
       title='实时便签'
-      caption='米哈游助手 · 各游戏当前角色'
+      caption={notes[0]?.nickname ? '米哈游助手 · 本人绑定角色' : '米哈游助手 · 当前角色'}
       overview={
         <Metrics
           items={[
@@ -60,7 +60,7 @@ export default function NoteOverview({ data }: { data: NoteEntry[] }) {
 
         return (
           <section
-            key={n.game}
+            key={n.nickname ?? n.game}
             style={{
               position: 'relative',
               overflow: 'hidden',
@@ -77,7 +77,9 @@ export default function NoteOverview({ data }: { data: NoteEntry[] }) {
             )}
             <div className='row'>
               <img width={58} height={58} src={GAME_ICONS[n.game]} style={{ borderRadius: 15 }} />
-              <b style={{ fontSize: 28 }}>{mihoyoConstants.games[n.game].name}</b>
+              <b style={{ fontSize: 28 }}>
+                {mihoyoConstants.games[n.game].name} {n.nickname}
+              </b>
               <b style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 12, color: n.full ? bg : tint, background: n.full ? tint : 'transparent' }}>
                 {n.recover}
               </b>

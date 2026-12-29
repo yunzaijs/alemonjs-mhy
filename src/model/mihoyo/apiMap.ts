@@ -35,6 +35,8 @@ const cnEndpoints: Record<RecordGame, Record<string, MihoyoApiEndpoint>> = {
     },
     detail: { host: 'https://api-takumi.mihoyo.com', path: '/event/e20200928calculate/v1/sync/avatar/detail', method: 'GET' },
     compute: { host: 'https://api-takumi.mihoyo.com', path: '/event/e20200928calculate/v3/batch_compute', method: 'POST' },
+    blueprint: { host: 'https://api-takumi.mihoyo.com', path: '/event/e20200928calculate/v1/furniture/blueprint', method: 'GET' },
+    blueprintCompute: { host: 'https://api-takumi.mihoyo.com', path: '/event/e20200928calculate/v1/furniture/compute', method: 'POST' },
     avatarSkill: { host: 'https://api-takumi.mihoyo.com', path: '/event/e20200928calculate/v1/avatarSkill/list', method: 'GET' },
     ys_ledger: { host: 'https://hk4e-api.mihoyo.com', path: '/event/ys_ledger/monthInfo', method: 'GET' },
     deckList: { host: 'https://api-takumi-record.mihoyo.com', path: '/game_record/app/genshin/api/gcg/deckList', method: 'GET' },
@@ -82,6 +84,8 @@ const osEndpoints: Record<RecordGame, Record<string, MihoyoApiEndpoint>> = {
     hardChallengePopularity: { host: 'https://bbs-api-os.hoyolab.com', path: '/game_record/app/genshin/api/hard_challenge/popularity', method: 'GET' },
     detail: { host: 'https://sg-public-api.hoyolab.com', path: '/event/calculateos/sync/avatar/detail', method: 'GET' },
     compute: { host: 'https://sg-public-api.hoyolab.com', path: '/event/calculateos/compute', method: 'POST' },
+    blueprint: { host: 'https://sg-public-api.hoyolab.com', path: '/event/calculateos/furniture/blueprint', method: 'GET' },
+    blueprintCompute: { host: 'https://sg-public-api.hoyolab.com', path: '/event/calculateos/furniture/compute', method: 'POST' },
     avatarSkill: { host: 'https://sg-public-api.hoyolab.com', path: '/event/calculateos/avatar/skill_list', method: 'GET' },
     ys_ledger: { host: 'https://sg-hk4e-api.hoyolab.com', path: '/event/ysledgeros/month_info', method: 'GET' },
     deckList: { host: 'https://bbs-api-os.hoyolab.com', path: '/game_record/app/genshin/api/gcg/deckList', method: 'GET' },
@@ -153,8 +157,7 @@ export const buildMihoyoApiUrl = (request: MihoyoApiRequest): MihoyoApiUrlResult
 
   // GET: role_id/server 始终放入 query
   const queryString = buildQueryString({
-    role_id: request.uid,
-    server: region.server,
+    ...(request.api === 'blueprint' ? {} : { role_id: request.uid, server: region.server }),
     ...(request.query ?? {})
   });
 

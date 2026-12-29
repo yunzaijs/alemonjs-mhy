@@ -45,6 +45,7 @@ function common(game: keyof typeof gameNames) {
 }
 export const gsRouteRules = {
   ...common('gs'),
+  talentRefresh: command('gs', /(?:刷新|更新)天赋(?:\s+[一-龥·]{1,16})?/u),
   hardChallenge: command('gs', /(?:本期|上期|往期)?(?:幽境危战|幽境|危战)(?:单人|单挑|组队|多人|合作|最佳)?/),
   materials: command('gs', /(?:(?:今日|明日|今天|明天|每日|周[1-7一二三四五六日天])(?:素材|材料|天赋)|素材|材料)/),
   dailyNote: /^[!！/#＃](?:原神(?:体力|树脂|查询体力|实时便笺|实时便签)|米哈游(?:便签|便笺|日报)|全部体力)$/i,
@@ -77,7 +78,7 @@ export const accountRouteRules = {
   myStoken: /^\/米游社我的stoken$/i,
   delStoken: /^\/米游社删除(我的)?stoken$/i,
   qrLogin: /^\/米游社(?:(扫码|二维码)(登录|绑定|登陆)|取消扫码(?: [a-f0-9]{16})?|扫码状态)$/,
-  bbsSign: /^\/(?:米游社(?:签到|任务|积分)|米游币查询)$/,
+  bbsSign: /^\/(?:米游社(?:签到|任务|积分|分区任务\s+(?:原神|崩坏3|星铁|绝区零|大别野)\s+(?:签到|浏览|点赞))|米游币查询)$/,
   payLog: /^\/米游社(?:(更新)?(充值|消费)(记录|统计)(帮助)?|导出充值记录(?:\s+20\d{2}-\d{2})?)$/,
   cookieAccept: /^(?=[\s\S]*\bltoken(?:_v2)?=)(?=[\s\S]*\b(?:ltuid(?:_v2)?|login_uid|ltmid_v2)=)[\s\S]+$/,
   stokenAccept: /stoken=.+/,
@@ -127,3 +128,7 @@ export const subscriptionCommand = new RegExp(
     String.raw`(?:(?:开启|查看|关闭)(?:公告订阅|活动提醒)|预览公告订阅|开启体力提醒(?:\s*\d{1,3})?|(?:查看|关闭)体力提醒)$`,
   'i'
 );
+
+export const userSettings =
+  /^\/(?:(?:米哈游|原神|星铁|绝区零|崩三)重建缓存|米哈游(?:用户概况|便签样式\s+(?:精简|详细)|戳一戳\s+(?:随机角色|原神体力|星铁体力|绝区零体力|关闭)))$/;
+export const multipleNotes = /^\/(?:原神|星铁|绝区零)多账号体力(?:\s*第\d{1,3}页)?$/;

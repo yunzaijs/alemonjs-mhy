@@ -140,6 +140,46 @@ test('个人查询与社区指令分别只有一个处理器', () => {
   const matched = text => routes.filter(r => r.rule.test(text)).map(r => r.owner);
   for (const command of ['/米游币查询', '/米游社任务', '/米游社积分', '/米游社充值记录', '/米游社充值记录帮助', '/米游社更新充值记录'])
     assert.deepEqual(matched(command), [0], command);
+  for (const command of [
+    '米哈游便签样式 精简',
+    '米哈游用户概况',
+    '星铁重建缓存',
+    '米哈游戳一戳 原神体力',
+    '米游社分区任务 原神 浏览',
+    '原神多账号体力',
+    '原神刷新天赋 胡桃',
+    '星铁开启公告订阅',
+    '原神开启月末归档',
+    '原神查看活动提醒',
+    '原神预览公告订阅',
+    '原神查看月末归档',
+    '米游社导出充值记录 2026-12'
+  ])
+    assert.deepEqual(matched('/' + command), [0], command);
+  for (const command of [
+    '喵喵原神审核投稿 胡桃',
+    '喵喵原神角色图 胡桃',
+    '喵喵原神查看原图 胡桃',
+    '喵喵星铁模拟角色十连',
+    '喵喵原神模拟武器定轨 银昼',
+    '喵喵食物图鉴 甜甜花酿鸡 3',
+    '喵喵家具预算 361122 2',
+    '喵喵摹本预算 123456789012',
+    '喵喵查看地图缓存 甜甜花',
+    '喵喵养成帮助',
+    '喵喵本人面板',
+    '喵喵重载原神面板',
+    '原神胡桃刷新排名',
+    '原神剧诗阵容分析',
+    '原神抽卡导入帮助',
+    '喵喵天赋分布',
+    '原神全量同步抽卡记录',
+    '喵喵面板诊断',
+    '喵喵清除星铁面板缓存',
+    '原神导出抽卡记录',
+    '星铁校验抽卡记录'
+  ])
+    assert.deepEqual(matched('/' + command), [1], command);
   assert.deepEqual(matched('https://user.mihoyo.com/?authkey=test'), [0]);
   assert.deepEqual(matched('https://webstatic.mihoyo.com/hk4e/event/e20190909gacha/index.html?authkey=test'), [1]);
   for (const [owner, commands] of owners.entries())
@@ -249,13 +289,21 @@ test('个人素材复用当前 Mhy 日程和角色列表，分页不逐角色请
   const old = globalThis.ioRedis,
     uid = '100000001';
   const store = new Map([
-    [keys.cookieByUser('test-user'), JSON.stringify({ ck: 'fixture', uids: { gs: [uid] } })],
+    [keys.cookieByUser('test-user'), JSON.stringify({ ck: 'fixture', ltuid: '999', uids: { gs: [uid] } })],
     [keys.uidByUserAndGame('test-user', 'gs'), JSON.stringify([uid])],
     [keys.deviceFp(uid), 'fixture']
   ]);
   const app = createTestApp({ timeoutMs: 20000 }),
     events = createTestEvents();
-  globalThis.ioRedis = { get: async k => store.get(k) ?? null, setex: async (k, _, v) => store.set(k, v) };
+  globalThis.ioRedis = {
+    set: async (k, v) => {
+      if (store.has(k)) return null;
+      store.set(k, v);
+      return 'OK';
+    },
+    get: async k => store.get(k) ?? null,
+    setex: async (k, _, v) => store.set(k, v)
+  };
   t.after(async () => {
     globalThis.ioRedis = old;
     await app.dispose();
@@ -302,6 +350,24 @@ test('个人素材复用当前 Mhy 日程和角色列表，分页不逐角色请
     ['Image', 'BT.group']
   );
   assert.equal(calls, 1);
+  await app.clock.advance(1500);
+  const denied = await app.dispatch(events.groupMessage({ text: '/喵喵更新本人面板' }));
+  assert.match(JSON.stringify(denied.messages[0].nodes), /私聊/);
+  for (const text of ['/原神202612剧诗阵容分析', '/喵喵更新本人面板', '/喵喵本人面板']) {
+    await app.clock.advance(1500);
+    const result = await app.dispatch(events.privateMessage({ text }));
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(
+      result.messages[0]?.nodes.map(n => n.type),
+      ['Image', 'BT.group'],
+      text
+    );
+  }
+  assert.equal(calls, 2);
+  await app.clock.advance(1500);
+  const again = await app.dispatch(events.privateMessage({ text: '/原神刷新天赋 胡桃' }));
+  assert.match(JSON.stringify(again.messages[0].nodes), /60 秒/);
+  assert.equal(calls, 2);
 });
 test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切到记录', async t => {
   const old = globalThis.ioRedis,
@@ -422,14 +488,14 @@ test('喵喵手册的正文、说明和跨插件按钮均只有一个归属', as
     const { groups, buttons } = guideContent(topic);
     for (const entry of groups.flatMap(g => g.list)) {
       if (entry.title.startsWith('/')) commands.add(entry.title);
-      for (const match of entry.desc.matchAll(/\/[^，。 、]+/gu)) commands.add(match[0]);
+      for (const match of entry.desc.matchAll(/\/米哈游戳一戳 (?:关闭|随机角色)|\/[^，。 、]+/gu)) commands.add(match[0]);
     }
     for (const [, command] of buttons.flat()) commands.add(command);
   }
   for (const group of settingsGroups({ type: '' })) for (const [, , value] of group.items) if (value.startsWith('/')) commands.add(value);
   for (const command of commands) {
     const hits = [official, community].flatMap((router, i) => router.current[0].children.filter(r => r.regular.test(command)).map(() => i));
-    assert.deepEqual(hits, [command === '/米哈游帮助' || command === '/米游社帮助' ? 0 : 1], command);
+    assert.deepEqual(hits, [command === '/米哈游帮助' || command === '/米游社帮助' || command.startsWith('/米哈游戳一戳 ') ? 0 : 1], command);
   }
 });
 test('圣遗物副本由 Miao 分页，Mhy 只加载当页图标，断网仍可查看', async t => {
@@ -712,11 +778,16 @@ test('展示柜与装备按钮保留指定 UID，群榜查询不提交、不取�
       detail = '/' + game + role + '面板 100000009',
       art = '/' + game + gear + '列表 100000009';
     assert.ok((await check(list)).includes(detail));
-    assert.ok((await check(detail)).includes(art));
+    const detailButtons = await check(detail);
+    assert.ok(detailButtons.includes(art));
+    assert.ok(detailButtons.includes('/' + game + '更新面板 100000009'));
     assert.ok((await check(art)).includes(list));
   }
   // 每个游戏的名单、详情、装备在同一个刷新周期中复用一次展示柜查询。
   assert.equal(profiles.length, 3);
+  await check('/喵喵更新面板 100000009');
+  await check('/星铁更新面板 100000009');
+  assert.equal(profiles.length, 5);
   assert.match(profiles[1], /\/uid\//);
   assert.match(profiles[2], /\/sr_info\//);
   for (const path of profiles.slice(1)) assert.match(path, /100000009$/);
@@ -787,6 +858,69 @@ test('双插件按任意顺序挂载均只回复一次', async t => {
             assert.equal([official, community].flatMap(router => router.current[0].children).filter(r => r.regular.test(cmd)).length, 1, cmd);
           if (text === '/喵喵帮助') assert.ok(commands.includes('/米哈游帮助'));
         }
+      }
+    } finally {
+      await app.dispose();
+    }
+  }
+});
+
+test('偏好控制戳一戳与双插件挂载顺序，单次回复且不访问未选来源', async t => {
+  const { mihoyoKeys: k } = await import('../lib/model/keys.js');
+  const { preferenceKey } = await import('../lib/model/mihoyo/preferences.js');
+  const old = globalThis.ioRedis,
+    uid = '100000002',
+    user = 'test-user';
+  t.after(() => {
+    globalThis.ioRedis = old;
+  });
+  const store = new Map([
+    [k.cookieByUser(user), JSON.stringify({ ck: 'fake', ltuid: '2', uids: { gs: [uid] } })],
+    [k.uidByUserAndGame(user, 'gs'), JSON.stringify([uid])],
+    [k.deviceFp(uid), 'fake']
+  ]);
+  globalThis.ioRedis = { get: async key => store.get(key) ?? null, set: async (key, v) => store.set(key, v), setex: async (key, _, v) => store.set(key, v) };
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (String(url).includes('/dailyNote')) {
+      calls.push('体力');
+      return Response.json({
+        retcode: 0,
+        data: { current_resin: 155, max_resin: 200, finished_task_num: 2, total_task_num: 4, resin_recovery_time: 1000, expeditions: [] }
+      });
+    }
+    if (String(url).includes('/character/list')) {
+      calls.push('角色');
+      return Response.json({ retcode: 0, data: { list: [{ id: 10000046, name: '胡桃', level: 90, rarity: 5 }] } });
+    }
+    return new Response('', { status: 404 });
+  });
+  for (const reverse of [false, true]) {
+    const app = createTestApp({ timeoutMs: 20000 }),
+      events = createTestEvents();
+    try {
+      const plugins = [
+        [mhy, 'alemonjs-mhy'],
+        [miao, 'alemonjs-miao']
+      ];
+      for (const [plugin, name] of reverse ? plugins.reverse() : plugins) await app.mount(plugin, {}, name);
+      for (const text of ['/米哈游便签样式 精简', '/原神多账号体力', '/米哈游戳一戳 原神体力']) {
+        await app.clock.advance(1600);
+        const r = await app.dispatch(events.privateMessage({ text }));
+        assert.deepEqual(r.errors, []);
+        assert.equal(r.messages.length, 1, text);
+        if (text === '/原神多账号体力') assert.equal(r.messages[0].nodes[0].type, 'Image');
+      }
+      for (const value of ['原神体力', '随机角色', '关闭']) {
+        await app.clock.advance(1600);
+        store.set(preferenceKey(user, 'poke'), value);
+        calls.length = 0;
+        const msg = events.groupMessage({});
+        const r = await app.dispatch({ ...msg, name: 'notice.create', value: { sub_type: 'poke', target_id: msg.BotId } });
+        assert.deepEqual(r.errors, []);
+        assert.equal(r.messages.length, value === '关闭' ? 0 : 1, value + reverse);
+        if (value !== '关闭') assert.equal(r.messages[0].nodes[0].type, 'Image');
+        if (value !== '随机角色' || !reverse) assert.deepEqual(calls, value === '关闭' ? [] : [value === '原神体力' ? '体力' : '角色']);
       }
     } finally {
       await app.dispose();

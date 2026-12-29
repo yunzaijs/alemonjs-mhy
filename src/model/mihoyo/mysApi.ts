@@ -1,3 +1,4 @@
+import { preferenceKey } from './preferences';
 import { createHash } from 'node:crypto';
 /**
  * 米游社 API HTTP 客户端
@@ -267,6 +268,7 @@ function buildCacheKey(params: Parameters<typeof mysApiFetch>[0]) {
 // ─── 核心查询方法 ────────────────────────────────────
 
 export interface MysApiResponse {
+  fetchedAt?: number;
   retcode: number;
   message: string;
   data: any;
@@ -330,7 +332,7 @@ const doFetch = async (params: {
 
   const start = Date.now();
 
-  logger.info(`[米游社接口][${api}][${uid}] ${urlResult.method} ${urlResult.url}`);
+  logger.info(`[米游社接口][${api}][${uid}] ${urlResult.method} ${urlResult.url.split('?')[0]}`);
 
   try {
     const response = await fetch(urlResult.url, fetchOptions);
@@ -352,6 +354,7 @@ const doFetch = async (params: {
     }
 
     res.api = api;
+    if (api === 'characterDetail') res.fetchedAt = Date.now();
 
     if (res.retcode !== 0) {
       logger.warn(`[米游社接口][${api}][${uid}] retcode: ${res.retcode}, message: ${res.message}`);
@@ -387,13 +390,16 @@ export const mysApiFetch = async (params: {
   query?: Record<string, string | number | boolean>;
   body?: Record<string, unknown>;
   cached?: boolean;
+  refresh?: boolean;
 }): Promise<MysApiResponse | null> => {
   const { uid, cookie, api, game, query, body } = params;
   const redis = getIoRedis();
 
   // 检查缓存
-  const cacheKey = buildCacheKey(params);
-  const cachedData = cacheKey ? await redis.get(cacheKey) : null;
+  const baseKey = buildCacheKey(params);
+  const version = baseKey && params.userId ? await redis.get(preferenceKey(params.userId, 'cache:' + game)) : null;
+  const cacheKey = version ? baseKey + ':' + version : baseKey;
+  const cachedData = cacheKey && !params.refresh ? await redis.get(cacheKey) : null;
 
   if (cachedData) {
     return JSON.parse(cachedData) as MysApiResponse;

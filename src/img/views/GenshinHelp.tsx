@@ -48,6 +48,17 @@ const details = [
     ]
   },
   {
+    title: '私聊与订阅',
+    entries: [
+      [icons.resin, '多账号体力', '/原神多账号体力'],
+      [icons.keqing, '刷新天赋', '/原神更新天赋'],
+      [icons.team, '体力提醒', '/原神查看体力提醒'],
+      [icons.record, '公告增量', '/原神预览公告订阅'],
+      [icons.paimon, '活动提醒', '/原神查看活动提醒'],
+      [icons.primogem, '月末归档', '/原神查看月末归档']
+    ]
+  },
+  {
     title: '账号与帮助',
     entries: [
       [icons.bind, '绑定角色', '/原神绑定uid <UID>'],

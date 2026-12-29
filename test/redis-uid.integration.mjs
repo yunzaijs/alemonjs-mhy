@@ -113,6 +113,33 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
   assert.equal(await clients[0].get(auth), 'second');
   assert.equal((await readPayLog('payer')).uid, '200000002');
 
+  await t.test('清理本人缓存不会影响其他人、绑定或其他游戏，体力拒绝任意 UID', async child => {
+    const { recordFailure, overview, resetCache, preferenceKey, pokeChoice } = await import('../lib/model/mihoyo/preferences.js');
+    const db = (globalThis.ioRedis = clients[0]);
+    const uid = '100000045';
+    for (const id of ['a', 'b']) {
+      await db.set(mihoyoKeys.cookieByUser(id), JSON.stringify({ ck: 'fixture', ltuid: '1', uids: { gs: [uid] } }));
+      await db.set(mihoyoKeys.uidByUserAndGame(id, 'gs'), JSON.stringify([uid]));
+    }
+    await db.set(mihoyoKeys.deviceFp(uid), 'fake');
+    const req = child.mock.method(globalThis, 'fetch', async () => Response.json({ retcode: 0, data: { list: [] } }));
+    const get = userId => queryMihoyoApi({ userId, game: 'gs', api: 'character', body: {} });
+    assert.equal((await queryMihoyoApi({ userId: 'a', game: 'gs', api: 'dailyNote', noteUid: '100000099' })).success, false);
+    for (const id of ['a', 'b', 'a']) assert.ok((await get(id)).success);
+    assert.equal(req.mock.callCount(), 2);
+    await resetCache('a', 'gs');
+    assert.equal(await db.get(preferenceKey('a', 'cache:sr')), null);
+    for (const id of ['a', 'b']) assert.ok((await get(id)).success);
+    assert.equal(req.mock.callCount(), 3);
+    assert.equal(await pokeChoice('a'), '随机角色');
+    await db.set(preferenceKey('a', 'poke'), '原神体力');
+    assert.equal(await pokeChoice('a'), '原神体力');
+    await recordFailure(true);
+    await recordFailure(false);
+    const stats = await overview();
+    assert.ok(stats.bound >= 2 && stats.expired >= 1 && stats.failed >= 1);
+    assert.deepEqual(Object.keys(stats), ['bound', 'expired', 'failed']);
+  });
   await t.test('本人主动开启归档，双实例只拉取一次，关闭后不再读', async child => {
     const { archiveDue, archivePreference, archiveSlot } = await import('../lib/model/mihoyo/monthlyArchive.js');
     const db = clients[0],

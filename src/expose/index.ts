@@ -1,3 +1,4 @@
+import { refreshOwnCharacters } from '../model/mihoyo/ownCharacters';
 import { archive } from '../model/mihoyo/bh3Archive';
 import { findGuides } from '../model/mihoyo/bh3Guide';
 import { fetchCalendar, materials, roster, training } from '../model/mihoyo/companion';
@@ -212,6 +213,33 @@ export const mhyExpose = Expose.create().provide({
           ...(result.success ? { uid: result.uid, dataJson: JSON.stringify(training(roster(result.data, game), game)) } : {})
         };
       }
+    ),
+    refresh_talents: action<{ name?: string }, { success: boolean; message: string; dataJson?: string }>(
+      '刷新本人原神天赋',
+      object({ name: { type: 'string', minLength: 1, maxLength: 24 } }),
+      queryOutput,
+      async ({ name }, userId) => {
+        const result = await refreshOwnCharacters(userId, name);
+
+        if (!result.list) return { success: false, message: result.message ?? '查询失败' };
+
+        return {
+          success: true,
+          message: '已刷新',
+          dataJson: JSON.stringify({
+            at: result.at,
+            characters: result.list.map((item: { base: { id: number }; skills?: { skill_type: number; level: number }[] }) => ({
+              id: item.base.id,
+              levels: item.skills
+                ?.filter(x => x.skill_type === 1)
+                .slice(0, 3)
+                .map(x => x.level)
+            }))
+          })
+        };
+      },
+      'write',
+      true
     ),
     get_characters: queryAction('查询角色列表（含武器数据）', 'character', recordGame.enum),
     get_spiral_abyss: queryAction('查询深渊/混沌回忆', 'spiralAbyss', ['gs', 'sr'], {

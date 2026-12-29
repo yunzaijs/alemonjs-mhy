@@ -14,7 +14,10 @@ export default async (e: EventsEnum) => {
     ]
   ];
 
-  if (e.MessageText !== '/米游社签到') {
+  const [command, section, task] = e.MessageText.trim().split(/\s+/);
+
+  if (section && event.name !== 'private.message.create') return sendCard(event, false, actions, '分区任务请在私聊逐项指定。');
+  if (command !== '/米游社签到' && command !== '/米游社分区任务') {
     const d = await coinBalance(event.UserId);
 
     if (d.balance === undefined) return sendCard(event, false, actions, d.error ?? '查询失败');
@@ -32,9 +35,9 @@ export default async (e: EventsEnum) => {
       '米游币 ' + d.balance + '，今日还可获得 ' + d.left
     );
   }
-  const result = await performBbsSign(event.UserId);
+  const result = await performBbsSign(event.UserId, section, task);
 
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助']], ...actions], result.message.replace('#扫码登录', '/米游社扫码登录'));
 
-  return sendResult(event, 'mhy', '米游社签到', result.message, actions);
+  return sendResult(event, 'mhy', section ? section + ' · ' + task : '米游社签到', result.message, actions);
 };

@@ -29,9 +29,10 @@ export default async (e: EventsEnum) => {
     const page = paginate(all, text, 6);
 
     await prepareIcons(page.items, 'banner');
-    const active = all.filter(a => a.active).length;
+    const active = all.filter(a => a.actual && a.active).length;
+    const pending = all.filter(a => a.actual && !a.active).length;
 
-    return sendCard(event, render(CalendarCard, { data: { game, ...page, active, pending: all.length - active, pools: all.filter(a => a.pool).length } }), [
+    return sendCard(event, render(CalendarCard, { data: { game, ...page, active, pending, pools: all.filter(a => a.pool).length } }), [
       paging(prefix + '日历', page),
       buttons
     ]);

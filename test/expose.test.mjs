@@ -19,7 +19,8 @@ test('Expose contracts, caller authorization and message identity', async () => 
     assert.equal(config.displayName, '米哈游助手');
     assert.equal(config.entryCommand, '/米哈游帮助');
     const actions = config.actions;
-    assert.equal(Object.keys(actions).length, 50);
+    assert.equal(Object.keys(actions).length, 51);
+    assert.equal((await call('refresh_talents', {}, 'caller', app.events.groupMessage())).error.code, 'FORBIDDEN');
     assert.equal(actions.switch_uid.effect, 'write');
     assert.equal((await call('switch_uid', { game: 'gs', uid: '100000001' }, 'other')).error.code, 'FORBIDDEN');
     for (const action of Object.values(actions)) {

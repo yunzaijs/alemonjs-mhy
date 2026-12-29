@@ -88,3 +88,6 @@ export default defineChildren({
   }
 });
 export { materials as genshinMaterialSchedule } from './model/mihoyo/companion';
+export { refreshOwnCharacters } from './model/mihoyo/ownCharacters';
+export { pokeChoice } from './model/mihoyo/preferences';
+export { queryBlueprint } from './model/mihoyo/blueprint';

@@ -335,7 +335,7 @@ export function CalendarCard({
     <RecordFrame
       game={d.game}
       title='活动日历'
-      caption='国服日程 · 北京时间'
+      caption='北京时间 · 仅统计起止时间明确的活动状态'
       overview={
         <Metrics
           items={[

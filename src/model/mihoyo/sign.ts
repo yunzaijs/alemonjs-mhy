@@ -402,11 +402,11 @@ const generateDs2 = (q: string, b: string, salt: string): string => {
 };
 
 const FORUM_LIST = [
-  { name: '原神', forumid: 26 },
-  { name: '崩坏3', forumid: 1 },
-  { name: '崩坏星穹铁道', forumid: 52 },
-  { name: '绝区零', forumid: 57 },
-  { name: '大别野', forumid: 34 }
+  { name: '原神', forumid: 26, gid: 2 },
+  { name: '崩坏3', forumid: 1, gid: 1 },
+  { name: '崩坏星穹铁道', forumid: 52, gid: 6 },
+  { name: '绝区零', forumid: 57, gid: 8 },
+  { name: '大别野', forumid: 34, gid: 5 }
 ];
 
 const DEVICE_NAME = randomString(8);
@@ -485,7 +485,10 @@ export async function coinBalance(userId: string) {
 
   return { balance: Number(data.total_points), left: Number(data.can_get_points), tasks };
 }
-export const performBbsSign = async (userId: string): Promise<BbsSignResult> => {
+export const performBbsSign = async (userId: string, section?: string, task = '签到'): Promise<BbsSignResult> => {
+  const forums = section ? FORUM_LIST.filter(f => f.name === (section === '星铁' ? '崩坏星穹铁道' : section)) : FORUM_LIST;
+
+  if (!forums.length || !['签到', '浏览', '点赞'].includes(task) || (!section && task !== '签到')) return { success: false, message: '请选择分区和任务' };
   const result = await readMissions(userId);
 
   if (!result.success) return { success: false, message: result.message ?? '无法读取任务' };
@@ -500,57 +503,36 @@ export const performBbsSign = async (userId: string): Promise<BbsSignResult> => 
 
   const lines: string[] = [`当前米游币: ${data.total_points}, 今日可获取: ${data.can_get_points}`];
 
-  // 社区签到 + 浏览帖子 + 点赞
-  for (const forum of FORUM_LIST) {
-    // 签到
-    const signBody = JSON.stringify({ gids: forum.forumid });
-    const signRes = await fetchApi(`${MHY_BBS_API}/apihub/app/api/signIn`, {
-      method: 'POST',
-      headers: buildBbsHeaders(stCookie, forum.forumid, true),
-      body: signBody
-    });
+  let ok = true;
 
-    lines.push(`${forum.name} 社区签到: ${signRes?.message ?? '请求失败'}`);
+  for (const forum of forums) {
+    if (task === '签到') {
+      const res = await fetchApi(MHY_BBS_API + '/apihub/app/api/signIn', {
+        method: 'POST',
+        headers: buildBbsHeaders(stCookie, forum.gid, true),
+        body: JSON.stringify({ gids: forum.gid })
+      });
 
-    // 获取帖子列表
-    const postRes = await fetchApi(`${MHY_BBS_API}/post/api/getForumPostList?forum_id=${forum.forumid}&is_good=false&is_hot=false&page_size=5&sort_type=1`, {
-      headers: buildBbsHeaders(stCookie, forum.forumid, false)
-    });
-
-    if (postRes?.data?.list) {
-      const posts = postRes.data.list as Array<{ post: { post_id: string } }>;
-      let views = 0;
-      let likes = 0;
-
-      for (const p of posts.slice(0, 3)) {
-        const postId = p.post.post_id;
-
-        // 浏览
-        const viewRes = await fetchApi(`${MHY_BBS_API}/post/api/getPostFull?post_id=${postId}`, { headers: buildBbsHeaders(stCookie, forum.forumid, false) });
-
-        if (viewRes?.retcode === 0) {
-          views++;
-        }
-
-        // 点赞
-        const likeRes = await fetchApi(`${MHY_BBS_API}/apihub/sapi/upvotePost`, {
-          method: 'POST',
-          headers: buildBbsHeaders(stCookie, forum.forumid, false),
-          body: JSON.stringify({ post_id: postId, is_cancel: false })
-        });
-
-        if (likeRes?.retcode === 0) {
-          likes++;
-        }
-
-        await sleep(1500);
-      }
-
-      lines.push(`  浏览: ${views}  点赞: ${likes}`);
+      lines.push(forum.name + ' 签到 · ' + (res?.message ?? '请求失败'));
+      if (res?.retcode !== 0) ok = false;
+      if (forum !== forums.at(-1)) await sleep(DELAY_MS);
+      continue;
     }
+    const headers = buildBbsHeaders(stCookie, forum.forumid, false);
+    const res = await fetchApi(MHY_BBS_API + '/post/api/getForumPostList?forum_id=' + forum.forumid + '&is_good=false&is_hot=false&page_size=5&sort_type=1', {
+      headers
+    });
+    const postId = res?.retcode === 0 ? res.data?.list?.[0]?.post?.post_id : undefined;
 
-    await sleep(DELAY_MS);
+    if (!postId || !/^\d+$/.test(String(postId))) return { success: false, message: '当前分区暂无可用帖子' };
+    const action =
+      task === '浏览'
+        ? await fetchApi(MHY_BBS_API + '/post/api/getPostFull?post_id=' + postId, { headers })
+        : await fetchApi(MHY_BBS_API + '/apihub/sapi/upvotePost', { method: 'POST', headers, body: JSON.stringify({ post_id: postId, is_cancel: false }) });
+
+    ok = action?.retcode === 0;
+    lines.push(forum.name + ' ' + task + ' · ' + (ok ? '完成' : '未完成') + ' · 帖子 ' + postId);
   }
 
-  return { success: true, message: lines.join('\n') };
+  return { success: ok, message: lines.join('\n') };
 };

@@ -5,6 +5,7 @@
   "guide":["get_bh3_guide"],
   "calendar":["get_calendar"],
   "roster":["get_characters"],
+  "talentRefresh":["refresh_talents"],
   "training":["get_training"],
   "materials":["get_materials"],
   "hardChallenge":["get_hard_challenge"],

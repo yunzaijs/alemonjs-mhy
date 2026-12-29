@@ -1,3 +1,4 @@
+import { recordFailure } from './preferences';
 /**
  * 通用查询服务
  * 根据用户 ID 获取 Cookie + UID，发起米游社 API 请求
@@ -9,6 +10,7 @@ import { type MysApiResponse, mysApiFetch } from './mysApi';
 import type { RecordGame } from './types';
 
 export interface QueryResult {
+  fetchedAt?: number;
   success: boolean;
   message: string;
   data?: any;
@@ -46,14 +48,16 @@ const formatRetcode = (res: MysApiResponse): string => {
 /**
  * 执行米游社查询
  */
-export const queryMihoyoApi = async (params: {
+const execute = async (params: {
   userId: string;
   game: RecordGame;
   api: string;
   query?: Record<string, string | number | boolean>;
   body?: Record<string, unknown>;
   cached?: boolean;
+  refresh?: boolean;
   bh3Uid?: string;
+  noteUid?: string;
 }): Promise<QueryResult> => {
   const { userId, game, api, query, body, cached } = params;
 
@@ -72,7 +76,11 @@ export const queryMihoyoApi = async (params: {
 
   if (requested && (!cookieData.uids?.bh3?.includes(requested) || !(await getUserUids(userId, 'bh3')).includes(requested)))
     return { success: false, message: '只能查询本次登录且已绑定的崩坏3角色，请查看 /崩三uid。' };
-  const uid = requested ?? (await getUserMainUid(userId, game));
+  const noteUid = api === 'dailyNote' ? params.noteUid : undefined;
+
+  if (noteUid && (!cookieData.uids[game]?.includes(noteUid) || !(await getUserUids(userId, game)).includes(noteUid)))
+    return { success: false, message: '仅可读取当前登录的绑定角色。' };
+  const uid = noteUid ?? requested ?? (await getUserMainUid(userId, game));
 
   if (!uid) {
     return {
@@ -91,6 +99,7 @@ export const queryMihoyoApi = async (params: {
     game,
     query: game === 'bh3' && cookieData.bh3Servers?.[uid] ? { ...query, server: cookieData.bh3Servers[uid] } : query,
     body,
+    refresh: params.refresh,
     cached: cached ?? true
   };
   let res = await mysApiFetch(request);
@@ -99,7 +108,7 @@ export const queryMihoyoApi = async (params: {
     const renewed = await renewSession(userId, cookieData);
 
     if (!renewed) return { success: false, uid, message: '登录已失效，请私聊发送 /米游社扫码登录。' };
-    if (!renewed.uids[game]?.includes(uid) || (!requested && (await getUserMainUid(userId, game)) !== uid))
+    if (!renewed.uids[game]?.includes(uid) || (!noteUid && !requested && (await getUserMainUid(userId, game)) !== uid))
       return { success: false, message: '当前角色已变化，请私聊发送 /米哈游状态。' };
     res = await mysApiFetch({ ...request, cookie: renewed.ck, sessionId: renewed.sessionId, cached: false });
     if (expiredLogin(res?.retcode)) return { success: false, uid, message: '登录仍不可用，请私聊发送 /米游社扫码登录。' };
@@ -126,6 +135,15 @@ export const queryMihoyoApi = async (params: {
     message: 'ok',
     data: res.data,
     uid,
+    ...(res.fetchedAt ? { fetchedAt: res.fetchedAt } : {}),
     api: res.api
   };
 };
+
+export async function queryMihoyoApi(params: Parameters<typeof execute>[0]) {
+  const result = await execute(params);
+
+  if (!result.success && result.uid) await recordFailure(/登录已失效|登录仍不可用/.test(result.message)).catch(() => undefined);
+
+  return result;
+}

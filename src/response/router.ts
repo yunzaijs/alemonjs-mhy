@@ -1,5 +1,7 @@
 import {
   communityNews,
+  userSettings,
+  multipleNotes,
   subscriptionCommand,
   planetCommand,
   bh3RouteRules,
@@ -18,6 +20,9 @@ export default defineRouter([
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'],
     handler: lazy(() => import('@src/response/mw')),
     children: [
+      { regular: userSettings, handler: lazy(() => import('@src/response/mihoyo/preferences')) },
+      { regular: multipleNotes, handler: lazy(() => import('@src/response/mihoyo/dailyNote')) },
+      { regular: gsRouteRules.talentRefresh, handler: lazy(() => import('@src/response/mihoyo/talentRefresh')) },
       { regular: subscriptionCommand, handler: lazy(() => import('@src/response/mihoyo/subscriptions')) },
       { regular: planetCommand, handler: lazy(() => import('@src/response/mihoyo/planet')) },
       {
@@ -327,5 +332,6 @@ export default defineRouter([
         handler: lazy(() => import('@src/response/mihoyo/payLog'))
       }
     ]
-  }
+  },
+  { selects: ['notice.create', 'private.notice.create'], handler: lazy(() => import('@src/response/mihoyo/dailyNote')) }
 ]);
