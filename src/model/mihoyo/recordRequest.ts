@@ -22,6 +22,7 @@ export async function requestRecord(url: string, ck: string, DS: string): Promis
 
       if (retcode === 0 && data && typeof data === 'object') return { data } as const;
       if ([-100, -10001, 10001].includes(retcode)) return { error: '登录已失效，请私聊发送 /米游社扫码登录。' } as const;
+      if (retcode === 10041) return { error: '米游社暂时限制查询（10041），请在米游社 App 中查看，稍后再试。' } as const;
       if ([1034, 10035].includes(retcode)) return { error: '米游社要求验证，请在米游社完成验证后稍后再试。' } as const;
     }
   } catch {

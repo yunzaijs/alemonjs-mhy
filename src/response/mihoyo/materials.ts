@@ -106,10 +106,13 @@ export default async (e: EventsEnum) => {
   const [, action, arg = ''] = e.MessageText.trim().match(/(?:米游社?|米哈游|喵喵|miao)(安装|更新|检查|修复|卸载|缺失)素材\s*(.*)$/i) ?? [];
   const local = await hasBh2();
   const bh2 = /^(崩坏(?:学园)?[2二]|崩[2二]|bh2)(图鉴)?$/i.test(arg);
-  const legacyAll = /喵喵|miao/i.test(e.MessageText) && arg === '全部';
+  const legacy = /喵喵|miao/i.test(e.MessageText);
+  const legacyAll = legacy && arg === '全部';
+  // 保持三游旧安装指令的下载范围，新增资讯包仍可按名称单装。
+  const originalOnly = legacyAll || (legacy && action === '安装' && ['原神', '星铁', '绝区零', 'zzz'].includes(arg));
   const includeCatalog =
     !legacyAll && (bh2 || ((!arg || arg === '全部') && ['检查', '更新', '修复', '缺失'].includes(action) && local) || (arg === '全部' && action === '安装'));
-  const choices = materialSelection(action, arg).filter(k => !legacyAll || project(k) === 'alemonjs-miao');
+  const choices = materialSelection(action, arg).filter(k => !originalOnly || project(k) === 'alemonjs-miao');
   const reports: string[] = [];
 
   if (includeCatalog) {

@@ -142,6 +142,42 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       return r.messages[0];
     };
 
+    await t.test('资源快照与绳网月报经真实路由返回图片及按钮，资源刷新不命中旧缓存', async () => {
+      const saved = new Map(store),
+        before = globalThis.fetch,
+        requests = [];
+      try {
+        const uid = '100000001';
+        store.set(keys.cookieByUser('test-user'), JSON.stringify({ ck: 'fixture', ltuid: '900001', uids: { zzz: [uid], hyg: [uid], bh2: [uid] } }));
+        for (const game of ['hyg', 'bh2']) store.set(keys.uidByUserAndGame('test-user', game), JSON.stringify([uid]));
+        globalThis.fetch = async input => {
+          const u = new URL(input);
+          requests.push(u);
+          const name = u.pathname;
+          const data = name.endsWith('getUserGameRolesByCookie')
+            ? { list: [{ game_biz: 'bh2_cn', game_uid: uid, nickname: '学园生', level: 22, region: 'gf01' }] }
+            : name.endsWith('month_info')
+              ? { data_month: '202612', month_data: { list: [{ data_name: '菲林', count: 0 }] } }
+              : { nickname: '星球', stats: { current_ap: 9, max_ap: 120 }, stamina: 0 };
+          return Response.json({ retcode: 0, data });
+        };
+        for (const cmd of ['/星布资源', '/星布谷地体力', '/崩坏2资源', '/绝区零绳网月报']) {
+          const reply = await dispatch(cmd);
+          assert.deepEqual(
+            reply.nodes.map(x => x.type),
+            ['Image', 'BT.group'],
+            cmd
+          );
+        }
+        assert.equal(requests.filter(r => r.pathname.endsWith('hyg/index')).length, 2);
+        assert.equal(requests.at(-1).pathname, '/event/nap_ledger/month_info');
+        assert.equal(requests.at(-1).searchParams.get('uid'), uid);
+      } finally {
+        globalThis.fetch = before;
+        store.clear();
+        for (const [k, v] of saved) store.set(k, v);
+      }
+    });
     await t.test('未定律师角色绑定、切换、战绩与解绑只访问本人角色', async () => {
       const key = keys.uidByUserAndGame('test-user', 'nxx'),
         ck = keys.cookieByUser('test-user');
@@ -317,6 +353,11 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['/原神七圣查询牌组列表', '/原神七圣查询行动牌'],
       ['/ZZZ代理人', '/邦布'],
       ['/绝区零邦布图鉴', '/绝区零角色'],
+      ['/星布日历', '/星布活动1'],
+      ['/崩坏2日历', '/崩坏2活动1'],
+      ['/未定日历', '/未定活动1'],
+      ['/崩三日历', '/崩三活动1'],
+      ['/因缘精灵日历', '/因缘精灵活动1'],
       ['/崩坏学园2公告', '/崩坏2公告1'],
       ['/崩二资讯', '/崩坏2资讯1'],
       ['/崩坏2活动', '/崩坏2活动10'],

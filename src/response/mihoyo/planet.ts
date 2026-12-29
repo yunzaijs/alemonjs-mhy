@@ -61,13 +61,14 @@ export default async (e: EventsEnum) => {
     );
   }
   const snapshot = ['资源', '体力', '实时便签'].includes(cmd);
+  const login = snapshot ? (await getUserCookie(user))?.ck : undefined;
   const result = await queryPlanet(user, snapshot || cmd === '刷新');
 
   if ('error' in result) return reply('星球名片', result.error);
   const p = { ...result.data };
 
   if (snapshot) {
-    if ((await getUserUids(user, 'hyg'))[0] !== p.uid) return reply('星球资源', '角色已变化，请刷新。');
+    if ((await getUserCookie(user))?.ck !== login || (await getUserUids(user, 'hyg'))[0] !== p.uid) return reply('星球资源', '角色已变化，请刷新。');
     const facts: [string, string][] = [];
 
     if (p.tree !== null) facts.push(['露卡树等级', String(p.tree)]);
@@ -100,6 +101,16 @@ export default async (e: EventsEnum) => {
     event,
     renderComponentIsHtmlToBuffer(PlanetCard, { data: { planet: p, cmd } }),
     menu,
-    p.name + ' · UID ' + p.uid + '\n露卡树 ' + (p.tree ?? '—') + '　房屋评分 ' + (p.house ?? '—') + '\n收藏 ' + (p.current ?? '—') + ' / ' + (p.total ?? '—')
+    p.name +
+      ' · UID ' +
+      p.uid +
+      '\n露卡树 ' +
+      (p.tree ?? '—') +
+      '\u3000房屋评分 ' +
+      (p.house ?? '—') +
+      '\n收藏 ' +
+      (p.current ?? '—') +
+      ' / ' +
+      (p.total ?? '—')
   );
 };

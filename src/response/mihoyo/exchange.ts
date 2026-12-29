@@ -24,17 +24,15 @@ export default async (e: EventsEnum) => {
 
   if (!actId) return sendCard(event, false, [[gameHelp(game)]], GAME_NAMES[game] + '暂未获取到直播活动信息');
   // 3. 通过 miyolive API 获取兑换码
-  const { codes, title, deadline } = await fetchCodesFromMiyolive(actId);
+  const { codes, title } = await fetchCodesFromMiyolive(actId);
 
   if (codes.length === 0) {
     return sendCard(event, false, [[gameHelp(game)]], '暂无可用兑换码，可能尚未发布或已过期');
   } else {
     const lines: string[] = [`【${title || GAME_NAMES[game]}·兑换码】`, '', ...codes.map((code, i) => `${i + 1}. ${code}`)];
 
-    if (deadline) {
-      lines.push('', `过期时间: ${deadline}`);
-    }
+    lines.push('', '有效期以官方公告为准，国服建议在游戏内兑换。');
 
-    return sendResult(event, game, '可用兑换码', lines.join('\n'), [[['公告', gamePrefix[game] + '公告'], gameHelp(game)]]);
+    return sendResult(event, game, '直播兑换码', lines.join('\n'), [[['公告', gamePrefix[game] + '公告'], gameHelp(game)]]);
   }
 };

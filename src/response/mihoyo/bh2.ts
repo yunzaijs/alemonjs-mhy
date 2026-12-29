@@ -188,7 +188,7 @@ export default async (e: EventsEnum) => {
       return reply('学园资源', '当前账号或角色已变化，请重新查询。');
     const facts: [string, string][] = [];
 
-    if (result.role.level !== null) facts.push(['角色等级', String(result.role.level)]);
+    if (typeof result.role.level === 'number') facts.push(['角色等级', String(result.role.level)]);
     if (result.role.region_name) facts.push(['所在区服', result.role.region_name]);
 
     return sendCard(

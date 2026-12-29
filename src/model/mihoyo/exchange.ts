@@ -115,25 +115,11 @@ export const fetchCodesFromMiyolive = async (actId: string): Promise<{ codes: st
       data?: { code_list?: Array<{ code: string; to_get_time?: number }> };
     };
 
-    const codeList = codeJson.data?.code_list ?? [];
-    const codes = codeList.map(c => c.code).filter(Boolean);
+    if (codeJson.retcode !== 0 || !Array.isArray(codeJson.data?.code_list)) return { codes: [], title, deadline: '' };
+    const codes = [...new Set(codeJson.data.code_list.map(c => c.code?.trim()).filter(Boolean))];
 
-    // 计算过期时间
-    let deadline = '';
-
-    if (codeList.length > 0 && codeList[0].to_get_time) {
-      const date = new Date(codeList[0].to_get_time * 1000);
-
-      date.setDate(date.getDate() + 3);
-
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-
-      deadline = `${y}-${m}-${d} 23:59:59`;
-    }
-
-    return { codes, title, deadline };
+    // to_get_time 不能证明兑换截止时间，保留已公开的返回结构。
+    return { codes, title, deadline: '' };
   } catch {
     return { codes: [], title: '', deadline: '' };
   }
