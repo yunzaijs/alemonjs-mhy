@@ -1292,10 +1292,10 @@ alemonjs-mhy@^1.0.0-rc.3:
     jsxp "^1.3.0"
     md5 "^2.3.0"
 
-alemonjs@^2.1.143:
-  version "2.1.143"
-  resolved "https://registry.npmmirror.com/alemonjs/-/alemonjs-2.1.143.tgz#bd58bc0779f532c05b2151ae90ff5d189acd5e2b"
-  integrity sha512-HsKacJCsRIbeK08jh/moRsKd3jCHJRybIOdyoO9Ad0Lm52mbMEJ7bKdPIQbShXoDlQzBZXiK04LmSPHFcCMn0w==
+alemonjs@^2.1.145:
+  version "2.1.145"
+  resolved "https://registry.npmjs.org/alemonjs/-/alemonjs-2.1.145.tgz#19fb79e51e639f473220cff738aefa0de2ff1855"
+  integrity sha512-LYg64mYn35/tFwoDh0k8ORMhtXtC24PjUi7ORUL5U/EGyEgbC/fPVpSbakRFreapJb6cUACnLe+DLR9H90KLLA==
   dependencies:
     "@koa/cors" "^5.0.0"
     "@napi-rs/canvas" "0.1.80"
