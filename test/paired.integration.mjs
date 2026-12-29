@@ -952,6 +952,15 @@ test('喵喵和米游使用同一素材服务和主人权限', async t => {
       const reply = await app.dispatch(event);
       assert.deepEqual(reply.errors, [], text);
       assert.ok(reply.messages.length, text);
+      if (master && !text.includes('检查')) {
+        const nodes = reply.messages.flatMap(m => m.nodes);
+        assert.ok(
+          nodes.some(n => n.type === 'Image'),
+          text
+        );
+        assert.ok(JSON.stringify(nodes.filter(n => n.type !== 'Image')).includes('/米游安装素材 原神'), text);
+        continue;
+      }
       const body = JSON.stringify(reply.messages.map(m => m.nodes));
       assert.ok(body.includes(master ? (text.includes('检查') ? '包' : '米游素材') : '仅机器人主人'), text + ' ' + master + ' ' + body.slice(0, 120));
     }

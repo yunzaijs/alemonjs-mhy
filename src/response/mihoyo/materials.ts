@@ -1,3 +1,7 @@
+import MaterialsCard from '@src/img/views/MaterialsCard';
+import { materialMenu } from '@src/model/materials/menu';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { sendCard } from './cardReply';
 import { hasBh2, auditBh2 } from '@src/model/materials/bh2';
 import { updateBh2Catalog } from '@src/model/mihoyo/bh2Update';
 import type { Transfer } from '@src/model/materials/materialMirrors';
@@ -24,6 +28,26 @@ const check: Button = ['检查素材', '/米游检查素材'];
 const update: Button = ['更新素材', '/米游更新素材'];
 const repair: Button = ['修复素材', '/米游修复素材'];
 
+const menuButtons: Button[][] = [
+  [
+    ['装原神', '/米游安装素材 原神'],
+    ['装星铁', '/米游安装素材 星铁']
+  ],
+  [
+    ['装绝区零', '/米游安装素材 绝区零'],
+    ['装崩坏3', '/米游安装素材 崩坏3']
+  ],
+  [
+    ['装崩坏2', '/米游安装素材 崩坏2'],
+    ['装星布', '/米游安装素材 星布谷地']
+  ],
+  [
+    ['装未定资讯', '/米游安装素材 未定事件簿'],
+    ['装因缘资讯', '/米游安装素材 因缘精灵']
+  ],
+  [check, update, repair, ['查缺失', '/米游缺失素材']]
+];
+
 export function materialBubble(text: string, stage: 'denied' | 'menu' | 'progress' | 'result', action = '', arg = '', failed = false) {
   const format = Format.create();
   const md = Format.createMarkdown();
@@ -36,25 +60,7 @@ export function materialBubble(text: string, stage: 'denied' | 'menu' | 'progres
   const rows: Button[][] = [];
 
   if (stage === 'menu') {
-    rows.push(
-      [
-        ['装原神', '/米游安装素材 原神'],
-        ['装星铁', '/米游安装素材 星铁']
-      ],
-      [
-        ['装绝区零', '/米游安装素材 绝区零'],
-        ['装崩坏3', '/米游安装素材 崩坏3']
-      ],
-      [
-        ['装崩坏2', '/米游安装素材 崩坏2'],
-        ['装星布', '/米游安装素材 星布谷地']
-      ],
-      [
-        ['装未定资讯', '/米游安装素材 未定事件簿'],
-        ['装因缘资讯', '/米游安装素材 因缘精灵']
-      ],
-      [check, update, repair, ['查缺失', '/米游缺失素材']]
-    );
+    rows.push(...menuButtons);
   } else if (stage === 'progress') {
     rows.push([status]);
   } else {
@@ -140,33 +146,33 @@ export default async (e: EventsEnum) => {
   }
   if (action === '缺失' || bh2 || (!choices.length && reports.length)) return reply(reports.join('\n'), 'result', action, arg);
   if (!choices.length) {
-    await reply(
-      [
-        '米游素材 · 已安装 ' + keys.filter(installed).length + ' 包',
-        '崩坏2图鉴 · ' + (local ? '已安装' : '未安装'),
-        ...keys.map(key => {
-          const p = installed(key) ? currentPack(key) : (bundled(key) ?? publishedPack(key));
+    const fallback = [
+      '米游素材 · 已安装 ' + keys.filter(installed).length + ' 包',
+      '崩坏2图鉴 · ' + (local ? '已安装' : '未安装'),
+      ...keys.map(key => {
+        const p = installed(key) ? currentPack(key) : (bundled(key) ?? publishedPack(key));
 
-          return packs[key].label + ' · ' + (installed(key) ? '已安装' : '未安装') + (p ? ' v' + p.version + ' · ' + p.size + ' MiB' : '');
-        }),
-        '',
-        '【按需安装】',
-        '/米游安装素材 原神',
-        '/米游安装素材 星铁装备',
-        '/米游安装素材 绝区零高清',
-        '游戏名安装常规包，高清和原神七圣召唤单选。全部包含高清，崩坏3高清约 970 MiB。',
-        '',
-        '【维护】',
-        '/米游缺失素材',
-        '/米游检查素材',
-        '/米游修复素材',
-        '/米游更新素材',
-        '/米游卸载素材 星铁高清'
-      ].join('\n'),
-      'menu'
-    );
+        return packs[key].label + ' · ' + (installed(key) ? '已安装' : '未安装') + (p ? ' v' + p.version + ' · ' + p.size + ' MiB' : '');
+      }),
+      '',
+      '【按需安装】',
+      '/米游安装素材 原神',
+      '/米游安装素材 星铁装备',
+      '/米游安装素材 绝区零高清',
+      '游戏名安装常规包，高清和原神七圣召唤单选。全部包含高清，崩坏3高清约 970 MiB。',
+      '',
+      '【维护】',
+      '/米游缺失素材',
+      '/米游检查素材',
+      '/米游修复素材',
+      '/米游更新素材',
+      '/米游卸载素材 星铁高清'
+    ].join('\n');
 
-    return;
+    if (action) return reply(fallback, 'menu');
+    const image = materialMenu(local).then(data => renderComponentIsHtmlToBuffer(MaterialsCard, { data }));
+
+    return sendCard(event, image, menuButtons, fallback);
   }
   const config = getConfigValue<Record<string, { githubMirrors?: string[]; autoGithubMirrors?: boolean }>>();
   const results: string[] = reports;
