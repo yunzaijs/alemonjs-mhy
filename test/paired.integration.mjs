@@ -453,15 +453,20 @@ test('QQ 私聊的喵喵分类、设置与星布帮助提供原生查询按钮',
         ['/喵喵面板帮助', '/喵喵资料帮助', '/喵喵社区帮助', '/喵喵管理帮助'],
         ['/星布喵喵帮助', '/喵喵完整帮助', '/米哈游帮助']
       ]);
+    for (const { buttons } of body.keyboard.content.rows) {
+      const widths = buttons.map(b => Array.from(b.render_data.label).length);
+      assert.ok(widths.every(width => width >= 1 && width <= 4), text);
+      assert.ok(widths.reduce((a, b) => a + b, 0) <= 10, text);
+    }
     for (const command of groups.flat()) {
       assert.doesNotMatch(command, /排名重置|排名开启|排名关闭|安装素材|提交排名/);
       assert.equal([official, community].flatMap(router => router.current[0].children).filter(r => r.regular.test(command)).length, 1, command);
     }
-    if (text === '/喵喵面板帮助') assert.deepEqual(groups, [['/原神面板', '/星铁面板', '/原神抽卡统计', '/米游社帮助', '/喵喵帮助']]);
+    if (text === '/喵喵面板帮助') assert.deepEqual(groups.flat(), ['/原神面板', '/星铁面板', '/原神抽卡统计', '/米游社帮助', '/喵喵帮助']);
     if (text === '/喵喵系统设置') assert.deepEqual(groups[0].slice(0, 2), ['/米游社帮助', '/米哈游帮助']);
-    if (text === '/喵喵排名设置') assert.deepEqual(groups[0], ['/喵喵社区帮助', '/喵喵设置', '/喵喵管理帮助']);
+    if (text === '/喵喵排名设置') assert.deepEqual(groups.flat().slice(0, 3), ['/喵喵社区帮助', '/喵喵设置', '/喵喵管理帮助']);
     if (text === '/喵喵社区帮助') assert.ok(groups.flat().includes('/星布喵喵帮助'));
-    if (text === '/星布喵喵帮助') assert.deepEqual(groups, [['/星布成长记录', '/星布成长对比', '/星布周报', '/星布名片']]);
+    if (text === '/星布喵喵帮助') assert.deepEqual(groups.flat(), ['/星布成长记录', '/星布成长对比', '/星布周报', '/星布名片']);
   }
 });
 test('社区数据原生按钮翻页不触发个人战绩', async t => {

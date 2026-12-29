@@ -124,6 +124,11 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
           const body = requests.shift();
           assert.ok(body.msg_id);
           assert.equal(body.msg_type, 7);
+          for (const row of body.keyboard.content.rows) {
+            const widths = row.buttons.map(b => Array.from(b.render_data.label).length);
+            assert.ok(widths.every(width => width >= 1 && width <= 4));
+            assert.ok(widths.reduce((a, b) => a + b, 0) <= 10);
+          }
           assert.equal(body.media.file_info, 'fixture-image');
           assert.equal(body.markdown, undefined);
           assert.deepEqual(
@@ -157,27 +162,14 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
       );
       timeout = false;
     });
-    await t.test('QQ 明确拒绝图片键盘时自动转换为 Markdown 图片并保留按钮', async () => {
+    await t.test('QQ 明确拒绝图片键盘时退回原生文字和按钮，不上传 Markdown 素材', async () => {
       const attempts = [];
       app.actions.on('media.resource.capabilities', () => [
         createResult(ResultCode.Ok, 'fixture', {
-          combinations: { image: { buttonGroup: !attempts.length }, markdown: { buttonGroup: true } },
+          combinations: { text: { buttonGroup: true }, image: { buttonGroup: !attempts.length }, markdown: { buttonGroup: true } },
           usages: { message: { available: true, upload: true }, markdown: { available: true, upload: true, scope: 'bot', compatibleWith: ['message'] } }
         })
       ]);
-      app.actions.on('media.resource.resolve', ({ payload }) => {
-        assert.equal(payload.params.usage, 'markdown');
-        return [
-          createResult(ResultCode.Ok, 'fixture', {
-            kind: 'media-resource',
-            type: 'image',
-            id: 'fixture-md',
-            reference: 'https://example.invalid/help.png',
-            usage: 'markdown',
-            owner: { platform: 'qq-bot', botId: payload.target.BotId ?? payload.BotId ?? 'test-bot' }
-          })
-        ];
-      });
       app.actions.on('message.send', ({ payload }) => {
         const nodes = payload.params.format;
         attempts.push(nodes.map(node => node.type));
@@ -195,12 +187,11 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
       assert.deepEqual(qq.errors, []);
       assert.deepEqual(attempts, [
         ['Image', 'BT.group'],
-        ['Markdown', 'BT.group']
+        ['Text', 'BT.group']
       ]);
-      assert.equal(qq.actions.filter(a => a.name === 'media.resource.resolve').length, 1);
+      assert.equal(qq.actions.filter(a => a.name === 'media.resource.resolve').length, 0);
       const [original, converted] = qq.actions.filter(a => a.name === 'message.send').map(a => a.request.payload.params.format);
       assert.deepEqual(converted[1], original[1]);
-      assert.ok(converted[0].value.some(node => node.type === 'MD.image'));
     });
   } finally {
     await app.dispose();

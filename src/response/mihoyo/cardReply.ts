@@ -1,3 +1,4 @@
+import { buttonLayout } from './buttonLayout';
 import { games } from '@src/constants/gameDirectory';
 import { Format, ResultCode, useMedia, useMessage, type MediaResource } from 'alemonjs';
 import type { RecordGame } from '@src/model/mihoyo/types';
@@ -29,7 +30,7 @@ export async function sendCard(
   const [message] = useMessage(event);
   const value = await Promise.resolve(rendered).catch(() => false);
   const qq = event.Platform === 'qq-bot';
-  const rows = actions.filter(row => row.length);
+  const rows = buttonLayout(actions);
   const group = Format.createButtonGroup();
 
   rows.forEach((row, index) => {
@@ -55,7 +56,8 @@ export async function sendCard(
     if (rows.length) format.addButtonGroup(group);
     if (beforeSend && !(await beforeSend())) return;
 
-    return message.send({ format, replyId: event.MessageId });
+    // QQ 只发原生组合。禁止自动把登录二维码或查询图片转为 Markdown 素材。
+    return message.send({ format, replyId: event.MessageId, ...(qq && rows.length ? { strategy: 'strict' as const } : {}) });
   };
 
   if (image) {
