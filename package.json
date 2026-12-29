@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -27,7 +27,7 @@
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
   "dependencies": {
-    "@alemonjs/db": "^0.0.23",
+    "@alemonjs/db": "^0.0.21",
     "yauzl": "^2.10.0",
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
@@ -56,5 +56,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "40a9ac4f514f05b0459b1b2607327b53856d62fe"
+  "gitHead": "ddedcae6079a79f78cd74d8e6f01d934585db6b9"
 }
