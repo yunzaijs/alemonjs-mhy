@@ -1,3 +1,4 @@
+import { resourceRows } from './resourceReport';
 import { getUserCookie, getUserMainUid } from './account';
 
 type Fields = Record<string, unknown>;
@@ -31,6 +32,7 @@ export function normalizePlanet(uid: string, basic: Fields, index: Fields, npc?:
 
   return {
     uid,
+    resources: resourceRows(role, index),
     at: Date.now(),
     name: label(role.nickname ?? role.nick_name) || '种星人',
     galaxy: label(role.galaxy_name ?? role.galaxy),

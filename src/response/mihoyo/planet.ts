@@ -1,3 +1,4 @@
+import ResourceReport from '@src/img/views/ResourceReport';
 import { sendGuide } from './helpReply';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -59,10 +60,36 @@ export default async (e: EventsEnum) => {
       [switchButtons('/星布', updated), ...menu]
     );
   }
-  const result = await queryPlanet(user, cmd === '刷新');
+  const snapshot = ['资源', '体力', '实时便签'].includes(cmd);
+  const result = await queryPlanet(user, snapshot || cmd === '刷新');
 
   if ('error' in result) return reply('星球名片', result.error);
   const p = { ...result.data };
+
+  if (snapshot) {
+    if ((await getUserUids(user, 'hyg'))[0] !== p.uid) return reply('星球资源', '角色已变化，请刷新。');
+    const facts: [string, string][] = [];
+
+    if (p.tree !== null) facts.push(['露卡树等级', String(p.tree)]);
+    if (p.house !== null) facts.push(['房屋评分', String(p.house)]);
+    if (p.current !== null && p.total !== null) facts.push(['万象收藏', p.current + ' / ' + p.total]);
+
+    return sendCard(
+      event,
+      renderComponentIsHtmlToBuffer(ResourceReport, {
+        data: { game: 'hyg', uid: p.uid, title: p.name, items: p.resources, subtitle: '本次读取星球战绩 · 数值可能延迟，以游戏内为准', facts }
+      }),
+      [
+        [
+          ['刷新资源', '/星布资源'],
+          ['活动日历', '/星布日历'],
+          ['名片', '/星布名片'],
+          ['帮助', '/星布帮助']
+        ]
+      ],
+      p.resources.map(x => x.name + ' ' + x.count).join(' · ') || '米游社未返回星球资源数值。'
+    );
+  }
 
   if (p.neighbors && !['收藏', '图鉴进度'].includes(cmd)) {
     p.neighbors = p.neighbors.map(n => ({ ...n }));

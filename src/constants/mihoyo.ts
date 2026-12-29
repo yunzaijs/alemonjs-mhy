@@ -68,6 +68,9 @@ export const srRouteRules = {
   gameSign: command('sr', /签到/)
 } as const;
 export const nxxCommand = /^[!！/#＃]未定(?:事件簿)?(?:(账号|角色|状态|uid|战绩|名片|面板|体力|思绪)|(绑定|切换|解绑)\s*(\d{1,18})?)$/i;
+export const incomeCommand = /^[!！/#＃](?:绝区零|zzz)(?:绳网月报|菲林收入|月报|收支)(?:\s*\d{4}[-/]?(?:0[1-9]|1[0-2]))?$/i;
+export const publishedCalendar =
+  /^[!！/#＃](?:星布(?:谷地)?|未定(?:事件簿)?|(?:崩坏[：:]?)?因缘精灵|崩坏(?:学园)?[2二]|崩[2二]|bh2|崩坏3|崩坏三|崩三|崩3|bh3)(?:活动)?日历$/i;
 export const communityNews =
   /^[!！/#＃](?:崩坏(?:学园)?[2二]|崩[2二]|[bB][hH]2|未定(?:事件簿)?|星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:(?:公告|资讯|活动)(?:列表)?\s*\d*|搜索文章\s*[^\r\n]{1,40}|文章\s*(?:\d{1,18}|https:\/\/www\.miyoushe\.com\/[a-z0-9]+\/article\/\d{1,18}))$/;
 export const accountRouteRules = {
@@ -120,9 +123,10 @@ export const rulesByGame = { bh3: bh3RouteRules, gs: gsRouteRules, sr: srRouteRu
 
 // 崩坏学园2使用米游社角色返回的区服，独立于三款按 UID 推算区服的游戏。
 export const bh2Command =
-  /^(?:[!！/#＃]?\s*(?:崩坏(?:学园)?[2二]|崩[2二]|bh2|b2|bb)|[¥￥])\s*(帮助|菜单|使用|help|版本|状态|更新日志|图鉴强制更新|强制图鉴更新|图鉴更新|强制更新|更新|删除cookie|cookie|账号|账户|角色(?!图鉴)|卡片|战绩|登[录陆]天数|展柜|我的uid|uid|绑定(?:uid)?|切换(?:uid)?|(?:解绑|删除)(?:uid)?|(?:角色|武器)?图鉴(?:详情)?)\s*([^\r\n]*)$/i;
+  /^(?:[!！/#＃]?\s*(?:崩坏(?:学园)?[2二]|崩[2二]|bh2|b2|bb)|[¥￥])\s*(帮助|菜单|使用|help|版本|状态|更新日志|图鉴强制更新|强制图鉴更新|图鉴更新|强制更新|更新|删除cookie|cookie|账号|账户|资源|体力|实时便签|角色(?!图鉴)|卡片|战绩|登[录陆]天数|展柜|我的uid|uid|绑定(?:uid)?|切换(?:uid)?|(?:解绑|删除)(?:uid)?|(?:角色|武器)?图鉴(?:详情)?)\s*([^\r\n]*)$/i;
 
-export const planetCommand = /^[!！/#＃]星布(?:谷地)?(?:(帮助|help|状态|uid|名片|卡片|数据|居邻|收藏|图鉴进度|刷新)|(绑定|切换|解绑)(?:uid)?\s*(\d{0,12}))$/i;
+export const planetCommand =
+  /^[!！/#＃]星布(?:谷地)?(?:(帮助|help|状态|uid|名片|卡片|数据|资源|体力|实时便签|居邻|收藏|图鉴进度|刷新)|(绑定|切换|解绑)(?:uid)?\s*(\d{0,12}))$/i;
 
 export const subscriptionCommand = new RegExp(
   '^[!！/#＃](?:' +

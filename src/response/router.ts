@@ -1,4 +1,6 @@
 import {
+  incomeCommand,
+  publishedCalendar,
   nxxCommand,
   communityNews,
   userSettings,
@@ -29,6 +31,8 @@ export default defineRouter([
       { regular: multipleNotes, handler: lazy(() => import('@src/response/mihoyo/dailyNote')) },
       { regular: gsRouteRules.talentRefresh, handler: lazy(() => import('@src/response/mihoyo/talentRefresh')) },
       { regular: subscriptionCommand, handler: lazy(() => import('@src/response/mihoyo/subscriptions')) },
+      { regular: incomeCommand, handler: lazy(() => import('@src/response/mihoyo/napLedger')) },
+      { regular: publishedCalendar, handler: lazy(() => import('@src/response/mihoyo/mysNews')) },
       { regular: nxxCommand, handler: lazy(() => import('@src/response/mihoyo/nxx')) },
       { regular: planetCommand, handler: lazy(() => import('@src/response/mihoyo/planet')) },
       {

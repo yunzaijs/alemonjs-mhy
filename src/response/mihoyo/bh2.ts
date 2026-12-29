@@ -1,3 +1,5 @@
+import ResourceReport from '@src/img/views/ResourceReport';
+import { resourceRows } from '@src/model/mihoyo/resourceReport';
 import { takeSensitiveInput } from './sensitiveInput';
 import { sendGuide } from './helpReply';
 import { createEvent, EventsEnum } from 'alemonjs';
@@ -178,6 +180,33 @@ export default async (e: EventsEnum) => {
   if ('error' in result) return reply('学园档案', result.error);
   const lines = bh2Lines(result.role, result.data, cmd);
 
+  if (['资源', '体力', '实时便签'].includes(cmd)) {
+    const items = resourceRows(result.data);
+    const id = String(result.role.game_uid);
+
+    if ((!target && (await getUserUids(user, 'bh2'))[0] !== uid) || (await bh2Cookie(user, uid, master)) !== ck)
+      return reply('学园资源', '当前账号或角色已变化，请重新查询。');
+    const facts: [string, string][] = [];
+
+    if (result.role.level !== null) facts.push(['角色等级', String(result.role.level)]);
+    if (result.role.region_name) facts.push(['所在区服', result.role.region_name]);
+
+    return sendCard(
+      event,
+      renderComponentIsHtmlToBuffer(ResourceReport, {
+        data: { game: 'bh2', uid: id, title: result.role.nickname || '学园资源', items, subtitle: '本次读取学园战绩 · 数值可能延迟，以游戏内为准', facts }
+      }),
+      [
+        [
+          ['刷新资源', '/崩坏2资源 ' + id],
+          ['活动日历', '/崩坏2日历'],
+          ['账号', '/崩坏2账号'],
+          ['帮助', '/崩坏2帮助']
+        ]
+      ],
+      items.map(x => x.name + ' ' + x.count).join(' · ') || '米游社未返回学园资源数值。'
+    );
+  }
   if (cmd === '展柜') {
     const items = bh2Showcase(result.data);
 

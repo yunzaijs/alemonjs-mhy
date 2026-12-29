@@ -20,6 +20,7 @@ export interface NewsDetailData {
 
 export interface NewsListData {
   mode: 'list';
+  published?: boolean;
   game: string;
   cover?: string;
   typeName: string;
@@ -76,7 +77,8 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
   );
 
   return (
-    <RecordFrame game={game} title={d.typeName + (d.mode === 'detail' ? '详情' : '速览')} caption={d.game}>
+    <RecordFrame game={game} title={d.mode === 'list' && d.published ? '活动发布日历' : d.typeName + (d.mode === 'detail' ? '详情' : '速览')} caption={d.game}>
+      {d.mode === 'list' && d.published && <div className='box'>日期为米游社发帖时间，活动开放与结束时间请查看正文。</div>}
       {d.mode === 'detail' ? (
         <div className='box'>
           <div style={{ fontSize: 30, fontWeight: 800, overflowWrap: 'anywhere' }}>{d.subject}</div>

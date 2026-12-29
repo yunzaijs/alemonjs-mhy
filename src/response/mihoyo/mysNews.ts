@@ -38,7 +38,8 @@ export default async (e: EventsEnum) => {
   });
 
   const text = e.MessageText ?? '';
-  const game = resolveGame(text);
+  const published = /日历$/.test(text) && !text.includes('搜索文章');
+  const game = published && /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|bh3)/i.test(text) ? 'bh3' : resolveGame(text);
   const extra = /^[!！/#＃](?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)
     ? { name: '崩坏学园2', gid: 3, prefix: '/崩坏2' }
     : /^[!！/#＃]未定/.test(text)
@@ -56,7 +57,7 @@ export default async (e: EventsEnum) => {
   if (text.includes('资讯')) {
     type = 3;
     typeName = '资讯';
-  } else if (text.includes('活动')) {
+  } else if (published || text.includes('活动')) {
     type = 2;
     typeName = '活动';
   }
@@ -146,6 +147,7 @@ export default async (e: EventsEnum) => {
     cardData = {
       mode: 'list',
       cover: await newsCover(posts[0]),
+      ...(published ? { firstCommand: prefix + '活动1', published: true } : {}),
       game: gameName,
       typeName,
       items: posts.map(p => ({
