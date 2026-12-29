@@ -1,18 +1,12 @@
 import { createTestApp as createApp } from 'alemonjs/testing';
 import { createResult, ResultCode } from 'alemonjs';
 
-// alemonjs 2.1.140 会在发送按钮前查询目标平台的组合能力。
+// 模拟未上报组合限制的适配器，验证原生发送。受限目标的自动转换在 help.test.mjs 单独覆盖。
 export function createTestApp(options) {
   const app = createApp(options);
 
   app.actions.on('media.resource.capabilities', () => [
     createResult(ResultCode.Ok, 'fixture', {
-      combinations: {
-        text: { buttonGroup: true },
-        image: { buttonGroup: true, markdown: false },
-        markdown: { buttonGroup: true },
-        buttonGroup: { maxRows: 5, maxColumns: 5 }
-      },
       usages: { message: { available: true, upload: true, scope: 'conversation' } }
     })
   ]);

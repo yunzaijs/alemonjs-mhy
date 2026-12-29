@@ -56,8 +56,7 @@ export async function sendCard(
     if (rows.length) format.addButtonGroup(group);
     if (beforeSend && !(await beforeSend())) return;
 
-    // QQ 只发原生组合。禁止自动把登录二维码或查询图片转为 Markdown 素材。
-    return message.send({ format, replyId: event.MessageId, ...(qq && rows.length ? { strategy: 'strict' as const } : {}) });
+    return message.send({ format, replyId: event.MessageId });
   };
 
   if (image) {

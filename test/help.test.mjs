@@ -162,36 +162,31 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
       );
       timeout = false;
     });
-    await t.test('QQ 明确拒绝图片键盘时退回原生文字和按钮，不上传 Markdown 素材', async () => {
-      const attempts = [];
+    await t.test('QQ 仅支持 Markdown 键盘时由框架自动转换并保留按钮', async () => {
       app.actions.on('media.resource.capabilities', () => [
         createResult(ResultCode.Ok, 'fixture', {
-          combinations: { text: { buttonGroup: true }, image: { buttonGroup: !attempts.length }, markdown: { buttonGroup: true } },
+          combinations: { text: { buttonGroup: false }, image: { buttonGroup: false }, markdown: { buttonGroup: true } },
           usages: { message: { available: true, upload: true }, markdown: { available: true, upload: true, scope: 'bot', compatibleWith: ['message'] } }
         })
       ]);
-      app.actions.on('message.send', ({ payload }) => {
-        const nodes = payload.params.format;
-        attempts.push(nodes.map(node => node.type));
-        if (nodes[0].type === 'Image')
-          return [
-            {
-              ...createResult(ResultCode.Fail, 'fixture', null),
-              media: { stage: 'send', reason: 'MESSAGE_COMBINATION_UNSUPPORTED', rejectedBeforeDelivery: true, resources: [] }
-            }
-          ];
-        return [createResult(ResultCode.Ok, 'fixture', { id: 'fixture' })];
-      });
+      app.actions.on('media.resource.resolve', ({ payload }) => [
+        createResult(ResultCode.Ok, 'fixture', {
+          kind: 'media-resource',
+          type: 'image',
+          id: 'fixture-md',
+          reference: 'https://example.invalid/help.png',
+          usage: 'markdown',
+          owner: { platform: 'qq-bot', botId: payload.target.BotId ?? payload.BotId ?? 'test-bot' }
+        })
+      ]);
       await app.clock.advance(1100);
       const qq = await app.dispatch(events.privateMessage({ text: '/米哈游帮助', platform: 'qq-bot' }));
       assert.deepEqual(qq.errors, []);
-      assert.deepEqual(attempts, [
-        ['Image', 'BT.group'],
-        ['Text', 'BT.group']
-      ]);
-      assert.equal(qq.actions.filter(a => a.name === 'media.resource.resolve').length, 0);
-      const [original, converted] = qq.actions.filter(a => a.name === 'message.send').map(a => a.request.payload.params.format);
-      assert.deepEqual(converted[1], original[1]);
+      assert.equal(qq.actions.filter(a => a.name === 'media.resource.resolve').length, 1);
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].msg_type, 2);
+      assert.match(requests[0].markdown.content, /example\.invalid/);
+      assert.ok(requests[0].keyboard.content.rows.flatMap(row => row.buttons).some(b => b.action.data === '/原神帮助'));
     });
   } finally {
     await app.dispose();
