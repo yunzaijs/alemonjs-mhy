@@ -7,6 +7,9 @@ import type { Member, calendar, challenge, materials, training } from '@src/mode
 type Page = { page: number; pages: number };
 const accent = { color: 'var(--accent)' };
 
+function clockTime(time: number) {
+  return new Date(time + 28800000).toISOString().slice(11, 16);
+}
 function date(time: number) {
   return new Date(time + 8 * 3600000).toISOString().slice(5, 10).replace('-', '/');
 }
@@ -329,13 +332,13 @@ export function CalendarCard({
     <RecordFrame
       game={d.game}
       title='活动日历'
-      caption='国服公告时段 · 北京时间'
+      caption='国服日程 · 北京时间'
       overview={
         <Metrics
           items={[
-            ['展示中', d.active],
-            ['即将发布', d.pending],
-            ['卡池公告', d.pools]
+            ['进行中', d.active],
+            ['即将开始', d.pending],
+            ['卡池', d.pools]
           ]}
         />
       }
@@ -406,15 +409,27 @@ export function CalendarCard({
                   />
                 )}
                 <div className='row'>
-                  <b style={{ ...accent, fontSize: 18 }}>{a.pool ? { gs: '活动祈愿', sr: '活动跃迁', zzz: '调频' }[d.game] : '活动公告'}</b>
+                  <b style={{ ...accent, fontSize: 18 }}>
+                    {a.actual ? (a.pool ? { gs: '祈愿时间', sr: '跃迁时间', zzz: '调频时间' }[d.game] : '活动时间') : '公告展示期'}
+                  </b>
                   <small>
-                    {date(a.start)} – {date(a.end)}
+                    {date(a.start)} {a.actual && clockTime(a.start)} – {date(a.end)} {a.actual && clockTime(a.end)}
                   </small>
                   <b style={{ marginLeft: 'auto', fontSize: 19, color: a.remaining < 86400000 && !z ? '#b54832' : 'var(--accent)' }}>
-                    {remaining(a.remaining)}后{a.active ? '结束' : '开始'}
+                    {remaining(a.remaining)}后{a.actual ? (a.active ? '结束' : '开始') : a.active ? '下架' : '发布'}
                   </b>
                 </div>
                 <div style={{ fontWeight: 750, fontSize: 23, marginTop: 7, overflowWrap: 'anywhere' }}>{a.title}</div>
+                {!a.actual && a.until && (
+                  <div className='accent' style={{ marginTop: 8, fontSize: 19 }}>
+                    活动截止 {date(a.until)} {clockTime(a.until)} · 版本更新后开放
+                  </div>
+                )}
+                {!a.actual && a.maintenance && (
+                  <div className='accent' style={{ marginTop: 8, fontSize: 19 }}>
+                    版本更新 {date(a.maintenance)} {clockTime(a.maintenance)}
+                  </div>
+                )}
                 <div style={{ position: 'relative', height: 10, borderRadius: 6, margin: '20px 5px 8px 0', background: z ? '#383838' : '#e3e0d9' }}>
                   <div
                     style={{
@@ -432,7 +447,7 @@ export function CalendarCard({
             ))}
           </div>
           <div className='muted' style={{ marginTop: 20 }}>
-            竖线为今日零点，红色表示不足一天。时间轴仅展示公告期，实际开放时间以游戏内为准。
+            竖线为今日零点。标有「公告展示期」的条目仅显示公告上下架时间。
           </div>
         </>
       )}

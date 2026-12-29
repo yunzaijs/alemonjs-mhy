@@ -1,13 +1,14 @@
 import { rulesByGame } from '@src/constants/mihoyo';
 import { resolveGame } from '@src/model/mw';
 import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
-import { resolveLedgerMonth, formatLedgerMonth } from '@src/model/mihoyo/ledger';
+import { resolveLedgerMonth } from '@src/model/mihoyo/ledger';
 /**
  * 札记 / 原石统计 / 星琼统计
  * 命令: #札记 / #原石 / #星琼 / #原石6月
  */
 import LedgerCard, { type LedgerData } from '@src/img/views/LedgerCard.js';
-import { queryMihoyoApi } from '@src/model/mihoyo/query';
+import { ledgerHistory, readMonth } from '@src/model/mihoyo/ledgerHistory';
+import { IncomeReport } from '@src/img/views/ServiceReports';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -73,6 +74,30 @@ export default async (e: EventsEnum) => {
 
   if (game === 'zzz') return sendCard(event, false, [[gameHelp(game)]], '绝区零暂不支持此查询。');
 
+  const coin = game === 'gs' ? '原石' : '星琼',
+    base = gamePrefix[game],
+    stats = coin + '统计';
+
+  if (text.endsWith('统计')) {
+    const report = await ledgerHistory(userId, game, text);
+    const nav: CardButton[][] = [
+      [
+        ['近三月', base + stats],
+        ['今年', base + '今年' + stats],
+        ['去年', base + '去年' + stats]
+      ],
+      [['本月', base + coin], gameHelp(game)]
+    ];
+
+    if (typeof report === 'string') return sendCard(event, false, nav, report);
+
+    return sendCard(
+      event,
+      renderComponentIsHtmlToBuffer(IncomeReport, { data: report }),
+      nav,
+      report.months.map(m => m.year + '.' + m.month + ' ' + coin + ' ' + (m.amount ?? '未收录')).join('\n')
+    );
+  }
   const month = parseMonth(rulesByGame[game].ledger.exec(text)?.[1] ?? '');
 
   const period = resolveLedgerMonth(month);
@@ -87,16 +112,7 @@ export default async (e: EventsEnum) => {
 
     return;
   }
-  // 星铁月份格式为 YYYYMM
-  const queryMonth = formatLedgerMonth(period, game);
-
-  const result = await queryMihoyoApi({
-    userId,
-    game,
-    api: 'ys_ledger',
-    query: { month: queryMonth },
-    cached: false
-  });
+  const { result } = await readMonth(userId, game, period);
 
   if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${GAME_NAMES[game]}札记] ${result.message}`);
 
@@ -108,6 +124,7 @@ export default async (e: EventsEnum) => {
       ['前月', cmd + (((current + 10) % 12) + 1) + '月'],
       ['上月', cmd + (current || 12) + '月'],
       ['本月', cmd],
+      ['统计', base + stats],
       ['体力', gamePrefix[game] + '体力'],
       gameHelp(game)
     ]

@@ -435,11 +435,11 @@ export interface BbsSignResult {
   message: string;
 }
 
-export const performBbsSign = async (userId: string): Promise<BbsSignResult> => {
+async function readMissions(userId: string) {
   const stokenData = await getUserStoken(userId);
 
   if (!stokenData) {
-    return { success: false, message: '尚未绑定stoken，请先通过 #扫码登录 或发送stoken进行绑定' };
+    return { success: false as const, message: '尚未绑定stoken，请先通过 #扫码登录 或发送stoken进行绑定' };
   }
 
   const stCookie = buildStokenCookie(stokenData);
@@ -449,18 +449,56 @@ export const performBbsSign = async (userId: string): Promise<BbsSignResult> => 
     headers: buildBbsHeaders(stCookie, 0, false)
   });
 
-  if (!stateRes?.data) {
-    return { success: false, message: 'stoken已失效，请重新绑定' };
+  if (!stateRes?.data || stateRes.retcode !== 0) {
+    return { success: false as const, message: '任务状态暂不可用，请稍后重试或检查登录状态。' };
   }
 
-  if (stateRes.data.can_get_points === 0) {
+  const data = stateRes.data;
+
+  if (!Number.isFinite(data.total_points) || !Number.isFinite(data.can_get_points)) return { success: false as const, message: '未获取到米游币数据。' };
+
+  return { success: true as const, stCookie, data };
+}
+export async function coinBalance(userId: string) {
+  const result = await readMissions(userId);
+
+  if (!result.success) return { error: result.message };
+  const { data } = result;
+  const states: Record<string, unknown>[] = Array.isArray(data.states) ? data.states.filter((x: unknown) => x && typeof x === 'object') : [];
+  const tasks = states.flatMap((r, i) => {
+    const current = r.progress ?? r.current_progress ?? r.process;
+    const max = r.threshold ?? r.target_progress;
+    const name = r.mission_name ?? r.name;
+    const finished = r.is_finish ?? r.is_get_award;
+
+    if (!Number.isFinite(current) && !Number.isFinite(max) && typeof finished !== 'boolean') return [];
+
+    return [
+      {
+        name: typeof name === 'string' ? name : '每日任务 ' + (i + 1),
+        current: typeof current === 'number' ? current : undefined,
+        max: typeof max === 'number' ? max : undefined,
+        done: typeof finished === 'boolean' ? finished : typeof current === 'number' && typeof max === 'number' && max > 0 ? current >= max : undefined
+      }
+    ];
+  });
+
+  return { balance: Number(data.total_points), left: Number(data.can_get_points), tasks };
+}
+export const performBbsSign = async (userId: string): Promise<BbsSignResult> => {
+  const result = await readMissions(userId);
+
+  if (!result.success) return { success: false, message: result.message ?? '无法读取任务' };
+  const { stCookie, data } = result;
+
+  if (data.can_get_points === 0) {
     return {
       success: true,
-      message: `米游币任务已完成\n当前米游币: ${stateRes.data.total_points}`
+      message: `米游币任务已完成\n当前米游币: ${data.total_points}`
     };
   }
 
-  const lines: string[] = [`当前米游币: ${stateRes.data.total_points}, 今日可获取: ${stateRes.data.can_get_points}`];
+  const lines: string[] = [`当前米游币: ${data.total_points}, 今日可获取: ${data.can_get_points}`];
 
   // 社区签到 + 浏览帖子 + 点赞
   for (const forum of FORUM_LIST) {

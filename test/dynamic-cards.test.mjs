@@ -115,6 +115,42 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       return r.messages[0];
     };
 
+    await t.test('米游币只读指令不触发签到，近三月写入汇总后返回原生图片和按钮', async () => {
+      const ck = keys.cookieByUser('test-user'),
+        st = keys.stokenByUser('test-user');
+      const saved = store.get(ck),
+        before = globalThis.fetch;
+      const calls = [];
+      try {
+        store.set(ck, JSON.stringify({ ck: 'fixture', uids: { gs: ['100000001'], sr: ['100000001'] } }));
+        store.set(st, JSON.stringify({ stuid: '100', stoken: 'fake' }));
+        globalThis.fetch = async (input, opts) => {
+          const url = new URL(String(input));
+          calls.push([url.pathname, opts?.method]);
+          const month = url.searchParams.get('month');
+          if (url.pathname.endsWith('getUserMissionsState')) return Response.json({ retcode: 0, data: { total_points: 120, can_get_points: 15 } });
+          return Response.json({
+            retcode: 0,
+            data: { data_month: month, month_data: { current_primogems: 111, current_mora: 100, current_hcoin: 99, current_rails_pass: 1 } }
+          });
+        };
+        for (const cmd of ['/米游币查询', '/米游社任务', '/米游社积分', '/原神原石统计', '/星铁星琼统计']) {
+          const reply = await dispatch(cmd, true);
+          assert.deepEqual(
+            reply.nodes.map(n => n.type),
+            ['Image', 'BT.group'],
+            cmd
+          );
+        }
+        assert.equal(calls.length, 9);
+        assert.ok(calls.slice(0, 3).every(([p, m]) => p.endsWith('getUserMissionsState') && m === 'GET'));
+        assert.equal([...store.keys()].filter(k => k.includes(':ledger:')).length, 6);
+      } finally {
+        store.set(ck, saved);
+        store.delete(st);
+        globalThis.fetch = before;
+      }
+    });
     await t.test('跨游戏便签仅读取当前账号的角色，签到读取失败不重复提交', async () => {
       const key = keys.cookieByUser('test-user');
       const saved = store.get(key);

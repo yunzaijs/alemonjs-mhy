@@ -9,6 +9,8 @@ export const mihoyoKeys = {
   stokenByUser: (userId: string | number) => `${mihoyoKeyPrefix}:stoken:user:${userId}`,
   uidByUserAndGame: (userId: string | number, game: string) => `${mihoyoKeyPrefix}:uid:user:${userId}:${game}`,
   authKeyByUser: (userId: string | number) => `${mihoyoKeyPrefix}:authkey:user:${userId}`,
+  ledgerMonth: (userId: string, game: string, uid: string, year: number, month: number) =>
+    [mihoyoKeyPrefix, 'ledger', encodeURIComponent(userId), game, uid, year, month].join(':'),
   payLogByUser: (userId: string | number) => `${mihoyoKeyPrefix}:paylog:user:${userId}`,
   queryCache: (game: string, uid: string | number, api: string) => `${mihoyoKeyPrefix}:cache:${game}:${uid}:${api}`,
   deviceFp: (uid: string | number) => `${mihoyoKeyPrefix}:device_fp:${uid}`,

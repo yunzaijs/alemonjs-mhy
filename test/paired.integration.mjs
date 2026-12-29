@@ -32,6 +32,9 @@ const owners = [
     '米哈游日报',
     '全部体力',
     '全部签到',
+    '原神原石统计',
+    '星铁今年星琼统计',
+    '原神2025年原石统计',
     '星布名片',
     '星布居邻',
     '星布谷地绑定uid 123456',
@@ -68,6 +71,12 @@ const owners = [
     '我的今日素材',
     '我的明日素材',
     '原神出金分布',
+    '原神四星分析',
+    '星铁角色四星分析',
+    '原神版本统计',
+    '星铁4.7上半版本统计',
+    '原神角色全部记录',
+    '星铁光锥全部记录 第2页',
     '原神抽卡分析',
     '星铁跃迁分析',
     '绝区零调频分析',
@@ -123,7 +132,8 @@ test('个人查询与社区指令分别只有一个处理器', () => {
   assert.equal(typeof sendMihoyoCard, 'function');
   const routes = [official, community].flatMap((router, owner) => router.current[0].children.map(r => ({ owner, rule: r.regular })));
   const matched = text => routes.filter(r => r.rule.test(text)).map(r => r.owner);
-  for (const command of ['/米游社充值记录', '/米游社充值记录帮助', '/米游社更新充值记录']) assert.deepEqual(matched(command), [0], command);
+  for (const command of ['/米游币查询', '/米游社任务', '/米游社积分', '/米游社充值记录', '/米游社充值记录帮助', '/米游社更新充值记录'])
+    assert.deepEqual(matched(command), [0], command);
   assert.deepEqual(matched('https://user.mihoyo.com/?authkey=test'), [0]);
   assert.deepEqual(matched('https://webstatic.mihoyo.com/hk4e/event/e20190909gacha/index.html?authkey=test'), [1]);
   for (const [owner, commands] of owners.entries())
@@ -316,7 +326,10 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
     [events.groupMessage({ text }), 0],
     [events.privateMessage({ text }), 4],
     [events.privateMessage({ text: '/原神抽卡记录' }), 5],
-    [events.privateMessage({ text: '/原神出金分布' }), 6]
+    [events.privateMessage({ text: '/原神出金分布' }), 6],
+    [events.privateMessage({ text: '/原神四星分析' }), 7],
+    [events.privateMessage({ text: '/原神角色全部记录' }), 8],
+    [events.privateMessage({ text: '/原神版本统计' }), 12]
   ]) {
     await app.clock.advance(1500);
     const result = await app.dispatch(event);
@@ -351,8 +364,8 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
   assert.equal(bodies[0].media.file_info, 'gacha-image');
   assert.equal(bodies[0].markdown, undefined);
   assert.deepEqual(
-    bodies[0].keyboard.content.rows[0].buttons.map(b => b.action.data),
-    ['/原神抽卡记录', '/喵喵帮助', '/原神出金分布']
+    bodies[0].keyboard.content.rows.flatMap(row => row.buttons.map(b => b.action.data)),
+    ['/原神抽卡记录', '/喵喵帮助', '/原神出金分布', '/原神版本统计']
   );
 });
 test('喵喵手册的正文、说明和跨插件按钮均只有一个归属', async () => {

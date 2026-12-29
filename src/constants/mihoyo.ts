@@ -49,7 +49,7 @@ export const gsRouteRules = {
   roleExplore: command('gs', /(?:世界探索|宝箱|成就|尘歌壶|家园|探索|探险|声望|探险度|探索度)\s*\d*/),
   weapon: command('gs', /(?:五星|四星|5星|4星)?武器\s*\d*/),
   roleCombat: command('gs', /(?:幻想真境剧诗|剧诗|月谕圣牌|幻想卡片|圣牌)/),
-  ledger: command('gs', /(?:原石|旅行者札记|札记)\s*([\d一二三四五六七八九十]+月?)?/),
+  ledger: command('gs', /(?:(?:原石|旅行者札记|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:原石|札记)统计)/),
   gameSign: command('gs', /签到/),
   sevenSaints: command('gs', /七圣(?:召唤)?查询.*/),
   birthday: command('gs', /(?:留影(?:叙佳期)?|领?(?:角色)?生日卡?)/)
@@ -59,7 +59,7 @@ export const srRouteRules = {
   dailyNote: command('sr', /(?:体力|开拓力|查询体力|实时便笺|实时便签)/),
   roleExplore: command('sr', /(?:探索|开拓档案)/),
   spiralAbyss: command('sr', /(?:上期|往期|本期)?(?:深渊|忘却之庭|忘却|混沌回忆|混沌|虚构叙事)(?:上期|往期|本期)?\d*/),
-  ledger: command('sr', /(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?/),
+  ledger: command('sr', /(?:(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:星琼|札记)统计)/),
   gameSign: command('sr', /签到/)
 } as const;
 export const communityNews = /^[!！/#＃](?:星布(?:谷地)?|(?:崩坏[：:]?)?因缘精灵)(?:公告|资讯|活动)(?:列表)?\s*\d*$/;
@@ -73,7 +73,7 @@ export const accountRouteRules = {
   myStoken: /^\/米游社我的stoken$/i,
   delStoken: /^\/米游社删除(我的)?stoken$/i,
   qrLogin: /^\/米游社(?:(扫码|二维码)(登录|绑定|登陆)|取消扫码(?: [a-f0-9]{16})?|扫码状态)$/,
-  bbsSign: /^\/米游社签到$/,
+  bbsSign: /^\/(?:米游社(?:签到|任务|积分)|米游币查询)$/,
   payLog: /^\/米游社(更新)?(充值|消费)(记录|统计)(帮助)?$/,
   cookieAccept: /^(?=[\s\S]*\bltoken(?:_v2)?=)(?=[\s\S]*\b(?:ltuid(?:_v2)?|login_uid|ltmid_v2)=)[\s\S]+$/,
   stokenAccept: /stoken=.+/,

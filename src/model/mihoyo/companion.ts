@@ -183,7 +183,57 @@ const announcements = {
   zzz: ['announcement-api', 'nap', 'prod_gf_cn', 60]
 } as const;
 
-export function calendar(data: Raw, now = Date.now()) {
+// 只认明确标注的完整时段。版本更新后、分阶段表格和仅有日期的公告不推算。
+function eventTimes(raw: string) {
+  const plain = raw
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;|\s+/g, ' ')
+    .replace(/[（(](?:服务器时间|北京时间|UTC\+8)[）)]/gi, '')
+    .replace(/\s+/g, ' ');
+  const stamp = String.raw`(20\d{2}[年/.-]\d{1,2}[月/.-]\d{1,2}日? +\d{1,2}:\d\d(?::\d\d)?)`;
+  const range = new RegExp('(?:整体活动|活动|祈愿|活动跃迁|跃迁|调频|任务开放|限时开放|更新)时间[ 〓】」:：]*' + stamp + ' *[至~～—–-] *' + stamp, 'g');
+  const windows = new Map<string, { start: number; end: number }>();
+  const time = (v: string) => {
+    const [y, m, d, h, i, sec = 0] = v.split(/\D+/).map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d, h, i, sec));
+
+    return date.getUTCFullYear() === y && date.getUTCMonth() + 1 === m && date.getUTCDate() === d && h < 24 && i < 60 && sec < 60
+      ? date.getTime() - 28800000
+      : NaN;
+  };
+
+  for (const hit of plain.matchAll(range)) {
+    const start = time(hit[1]),
+      end = time(hit[2]);
+
+    if (start < end && end - start < 365 * 86400000) windows.set(start + '-' + end, { start, end });
+  }
+
+  const window = windows.size === 1 ? [...windows.values()][0] : undefined;
+  const single = (pattern: string) => {
+    const hits = [...plain.matchAll(new RegExp(pattern + stamp, 'g'))];
+
+    if (hits.length !== 1) return undefined;
+    const date = time(hits[0][1]);
+
+    return Number.isFinite(date) ? date : undefined;
+  };
+  const until = single(String.raw`(?:活动|开放|开启|祈愿|跃迁|调频)时间[ 〓】」:：]*(?:\d+\.\d+)?版本更新后 *[至~～—–-] *`);
+  const maintenance = single('更新时间[ 〓】」:：]*');
+
+  return { window, until, maintenance };
+}
+export function eventWindow(raw: string) {
+  return eventTimes(raw).window;
+}
+export function calendar(data: Raw, now = Date.now(), content: Raw = {}) {
+  const bodies = new Map(
+    rows(content.list)
+      .filter(r => r.ann_id !== null && r.ann_id !== undefined)
+      .map(r => [String(r.ann_id), text(r.content)])
+  );
   const seen = new Set<string>();
   const parse = (v: unknown) =>
     Date.parse(
@@ -201,20 +251,23 @@ export function calendar(data: Raw, now = Date.now()) {
         .replaceAll('&amp;', '&')
         .trim();
       const tag = text(a.tag_label);
-      const start = parse(a.start_time),
-        end = parse(a.end_time);
       const key = String(a.ann_id ?? title);
+      const { window, until, maintenance } = eventTimes(bodies.get(key) || text(a.content));
+
+      if (!window && until && until <= now) return [];
+      const start = window?.start ?? parse(a.start_time),
+        end = window?.end ?? parse(a.end_time);
 
       if (!title || seen.has(key) || !(start < end && end > now && start <= now + 30 * 86400000) || end - start > 365 * 86400000) return [];
       const pool = /卡池|扭蛋/.test(tag) || /祈愿|跃迁活动|活动跃迁|独家频段|音擎频段/.test(title);
 
-      if (!pool && !/活动/.test(tag) && !/活动|征集|问卷|勋礼|限时|双倍|签到|挑战|福利/.test(title)) return [];
+      if (!pool && !window && !maintenance && !until && !/活动/.test(tag) && !/活动|征集|问卷|勋礼|限时|双倍|签到|挑战|福利/.test(title)) return [];
       seen.add(key);
       const active = start <= now;
 
-      return [{ title, icon: text(a.banner), start, end, pool, active, remaining: (active ? end : start) - now }];
+      return [{ title, actual: !!window, until, maintenance, icon: text(a.banner), start, end, pool, active, remaining: (active ? end : start) - now }];
     })
-    .sort((a, b) => Number(b.active) - Number(a.active) || a.remaining - b.remaining);
+    .sort((a, b) => Number(b.actual) - Number(a.actual) || Number(b.active) - Number(a.active) || a.remaining - b.remaining);
 }
 export async function fetchCalendar(game: MihoyoGame) {
   const [host, id, region, level] = announcements[game];
@@ -231,12 +284,19 @@ export async function fetchCalendar(game: MihoyoGame) {
   });
 
   try {
-    const res = await fetch('https://' + host + '.mihoyo.com/common/' + biz + '/announcement/api/getAnnList?' + params, { signal: AbortSignal.timeout(8000) });
+    const load = async (api: string, timeout: number) => {
+      const res = await fetch('https://' + host + '.mihoyo.com/common/' + biz + '/announcement/api/' + api + '?' + params, {
+        signal: AbortSignal.timeout(timeout)
+      });
 
-    if (!res.ok) return null;
-    const body = await res.json();
+      if (!res.ok) return null;
+      const body = await res.json();
 
-    return body.retcode === 0 && Array.isArray(body.data?.list) ? calendar(body.data) : null;
+      return body.retcode === 0 && Array.isArray(body.data?.list) ? body.data : null;
+    };
+    const [list, detail] = await Promise.all([load('getAnnList', 8000), load('getAnnContent', 4500).catch(() => null)]);
+
+    return list ? calendar(list, Date.now(), detail ?? {}) : null;
   } catch {
     return null;
   }
