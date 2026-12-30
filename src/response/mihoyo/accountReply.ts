@@ -1,5 +1,5 @@
 import { sendCard, type CardEvent, type CardButton } from './cardReply';
-export function accountReply(event: CardEvent, content: string) {
+export function accountReply(event: CardEvent, content: string, image: Buffer | boolean = false) {
   const privateChat = event.name === 'private.message.create';
   const actions: CardButton[][] = privateChat
     ? [
@@ -16,5 +16,5 @@ export function accountReply(event: CardEvent, content: string) {
         ]
       ];
 
-  return sendCard(event, false, actions, privateChat ? content : '账号凭据仅限私聊管理。请私聊机器人发送 /米游社帮助，勿在群内发送登录凭据。');
+  return sendCard(event, privateChat && image, actions, privateChat ? content : '账号凭据仅限私聊管理。请私聊机器人发送 /米游社帮助，勿在群内发送登录凭据。');
 }

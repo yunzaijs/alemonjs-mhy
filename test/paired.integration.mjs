@@ -450,6 +450,10 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
       continue;
     }
     assert.equal(nodes[0].type, 'Attachment');
+    assert.deepEqual(
+      result.messages.slice(1).map(m => m.nodes.map(n => n.type)),
+      [['Text', 'BT.group']]
+    );
     const file = Buffer.from(nodes[0].value.slice('base64://'.length), 'base64').toString();
     assert.doesNotMatch(file, /PRIVATE_EXAMPLE|authkey/);
     assert.equal(JSON.parse(file).hk4e[0].list.length, 4);
@@ -484,7 +488,9 @@ test('私聊祈愿导入归 Miao，群聊不请求或保存授权，按钮可切
   const exported = await app.dispatch(events.privateMessage({ text: '/原神导出抽卡记录', platform: 'qq-bot' }));
   assert.deepEqual(exported.errors, []);
   assert.equal(uploads.at(-1)?.file_type, 4);
-  assert.equal(bodies.at(-1)?.media?.file_info, 'gacha-archive');
+  assert.equal(bodies.at(-2)?.media?.file_info, 'gacha-archive');
+  assert.match(bodies.at(-1).content, /已提交 1 份 JSON/);
+  assert.ok(bodies.at(-1).keyboard.content.rows.length);
   assert.equal(JSON.parse(Buffer.from(uploads.at(-1).file_data, 'base64').toString()).hk4e[0].list.length, 4);
 });
 test('喵喵手册的正文、说明和跨插件按钮均只有一个归属', async () => {
@@ -961,8 +967,119 @@ test('喵喵和米游使用同一素材服务和主人权限', async t => {
         assert.ok(JSON.stringify(nodes.filter(n => n.type !== 'Image')).includes('/米游安装素材 原神'), text);
         continue;
       }
+      for (const msg of reply.messages)
+        assert.deepEqual(
+          msg.nodes.map(n => n.type),
+          master ? ['Text', 'BT.group'] : ['Text']
+        );
       const body = JSON.stringify(reply.messages.map(m => m.nodes));
       assert.ok(body.includes(master ? (text.includes('检查') ? '包' : '米游素材') : '仅机器人主人'), text + ' ' + master + ' ' + body.slice(0, 120));
     }
+  }
+});
+
+test('快捷操作与图文卡片覆盖群聊权限、私聊附件回执和导入平台', async t => {
+  const { payStore } = await import('./pay-store.mjs');
+  const { updatePayLog } = await import('../lib/model/mihoyo/payLog.js');
+  const app = createTestApp({ timeoutMs: 20000 }),
+    events = createTestEvents();
+  const store = new Map(),
+    old = globalThis.ioRedis;
+  const db = payStore(store);
+  globalThis.ioRedis = {
+    ...db,
+    set: async (k, v) => store.set(k, v),
+    get: async key => (key.endsWith(':public') ? JSON.stringify({ id: 'abc123', type: 'png', bytes: 'aW1n' }) : db.get(key))
+  };
+  t.after(async () => {
+    await app.dispose();
+    globalThis.ioRedis = old;
+  });
+  t.mock.method(globalThis, 'fetch', async input =>
+    Response.json({
+      retcode: 0,
+      data: String(input).includes('GetUserInfo') ? { uid: '123456789' } : { list: [{ id: '999999', add_num: 60, datetime: '2026-12-01 18:45:23' }] }
+    })
+  );
+  await updatePayLog('test-user', 'mock');
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  async function run(text, group = false, master = false) {
+    await app.clock.advance(1500);
+    const event = events[group ? 'groupMessage' : 'privateMessage']({ text });
+    event.IsMaster = master;
+    const reply = await app.dispatch(event);
+    assert.deepEqual(reply.errors, [], text);
+    const nodes = reply.messages.map(m => m.nodes);
+    for (const part of nodes.flat().filter(x => x.type === 'BT.group')) {
+      for (const row of part.value) {
+        assert.ok(row.value.map(x => x.value).join('').length <= 8, text);
+        for (const btn of row.value) {
+          assert.ok(Array.from(btn.value).length <= 4);
+          assert.equal([official, community].flatMap(r => r.current[0].children).filter(r => r.regular.test(btn.options.data)).length, 1, btn.options.data);
+        }
+      }
+    }
+    return nodes;
+  }
+  for (const text of [
+    '/米哈游状态',
+    '/喵喵养成帮助',
+    '/原神角色养成计算',
+    '/星铁角色养成计算',
+    '/喵喵面板诊断',
+    '/喵喵更新日志',
+    ...['原神', '星铁'].flatMap(g => ['', '苹果', '安卓', '电脑'].map(p => '/' + g + '抽卡导入帮助' + p))
+  ]) {
+    const nodes = await run(text);
+    assert.deepEqual(
+      nodes.flat().map(n => n.type),
+      ['Image', 'BT.group'],
+      text
+    );
+  }
+  for (const [text, master] of [
+    ['/喵喵排名开启', true],
+    ['/喵喵排名关闭', true],
+    ['/喵喵排名重置', false]
+  ]) {
+    const nodes = await run(text, true, master);
+    assert.deepEqual(
+      nodes.flat().map(n => n.type),
+      ['Text', 'BT.group'],
+      text
+    );
+    assert.ok(nodes[0][0].value.includes(master ? '已' : '主人'));
+    assert.doesNotMatch(JSON.stringify(nodes), /\/喵喵排名重置/);
+  }
+  for (const text of ['/米游社导出充值记录 2026-12', '/喵喵原神查看原图 胡桃']) {
+    const nodes = await run(text);
+    assert.deepEqual(
+      nodes.map(m => m.map(n => n.type)),
+      [['Attachment'], ['Text', 'BT.group']],
+      text
+    );
+    assert.match(nodes[1][0].value, /已提交/);
+  }
+  const responses = [];
+  await connectQQ(
+    app,
+    async () => {
+      throw new Error('fixture upload rejected');
+    },
+    async (_, body) => {
+      responses.push(body);
+      return { id: 'fixture' };
+    }
+  );
+  for (const text of ['/米游社导出充值记录 2026-12', '/喵喵原神查看原图 胡桃']) {
+    await app.clock.advance(1500);
+    responses.length = 0;
+    const result = await app.dispatch(events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(responses.length, 1, text);
+    assert.match(responses[0].content, /失败|无法发送/);
+    assert.doesNotMatch(responses[0].content, /已提交/);
+    assert.ok(responses[0].keyboard.content.rows.length);
   }
 });

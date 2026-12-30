@@ -1,3 +1,4 @@
+import { Playwright } from 'jsxp';
 import './close-renderer.mjs';
 import { uidEval } from './uid-store.mjs';
 import assert from 'node:assert/strict';
@@ -132,6 +133,19 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
 
   try {
     await app.mount(plugin, {}, 'alemonjs-mhy');
+    const renders = t.mock.method(Playwright.prototype, 'render');
+    const statusText = message => {
+      assert.deepEqual(
+        message.nodes.map(n => n.type),
+        ['Image', 'BT.group']
+      );
+      assert.ok(message.nodes[1].value.some(row => row.value.some(btn => btn.options.data === '/米哈游状态')));
+      return renders.mock.calls
+        .at(-1)
+        .arguments[0].replace(/<style[^>]*>[\s\S]*?<\/style>/g, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ');
+    };
     const dispatch = async (text, privateChat = false) => {
       await app.clock.advance(1200);
       const r = await app.dispatch((privateChat ? events.privateMessage : events.groupMessage)({ text }));
@@ -587,7 +601,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       await dispatch('/原神切换uid 3');
       const m = await dispatch('/米游社验证cookie', true);
 
-      assert.match(JSON.stringify(m.nodes), /不在本次登录/);
+      assert.match(statusText(m), /不在本次登录/);
       assert.equal(urls.length, start + 1);
       store.set(key, '["100000001"]');
       store.set(ck, saved);
@@ -603,17 +617,17 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         await dispatch('/米哈游状态');
         assert.equal(urls.length, start);
         const message = await dispatch('/米哈游状态', true);
-        const text = JSON.stringify(message.nodes);
+        const text = statusText(message);
         assert.match(text, /米哈游账号状态.*Cookie.*Stoken/);
         assert.doesNotMatch(text, /sessionId|qrDevice|fixture/);
-        assert.match(text, /原神.*星穹铁道.*绝区零.*崩坏3.*崩坏学园2 · 未选择角色.*星布谷地 · 112233 · 正常/);
+        assert.match(text, /原神.*星穹铁道.*绝区零.*崩坏3.*崩坏学园2 未选择角色.*星布谷地 UID 112233 正常/);
         assert.equal(urls.length, start + 1);
         assert.ok(urls.at(-1).pathname.endsWith('/hyg/role/basicInfo'));
         assert.equal(urls.at(-1).searchParams.get('uid'), '112233');
         store.set(cookieKey, JSON.stringify({ ck: 'fixture' }));
         assert.equal((await dispatch('/星布状态')).nodes[0].type, 'Image');
         const legacy = await dispatch('/米游社检查ck', true);
-        assert.match(JSON.stringify(legacy.nodes), /请切换到当前登录账号的星布角色/);
+        assert.match(statusText(legacy), /请切换到当前登录账号的星布角色/);
         assert.equal(urls.length, start + 2);
         assert.equal(urls.at(-1).searchParams.get('game_biz'), 'hyg_cn');
       } finally {

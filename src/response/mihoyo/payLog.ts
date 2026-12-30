@@ -1,3 +1,4 @@
+import { ResultCode } from 'alemonjs';
 import { takeSensitiveInput } from './sensitiveInput';
 import { sendCard } from './cardReply';
 import PayLogCard from '@src/img/views/PayLogCard';
@@ -64,13 +65,23 @@ export default async (e: EventsEnum) => {
     try {
       const result = await message.send({ format });
 
-      if (result && typeof result === 'object' && 'code' in result && Number(result.code) !== 0) return hint('当前平台无法发送附件。');
+      if (!result?.length || result.some(item => item.code !== ResultCode.Ok)) return hint('当前平台无法发送附件。');
     } catch {
       return hint('附件发送失败，请稍后重试。');
     }
-    if (data.omitted) return hint('另有 ' + data.omitted + ' 条日期未知的记录未计入，可省略月份导出全部。');
+    const omitted = data.omitted ? '\n另有 ' + data.omitted + ' 条未知日期的记录未计入。省略月份可导出全部。' : '';
 
-    return;
+    return sendCard(
+      event,
+      false,
+      [
+        [
+          ['查记录', '/米游社充值记录'],
+          ['教程', '/米游社充值记录帮助']
+        ]
+      ],
+      '已提交充值记录 CSV 文件。' + omitted
+    );
   }
   const importing = text.includes('authkey=');
   const key = importing ? parsePayLink(text) : undefined;

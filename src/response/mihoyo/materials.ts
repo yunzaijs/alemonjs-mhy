@@ -49,11 +49,8 @@ const menuButtons: Button[][] = [
 ];
 
 export function materialBubble(text: string, stage: 'denied' | 'menu' | 'progress' | 'result', action = '', arg = '', failed = false) {
-  const format = Format.create();
-  const md = Format.createMarkdown();
+  const format = Format.create().addText(text);
 
-  md.addText(text);
-  format.addMarkdown(md);
   if (stage === 'denied') {
     return format;
   }
