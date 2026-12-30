@@ -6,15 +6,8 @@ import { resolveGame } from '@src/model/mw';
  * 命令: #删除uid / #解绑uid / #原神删除uid / #星铁删除uid / #绝区零删除uid
  */
 import { getUserUids } from '@src/model/mihoyo/account';
-import type { RecordGame } from '@src/model/mihoyo/types';
+import { accountGameName } from '@src/constants/gameDirectory';
 import { createEvent, EventsEnum } from 'alemonjs';
-
-const GAME_NAMES: Record<RecordGame, string> = {
-  gs: '原神',
-  sr: '星穹铁道',
-  zzz: '绝区零',
-  bh3: '崩坏3'
-};
 
 export default async (e: EventsEnum) => {
   const event = createEvent({
@@ -31,11 +24,11 @@ export default async (e: EventsEnum) => {
   const base = gamePrefix[game];
   const actions: CardButton[][] = [[['查看编号', base + 'uid'], gameHelp(game)]];
 
-  if (!uids.length) return sendCard(event, false, actions, '暂无绑定的' + GAME_NAMES[game] + ' UID');
+  if (!uids.length) return sendCard(event, false, actions, '暂无绑定的' + accountGameName(game) + ' UID');
   if (!index && uids.length > 1) return sendCard(event, false, actions, '当前有多个角色，请先查看编号，再发送 ' + base + '删除uid 序号。');
   const target = uids[Number(index ?? 1) - 1];
 
   if (!target) return sendCard(event, false, actions, 'UID 序号不存在，当前共 ' + uids.length + ' 个角色。');
 
-  return askAccount(event, { game, ids: uids, index: Number(index ?? 1), back: base + 'uid' });
+  return askAccount(event, { game, ids: uids, index: Number(index ?? 1) });
 };

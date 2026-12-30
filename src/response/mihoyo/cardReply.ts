@@ -9,6 +9,7 @@ export type CardEvent = Parameters<typeof useMedia>[0] & { name: string };
 export const gameRows: CardButton[][] = [games.slice(0, 3), games.slice(3)].map(row => row.map(g => [g.name, g.command] as const));
 export const gamePrefix = { bh3: '/崩三', gs: '/原神', sr: '/星铁', zzz: '/绝区零' };
 export const gameHelp = (game: RecordGame): CardButton => ['帮助', gamePrefix[game] + '帮助'];
+export const currentAccountSummary = (page: number, uid?: string) => (page > 1 && uid ? '当前 UID 尾号 ' + uid.slice(-4) : '');
 // 按钮固定指向生成卡片时的 UID，列表重排后仍指向同一个角色。
 export function accountPage(base: string, list: string[], requested: number, selected?: string) {
   const pages = Math.max(1, Math.ceil(list.length / 5));
@@ -21,7 +22,9 @@ export function accountPage(base: string, list: string[], requested: number, sel
   if (page > 1) nav.push(['上页', base + 'uid 第' + (page - 1) + '页']);
   if (page < pages) nav.push(['下页', base + 'uid 第' + (page + 1) + '页']);
 
-  return { page, pages, rows, switches, nav };
+  const summary = currentAccountSummary(page, list[0]);
+
+  return { page, pages, rows, switches, nav, summary };
 }
 export function paging(command: string, { page, pages }: { page: number; pages: number }): CardButton[] {
   const row: CardButton[] = [];

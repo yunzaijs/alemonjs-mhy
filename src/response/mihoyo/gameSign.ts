@@ -27,7 +27,6 @@ export default async (e: EventsEnum) => {
       result.message.replace('#扫码登录', '/米游社扫码登录')
     );
 
-  if (key && result.details.length === 1 && result.details[0].alreadySigned) return sendCard(event, false, actions, result.message);
   const commands: Record<string, string> = {
     gs: '/原神签到',
     sr: '/星铁签到',
@@ -42,6 +41,19 @@ export default async (e: EventsEnum) => {
   );
 
   if (failed.length) actions.unshift(failed.map(k => [commands[k].slice(1, -2) + '签到', commands[k]]));
+  if (key && result.details.length <= 1) {
+    const role = result.details[0];
+
+    if (!role) return sendCard(event, false, actions, result.message);
+    const lines = [role.gameName + (role.alreadySigned ? '今日已签到' : role.signed ? '签到成功' : '签到失败'), ''];
+
+    if (role.nickname) lines.push(role.nickname + ' · 尾号 ' + role.uid.slice(-4));
+    if (role.signed && role.reward) lines.push('奖励　' + role.reward);
+    if (role.totalDays > 0) lines.push('累计签到 ' + role.totalDays + ' 天');
+    if (!role.signed && !role.alreadySigned && role.error && role.error !== '签到失败') lines.push(role.error);
+
+    return sendCard(event, false, actions, lines.join('\n'));
+  }
   await prepareIcons(result.details.filter(role => role.icon));
   const games = (key ? [key] : Object.keys(SIGN_GAMES)).map(id => ({
     id,

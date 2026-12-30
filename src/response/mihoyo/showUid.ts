@@ -23,23 +23,25 @@ export default async (e: EventsEnum) => {
   const list = pick ? await getUserUids(event.UserId, game) : uids;
 
   if (pick && list[0] !== id) return sendCard(event, false, [[['账号列表', base + 'uid']]], '角色列表已更新，请重新选择。');
-  const { page, pages, rows, switches, nav } = accountPage(
+  if (pick) return sendCard(event, false, [[['账号', base + 'uid'], ...actions[0].slice(0, 2)]], '已切换' + base.slice(1) + '角色\n\nUID ' + id);
+  const { page, pages, rows, switches, nav, summary } = accountPage(
     base,
     list,
-    Number(text.match(/第(\d+)页$/)?.[1] ?? (pick ? 1 : Math.floor(list.indexOf(id) / 5) + 1)),
-    pick ? undefined : id
+    Number(text.match(/第(\d+)页$/)?.[1] ?? Math.floor(list.indexOf(id) / 5) + 1),
+    id
   );
 
   actions.unshift(switches, nav);
   const login = (await getUserCookie(event.UserId)) ? '已绑定 Cookie' : '未绑定 Cookie';
-  const title = pick ? '已切换角色' : '账号列表';
+  const title = '账号列表';
   const lines = [
     title + ' · ' + page + '/' + pages,
+    ...(summary ? [summary] : []),
     ...rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : r.selected ? ' · 已选序号' : '')),
     login
   ];
 
   if (list.length > 1) lines.push('切换角色请发送\n' + base + '切换uid 序号');
 
-  return sendCard(event, render(AccountPicker, { data: { title, game, rows, login, page, pages } }), actions, lines.join('\n'));
+  return sendCard(event, render(AccountPicker, { data: { title, game, rows, login, page, pages, summary } }), actions, lines.join('\n'));
 };

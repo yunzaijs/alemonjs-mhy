@@ -226,7 +226,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
           const message = await dispatch(cmd);
           assert.deepEqual(
             message.nodes.map(n => n.type),
-            ['Image', 'BT.group'],
+            [/绑定|切换/.test(cmd) ? 'Text' : 'Image', 'BT.group'],
             cmd
           );
         }
@@ -538,7 +538,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         assert.equal(store.has(ck), false);
         assert.equal(store.get(st), token);
       }
-      await confirm('/米游社删除stoken',true);
+      await confirm('/米游社删除stoken', true);
       assert.equal(store.has(st), false);
       store.set(ck, saved);
     });
@@ -563,7 +563,13 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
             ids.slice(1).map(uid => '/' + prefix + '切换uid ' + uid)
           );
           for (const cmd of targets) assertCardRoute(cmd, prefix);
-          await dispatch(targets[1], true);
+          const switched = await dispatch(targets[1], true);
+          assert.deepEqual(
+            switched.nodes.map(n => n.type),
+            ['Text', 'BT.group'],
+            prefix
+          );
+          assert.match(switched.nodes[0].value, /100000033/);
           await dispatch(targets[0], true);
           assert.deepEqual(JSON.parse(store.get(key)), [ids[1], ids[2], ids[0]]);
           await confirm('/' + prefix + '解绑uid 1', true);
@@ -703,9 +709,9 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       ['privateMessage', '/星铁练度', true, 0, '/星铁角色列表'],
       ...['groupMessage', 'privateMessage'].flatMap(mode => [false, true].map(f => [mode, '/原神体力', f, f ? 0 : 7, '/原神体力'])),
       ['groupMessage', '/米游社取消扫码', false, 0, '/米游社ck帮助'],
-      ['privateMessage', '/米游社扫码状态', false, 7, '/米游社扫码状态'],
+      ['privateMessage', '/米游社扫码状态', false, 0, '/米游社扫码状态'],
       ['privateMessage', '/米游社取消扫码', false, 0, '/米游社扫码登录'],
-      ['privateMessage', '/米游社扫码状态', false, 7, '/米游社扫码登录'],
+      ['privateMessage', '/米游社扫码状态', false, 0, '/米游社扫码登录'],
       ['privateMessage', 'https://user.mihoyo.com/?authkey=%XX', false, 0, '/米游社充值记录帮助']
     ]) {
       fail = failed;
@@ -741,11 +747,16 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.equal(store.get(lock), JSON.stringify(fresh));
       await dispatch('/米游社取消扫码 ' + fresh.cancelId, true);
       assert.equal(store.has(lock), false);
-      // 过期提示仍在上传时重新发起登录，旧提示不能出现在新二维码之后。
-      duringUpload = () => store.set(lock, JSON.stringify(fresh));
+      // 过期提示改为文字后，仍须在发送前复核会话。
+      const originalGet = globalThis.ioRedis.get;
+      globalThis.ioRedis.get = async key => {
+        const value = await originalGet(key);
+        if (key === lock && !value) store.set(lock, JSON.stringify(fresh));
+        return value;
+      };
       await app.clock.advance(1200);
       const late = await app.dispatch(events.privateMessage({ text: '/米游社扫码状态', platform: 'qq-bot' }));
-      duringUpload = undefined;
+      globalThis.ioRedis.get = originalGet;
       assert.deepEqual(late.errors, []);
       assert.equal(late.actions.filter(a => a.name === 'message.send').length, 0);
       assert.equal(store.get(lock), JSON.stringify(fresh));

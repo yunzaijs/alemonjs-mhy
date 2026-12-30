@@ -54,25 +54,51 @@ export default async (e: EventsEnum) => {
       [title, ...lines, ...tiles.map(t => t.label + ' ' + t.name)].join('\n')
     );
   const master = event.IsMaster === true;
+  const receipt = (message: string) =>
+    sendCard(
+      event,
+      false,
+      [
+        [
+          ['账号', '/崩坏2uid'],
+          ['战绩', '/崩坏2战绩'],
+          ['帮助', '/崩坏2帮助']
+        ]
+      ],
+      message
+    );
+  const management = (message: string) =>
+    sendCard(
+      event,
+      false,
+      [
+        [
+          ['状态', '/崩坏2状态'],
+          ['帮助', '/崩坏2帮助']
+        ]
+      ],
+      message
+    );
 
   if (cmd === '帮助') return sendGuide(event, 'bh2', master);
-  if (cmd === '版本' || cmd === '状态') return reply('学园状态', await bh2Status());
+  if (cmd === '版本') return management(await bh2Status());
+  if (cmd === '状态') return reply('学园状态', await bh2Status());
   if (cmd.endsWith('cookie') || cmd.includes('更新')) {
-    if (!master) return reply('学园管理', '仅机器人主人可以使用该指令。');
+    if (!master) return management('仅机器人主人可以使用该指令。');
     if (cmd.endsWith('cookie')) {
-      if (event.name !== 'private.message.create') return reply('学园管理', '请私聊配置。若已在群聊发送 Cookie，请立即撤回并重新登录米游社。');
-      if (cmd === '删除cookie' && arg) return reply('学园管理', '清除全部专用登录请发送 /崩坏2删除cookie。');
+      if (event.name !== 'private.message.create') return management('请私聊配置。若已在群聊发送 Cookie，请立即撤回并重新登录米游社。');
+      if (cmd === '删除cookie' && arg) return management('清除全部专用登录请发送 /崩坏2删除cookie。');
 
-      return cmd === 'cookie' ? reply('专用登录', await configureBh2(user, arg)) : askAccount(event, { cookie: 'bh2', back: '/崩坏2帮助' });
+      return cmd === 'cookie' ? management(await configureBh2(user, arg)) : askAccount(event, { cookie: 'bh2', back: '/崩坏2帮助' });
     }
     if (cmd === '更新日志')
       return reply(
         '崩坏2更新日志',
         '新增多角色账号卡和展柜明细。\n图鉴支持别名、相近名称建议、属性成长及满级技能。\n新增图鉴版本检查、校验更新和主人私聊专用登录。'
       );
-    if (cmd.includes('图鉴')) return reply('图鉴更新', await updateBh2Catalog(cmd.includes('强制')));
+    if (cmd.includes('图鉴')) return management(await updateBh2Catalog(cmd.includes('强制')));
 
-    return reply('插件更新', await checkBh2Plugin());
+    return management(await checkBh2Plugin());
   }
   if (arg.length > 100) return reply('学园指南', '请输入简短的查询关键词。');
   if (cmd.includes('图鉴')) {
@@ -113,7 +139,7 @@ export default async (e: EventsEnum) => {
   const ids = await getUserUids(user, 'bh2');
 
   if (/^(解绑|删除)/.test(cmd)) {
-    return askAccount(event, { game: 'bh2', ids, index: arg && /^[1-9]\d*$/.test(arg) ? Number(arg) : !arg && ids.length === 1 ? 1 : 0, back: '/崩坏2uid' });
+    return askAccount(event, { game: 'bh2', ids, index: arg && /^[1-9]\d*$/.test(arg) ? Number(arg) : !arg && ids.length === 1 ? 1 : 0 });
   }
   const pageMatch = arg.match(/第(\d{1,4})页$/);
   const page = Number(pageMatch?.[1] ?? 1);
@@ -125,18 +151,18 @@ export default async (e: EventsEnum) => {
   )
     return sendGuide(event, 'bh2', master);
   if (cmd.startsWith('绑定')) {
-    if (!arg) return reply('绑定角色', '请发送 /崩坏2绑定 UID');
+    if (!arg) return receipt('请发送 /崩坏2绑定 UID');
     await addUserUid(user, 'bh2', arg);
-    await switchUserUid(user, 'bh2', arg);
+    if (!(await switchUserUid(user, 'bh2', arg))) return receipt('账号已变化，请重新查询。');
 
-    return reply('绑定角色', '已绑定 UID ' + arg + '。查询战绩时会核验登录账号。');
+    return receipt('崩坏学园2绑定成功\n\nUID ' + arg + '\n查询战绩时会核验登录账号。');
   }
   if (cmd.startsWith('切换')) {
     const id = arg.length >= 5 ? arg : ids[Number(arg) - 1];
 
-    if (!id || !(await switchUserUid(user, 'bh2', id))) return reply('切换角色', '请先通过 /崩坏2uid 核对角色。新角色请发送 /崩坏2绑定 UID。');
+    if (!id || !(await switchUserUid(user, 'bh2', id))) return receipt('角色不在绑定列表中，请重新选择。');
 
-    return reply('切换角色', '当前 UID ' + id);
+    return receipt('已切换崩坏学园2角色\n\nUID ' + id);
   }
   if (cmd.endsWith('uid')) {
     const picker = accountPage('/崩坏2', ids, page);
@@ -146,7 +172,9 @@ export default async (e: EventsEnum) => {
         event,
         renderComponentIsHtmlToBuffer(AccountPicker, { data: { ...picker, title: '学园角色', game: 'bh2', login: '已绑定 ' + ids.length + ' 个角色' } }),
         [picker.switches, picker.nav, ...menu],
-        ['学园角色', ...picker.rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : ''))].join('\n')
+        ['学园角色', ...(picker.summary ? [picker.summary] : []), ...picker.rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : ''))].join(
+          '\n'
+        )
       );
 
     return reply(

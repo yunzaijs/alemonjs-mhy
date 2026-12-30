@@ -35,7 +35,19 @@ export default async (e: EventsEnum) => {
   const user = event.UserId;
   const cmd = (match[1] || match[2]).toLowerCase();
   const arg = match[3];
-  const reply = (title: string, msg: string, buttons = menu) => sendResult(event, 'hyg', title, msg, buttons);
+  const reply = (title: string, msg: string) =>
+    sendCard(
+      event,
+      false,
+      [
+        [
+          ['账号', '/星布uid'],
+          ['名片', '/星布名片'],
+          ['帮助', '/星布帮助']
+        ]
+      ],
+      title + '\n\n' + msg
+    );
 
   if (cmd === '帮助' || cmd === 'help') return sendGuide(event, 'hyg');
   if (cmd === '绑定') {
@@ -47,8 +59,16 @@ export default async (e: EventsEnum) => {
     const uid = arg?.length >= 5 ? arg : uids[Number(arg) - 1];
 
     if (cmd === '切换' && (!uid || !(await switchUserUid(user, 'hyg', uid)))) return reply('切换失败', '请先用 /星布uid 查看序号');
-    if (cmd === '解绑') return askAccount(event, { game: 'hyg', ids: uids, index: arg ? uids.indexOf(uid) + 1 : uids.length === 1 ? 1 : 0, back: '/星布uid' });
+    if (cmd === '解绑') return askAccount(event, { game: 'hyg', ids: uids, index: arg ? uids.indexOf(uid) + 1 : uids.length === 1 ? 1 : 0 });
     const updated = await getUserUids(user, 'hyg');
+
+    if (cmd === '绑定' || cmd === '切换') {
+      const target = cmd === '绑定' ? arg : uid;
+
+      if (!target || !updated.includes(target) || (cmd === '切换' && updated[0] !== target)) return reply('角色列表已变化', '请重新选择账号。');
+
+      return reply('星布谷地' + cmd + '成功', 'UID ' + target + (target !== updated[0] ? '\n当前 UID ' + updated[0] : ''));
+    }
     const picker = accountPage('/星布', updated, Number(match[4] ?? 1));
     const cookie = await getUserCookie(user);
 
@@ -59,13 +79,18 @@ export default async (e: EventsEnum) => {
           data: { ...picker, title: '星布角色', game: 'hyg', login: cookie?.uids?.hyg?.includes(updated[0]) ? '当前角色已关联米游社' : '当前角色未关联米游社' }
         }),
         [picker.switches, picker.nav, ...menu],
-        ['星布角色', ...picker.rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : ''))].join('\n')
+        ['星布角色', ...(picker.summary ? [picker.summary] : []), ...picker.rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : ''))].join(
+          '\n'
+        )
       );
 
-    return reply(
+    return sendResult(
+      event,
+      'hyg',
       '星布角色',
       [
         cookie?.uids?.hyg?.includes(updated[0]) ? '当前角色已关联米游社' : '查询需私聊 /米游社扫码登录 并选择本人角色',
+        ...(picker.summary ? [picker.summary] : []),
         ...picker.rows.map(r => r.index + '. ' + r.uid + (r.index === 1 ? ' · 当前' : '')),
         updated.length ? '/星布切换 序号\n/星布解绑 序号' : '未绑定 UID'
       ].join('\n'),

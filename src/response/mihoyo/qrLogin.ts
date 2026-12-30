@@ -35,12 +35,15 @@ const sendQrCard = async (
   if (status === 'waiting' || status === 'scanned')
     rows.unshift([['扫码状态', '/米游社扫码状态'], ...(session?.cancelId ? [['取消扫码', '/米游社取消扫码 ' + session.cancelId] as const] : [])]);
   if (status === 'expired' || status === 'error') rows.unshift([['重新登录', '/米游社扫码登录']]);
-  if (status === 'confirmed') rows.unshift(...gameRows);
+  const detailed = status === 'confirmed' && ((uidLines?.length ?? 0) > 1 || uidLines?.some(line => line.includes(',')));
+
+  if (detailed) rows.unshift(...gameRows);
+  else if (status === 'confirmed') rows.unshift([['便签', '/米哈游便签']]);
   const fallback = {
     confirmed: '扫码登录成功',
     scanned: '请在手机上确认登录',
-    expired: '扫码会话已过期，请重新登录。',
-    error: errorMessage || '登录失败，请重新发送 /米游社扫码登录',
+    expired: '二维码已过期，请重新扫码。',
+    error: errorMessage || '登录失败，请重新扫码。',
     waiting: '二维码加载失败，请重新发送 /米游社扫码登录'
   }[status];
 
@@ -55,7 +58,10 @@ const sendQrCard = async (
     return status === 'scanned' ? current.phase === 'scanned' : !current.phase;
   };
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines, errorMessage } }), rows, fallback, beforeSend);
+  const image = status === 'waiting' || detailed ? renderComponentIsHtmlToBuffer(QrLoginCard, { data: { qrDataUrl, status, uidLines, errorMessage } }) : false;
+  const message = status === 'confirmed' ? [fallback, ...(uidLines ?? [])].join('\n') : fallback;
+
+  await sendCard(event, image, rows, message, beforeSend);
 };
 
 export default async (e: EventsEnum) => {

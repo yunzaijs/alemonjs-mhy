@@ -2,7 +2,7 @@
 const width = (text: string) => Array.from(text).reduce((n, c) => n + (c.codePointAt(0)! <= 127 ? 1 : 2), 0);
 
 function paragraph(line: string): string {
-  if (width(line) <= 38 || /^\s*[/#＃！!]/u.test(line)) return line;
+  if (width(line) <= 36 || /^\s*[/#＃！!]/u.test(line)) return line;
   if (line.includes(' · ') && !/https?:\/\//u.test(line)) return line.split(' · ').map(paragraph).join('\n');
   const chunks = line.match(/https?:\/\/[^\s，。；！？]+|(?:^|\s)\/[^，。；！？\n]+|[a-zA-Z0-9_+@%:=./?&~-]+|\P{M}\p{M}*|\p{M}/gu) ?? [];
   const rows: string[] = [];
@@ -10,7 +10,7 @@ function paragraph(line: string): string {
     last = 0;
 
   for (const part of chunks) {
-    if (current && width(current) + width(part) > 38 && !/^[，。！？、；：）】」》]/u.test(part)) {
+    if (current && width(current) + width(part) > 36 && !/^[，。！？、；：）】」》]/u.test(part)) {
       const cut = last || current.length;
 
       rows.push(current.slice(0, cut).trimEnd());

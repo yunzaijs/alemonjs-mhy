@@ -45,5 +45,7 @@ export default async (e: EventsEnum) => {
       result.message.replace('#扫码登录', '/米游社扫码登录')
     );
 
-  return sendResult(event, 'mhy', section ? section + ' · ' + task : '米游社签到', result.message, actions);
+  if (section || result.message.split('\n').filter(Boolean).length <= 2) return sendCard(event, false, actions, result.message);
+
+  return sendResult(event, 'mhy', '米游社签到', result.message, actions);
 };

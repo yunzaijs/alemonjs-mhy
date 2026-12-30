@@ -53,6 +53,7 @@ export default async (e: EventsEnum) => {
     const result = await claimBirthdayDraw(uid, token, cookieData.ck, region.server, gameBiz, role.role_id);
     const status = result === 'success' ? role.name + '的生日卡片领取成功' : role.name + ' · ' + result;
 
-    await sendResult(event, 'gs', '留影叙佳期', status, actions, picture);
+    if (picture) await sendResult(event, 'gs', '留影叙佳期', status, actions, picture);
+    else await sendCard(event, false, actions, status);
   }
 };

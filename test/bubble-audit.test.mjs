@@ -55,3 +55,11 @@ test('检查业务回复的图片、按钮与回退参数', () => {
   }
   assert.ok(count > 100);
 });
+
+test('七个游戏解绑确认的返回入口均匹配对应账号路由', async () => {
+  const { accountCommands, navigationGames } = await import('../lib/constants/gameDirectory.js');
+  for (const { id } of navigationGames) {
+    const rule = { bh2: bh2Command, hyg: planetCommand, nxx: nxxCommand }[id] ?? rulesByGame[id].showUid;
+    assert.match(accountCommands[id], rule);
+  }
+});

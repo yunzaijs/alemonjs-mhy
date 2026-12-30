@@ -1,3 +1,5 @@
+import { replyText } from '@src/model/replyText';
+import { buttonLayout } from './buttonLayout';
 import MaterialsCard from '@src/img/views/MaterialsCard';
 import { materialMenu } from '@src/model/materials/menu';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -49,7 +51,7 @@ const menuButtons: Button[][] = [
 ];
 
 export function materialBubble(text: string, stage: 'denied' | 'menu' | 'progress' | 'result', action = '', arg = '', failed = false) {
-  const format = Format.create().addText(text);
+  const format = Format.create().addText(replyText(text));
 
   if (stage === 'denied') {
     return format;
@@ -76,7 +78,7 @@ export function materialBubble(text: string, stage: 'denied' | 'menu' | 'progres
   }
   const group = Format.createButtonGroup();
 
-  for (const row of rows) {
+  for (const row of buttonLayout(rows)) {
     group.addRow();
     for (const [label, cmd] of row) {
       group.addButton(label, cmd, { type: 'command', autoEnter: true, style: 'blue', rawData: {} });

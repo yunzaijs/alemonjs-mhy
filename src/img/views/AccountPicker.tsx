@@ -10,11 +10,19 @@ export interface PickerData {
   pages: number;
   login: string;
   title: string;
+  summary?: string;
 }
 export default function AccountPicker({ data: d }: { data: PickerData }) {
   return (
     <RecordFrame game={d.game} title={d.title} caption={d.login + ' · 第 ' + d.page + ' / ' + d.pages + ' 页'}>
-      <h2>绑定角色</h2>
+      <h2>
+        绑定角色
+        {d.summary && (
+          <span className='accent' style={{ float: 'right', fontSize: 21 }}>
+            {d.summary}
+          </span>
+        )}
+      </h2>
       <div className='box'>
         {d.rows.map(({ uid, index, selected }, i) => (
           <div key={uid} style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '19px 8px', borderTop: i ? '1px solid #99897044' : undefined }}>

@@ -85,6 +85,20 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
       await send(third.cmd);
       assert.ok(await db.exists(key));
       await db.del(key);
+      await addUserUid('test-user', 'sr', '100000001');
+      const prompt = await send('/星铁解绑uid');
+      assert.match(prompt[0].value, /确认解绑星穹铁道角色/);
+      const [confirmUid, cancelUid] = prompt[1].value[0].value.map(b => b.options.data);
+      await send(cancelUid);
+      const expired = await send(confirmUid);
+      assert.equal(expired[1].value[0].value[0].options.data, '/星铁uid');
+      for (let i = 2; i <= 6; i++) await addUserUid('test-user', 'sr', '10000000' + i);
+      const { accountPage } = await import('../lib/response/mihoyo/cardReply.js');
+      const ids = await getUserUids('test-user', 'sr');
+      const page = accountPage('/星铁', ids, 2);
+      assert.equal(page.summary, '当前 UID 尾号 ' + ids[0].slice(-4));
+      assert.equal(page.rows[0].index, 6);
+      assert.ok(ids.includes('100000001'));
     } finally {
       await app.dispose();
     }

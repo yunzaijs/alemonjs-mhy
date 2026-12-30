@@ -176,6 +176,10 @@ test('个人查询与社区指令分别只有一个处理器', () => {
     '喵喵养成帮助',
     '喵喵本人面板',
     '喵喵重载原神面板',
+    '喵喵重载星铁面板 100000001 第2页',
+    '星铁取消备份操作 0123456789ab',
+    '原神取消删除胡桃面板图1 0123456789abcdef',
+    '原神取消快照操作 0123456789ab',
     '原神胡桃刷新排名',
     '原神剧诗阵容分析',
     '原神抽卡导入帮助',
@@ -279,10 +283,13 @@ test('星布个人记录、快照、群排行与撤回', async t => {
     const result = await app.dispatch(events.groupMessage({ text: '/星布' + cmd }));
     assert.deepEqual(result.errors, [], cmd);
     assert.equal(result.messages.length, 1, cmd);
-    assert.ok(
-      result.messages[0].nodes.some(n => n.type === 'Image'),
+    const receipt = ['保存快照', '提交排名', '退出排名'].includes(cmd);
+    assert.deepEqual(
+      result.messages[0].nodes.map(n => n.type),
+      [receipt ? 'Text' : 'Image', 'BT.group'],
       cmd
     );
+    if (receipt) assert.doesNotMatch(result.messages[0].nodes[0].value, /\/星布/);
     if (cmd === '保存快照') {
       assert.equal(history.length, 1);
       assert.deepEqual(board, {});
@@ -1109,4 +1116,226 @@ test('快捷操作与图文卡片覆盖群聊权限、私聊附件回执和导�
   assert.match(responses[0].content, /预览未送达/);
   assert.match(JSON.stringify(responses[0].keyboard), /审核投稿/);
   assert.doesNotMatch(JSON.stringify(responses[0].keyboard), /通过投稿|拒绝投稿|下架投稿/);
+});
+
+test('私聊重载翻页不重新拉取，切换 UID 后旧按钮失效，失败重试保留页码', async t => {
+  const redis = globalThis.ioRedis;
+  let advance = 0;
+  const now = Date.now;
+  t.mock.method(Date, 'now', () => now() + advance);
+  let uid = '100009813',
+    hits = 0;
+  globalThis.ioRedis = {
+    get: async key => (key.includes(':uid:user:') ? JSON.stringify([uid]) : null),
+    eval: async () => null
+  };
+  t.after(() => {
+    globalThis.ioRedis = redis;
+  });
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(input.url ?? input);
+    if (url.pathname.includes('/uid/')) {
+      hits++;
+      if (url.pathname.includes('100009814')) return Response.json({ playerInfo: {}, avatarInfoList: [] });
+      if (advance) return new Response(null, { status: 503 });
+      return Response.json({
+        playerInfo: { nickname: '旅行者' },
+        ttl: 120,
+        avatarInfoList: [46, 3, 6, 14, 15, 16, 20, 21].map(id => ({ avatarId: 10000000 + id, propMap: { 4001: { val: 90 } } }))
+      });
+    }
+    return Response.json({});
+  });
+  const app = createTestApp({ timeoutMs: 20000 }),
+    events = createTestEvents();
+  t.after(() => app.dispose());
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  async function run(text) {
+    await app.clock.advance(1500);
+    const result = await app.dispatch(events.privateMessage({ text }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1, text);
+    const nodes = result.messages[0].nodes;
+    return { body: nodes[0], actions: nodes[1]?.value.flatMap(row => row.value.map(b => b.options.data)) ?? [] };
+  }
+  assert.equal((await run('/原神面板 ' + uid)).body.type, 'Image');
+  assert.equal((await run('/原神面板')).body.type, 'Image');
+  const cooldown = await run('/原神更新面板');
+  assert.ok(cooldown.actions.includes('/喵喵重载原神面板'));
+  assert.ok(!cooldown.actions.some(c => c.includes('更新面板')));
+  assert.ok(cooldown.actions.includes('/原神面板'));
+  const explicit = await run('/原神更新面板 ' + uid);
+  assert.ok(explicit.actions.includes('/原神面板 ' + uid));
+  assert.ok(!explicit.actions.includes('/喵喵重载原神面板'));
+  const before = hits;
+  const next = '/喵喵重载原神面板 ' + uid + ' 第2页';
+  assert.ok((await run('/喵喵重载原神面板')).actions.includes(next));
+  assert.ok((await run(next)).actions.includes(next.replace('第2页', '第1页')));
+  assert.equal(hits, before);
+  advance = 121000;
+  const fallback = await run('/原神面板');
+  assert.ok(fallback.actions.includes(next));
+  const afterFailure = hits;
+  assert.ok(afterFailure > before);
+  assert.equal((await run(next)).body.type, 'Image');
+  assert.equal(hits, afterFailure);
+  advance = 1900000;
+  const expired = await run('/喵喵重载原神面板');
+  assert.match(expired.body.value, /已过期/);
+  assert.ok(expired.actions.includes('/喵喵面板帮助'));
+  uid = '100009814';
+  assert.match((await run(next)).body.value, /已切换/);
+  assert.equal(hits, afterFailure);
+  const retry = '/原神圣遗物列表 ' + uid + ' 第2页';
+  assert.ok((await run(retry)).actions.includes(retry));
+});
+
+test('配图确认取消后不可重放，素材替换后拒绝删除，预览失败只重试管理页', async t => {
+  const previous = globalThis.ioRedis,
+    sessions = new Map();
+  let id = '0123456789abcdef',
+    edits = 0;
+  globalThis.ioRedis = {
+    hgetall: async () => ({ pic1: 'data:image/png;base64,AA==', id1: id }),
+    setex: async (key, ttl, value) => sessions.set(key, value),
+    eval: async (_, n, key, op) => {
+      if (op === 'delete') {
+        edits++;
+        return '已变更';
+      }
+      const value = sessions.get(key);
+      sessions.delete(key);
+      return value;
+    }
+  };
+  t.after(() => {
+    globalThis.ioRedis = previous;
+  });
+  const app = createTestApp({ timeoutMs: 20000 }),
+    events = createTestEvents();
+  t.after(() => app.dispose());
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  async function run(text) {
+    await app.clock.advance(1500);
+    const event = events.privateMessage({ text, platform: 'qq-bot' });
+    event.IsMaster = true;
+    const result = await app.dispatch(event);
+    assert.deepEqual(result.errors, []);
+    return result.messages[0]?.nodes;
+  }
+  async function ask() {
+    const nodes = await run('/原神删除胡桃面板图1 ' + id);
+    assert.match(nodes[0].value, /60 秒/);
+    return nodes[1].value.flatMap(row => row.value.map(b => b.options.data));
+  }
+  const [confirm, cancel] = await ask();
+  assert.match((await run(cancel))[0].value, /已取消/);
+  assert.match((await run(confirm))[0].value, /已失效/);
+  const [old] = await ask();
+  id = 'fedcba9876543210';
+  assert.match((await run(old))[0].value, /已变更/);
+  assert.equal(edits, 0);
+  const [fresh] = await ask();
+  await run(fresh);
+  await run(fresh);
+  assert.equal(edits, 1);
+  const replies = [];
+  await connectQQ(
+    app,
+    async () => ({}),
+    async (_, body) => {
+      replies.push(body);
+      return { id: 'fixture' };
+    }
+  );
+  await run('/原神管理胡桃面板图');
+  const keyboard = JSON.stringify(replies[0].keyboard);
+  assert.match(keyboard, /重试/);
+  assert.match(keyboard, /原神管理胡桃面板图/);
+  assert.doesNotMatch(keyboard, /删除|切换/);
+});
+
+test('轻量回执与数据卡互斥，快照按钮直达指定版本，兑换码只出现一次', async t => {
+  const old = globalThis.ioRedis,
+    db = new Map(),
+    uid = '100009711';
+  globalThis.ioRedis = {
+    get: async key => (key.includes(':uid:user:') ? JSON.stringify([uid]) : key.includes(':cookie:user:') ? '{"ck":"fixture"}' : (db.get(key) ?? null)),
+    setex: async (key, ttl, value) => db.set(key, value),
+    hdel: async () => 1,
+    eval: async (_, n, key, before, next) => {
+      if (key.includes(':confirm:')) {
+        const value = db.get(key);
+        db.delete(key);
+        return value;
+      }
+      if ((db.get(key) ?? '') !== before) return 0;
+      if (next) db.set(key, next);
+      else db.delete(key);
+      return 1;
+    }
+  };
+  t.after(() => {
+    globalThis.ioRedis = old;
+  });
+  t.mock.method(globalThis, 'fetch', async input => {
+    const path = new URL(input.url ?? input).pathname;
+    const data = path.includes('/uid/')
+      ? {
+          playerInfo: { nickname: '旅行者' },
+          ttl: 120,
+          avatarInfoList: [
+            {
+              avatarId: 10000046,
+              propMap: { 4001: { val: 90 } },
+              equipList: [{ itemId: 11101, weapon: { level: 80 }, flat: { itemType: 'ITEM_WEAPON', rankLevel: 1 } }]
+            }
+          ]
+        }
+      : path.includes('getUserGameRolesByCookie')
+        ? { list: [{ game_uid: uid, game_biz: 'hk4e_cn', region: 'cn_gf01', nickname: '旅行者' }] }
+        : path.includes('miyolive/index')
+          ? { live: { title: '直播福利', code_ver: '1', remain: 0 } }
+          : path.includes('refreshCode')
+            ? { code_list: [{ code: 'DEMO1234' }, { code: 'DEMO1234' }, { code: 'ALT12345' }] }
+            : { list: [{ post: { post: { structured_content: 'act_id=DEMO' } } }], is_sign: true, total_sign_day: 13 };
+    return Response.json(path.includes('/uid/') ? data : { retcode: 0, data });
+  });
+  const app = createTestApp({ timeoutMs: 20000 }),
+    events = createTestEvents();
+  t.after(() => app.dispose());
+  await app.mount(mhy, {}, 'alemonjs-mhy');
+  await app.mount(miao, {}, 'alemonjs-miao');
+  async function run(text, type = 'Text', group = false) {
+    await app.clock.advance(1500);
+    const result = await app.dispatch(events[group ? 'groupMessage' : 'privateMessage']({ text }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1, text);
+    const nodes = result.messages[0].nodes;
+    assert.deepEqual(
+      nodes.map(n => n.type),
+      [type, 'BT.group'],
+      text
+    );
+    const rows = nodes[1].value;
+    assert.ok(rows.length);
+    return { body: nodes[0].value, commands: rows.flatMap(row => row.value.map(b => b.options.data)) };
+  }
+  const codes = await run('/原神兑换码');
+  assert.equal(codes.body.split('DEMO1234').length, 2);
+  assert.match(codes.body, /DEMO1234\nALT12345/);
+  assert.match((await run('/原神签到')).body, /今日已签到/);
+  assert.match((await run('/星布退出排名', 'Text', true)).body, /撤回/);
+  assert.match((await run('/原神备份面板')).body, /已备份/);
+  await run('/原神面板备份', 'Image');
+  const saved = await run('/原神保存快照 深渊');
+  assert.match(saved.body, /已保存/);
+  assert.match(saved.commands[0], /^\/原神快照面板 @/);
+  await run('/原神装备快照', 'Image');
+  const overwrite = await run('/原神保存快照 深渊');
+  assert.match((await run(overwrite.commands[0])).body, /已覆盖/);
+  const remove = await run('/原神删除快照 深渊');
+  assert.match((await run(remove.commands[0])).body, /已删除/);
 });

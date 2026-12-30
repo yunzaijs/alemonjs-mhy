@@ -1,3 +1,4 @@
+import { accountGameName, accountCommands, navigationGames } from '@src/constants/gameDirectory';
 import { randomBytes } from 'node:crypto';
 import { getIoRedis } from '@alemonjs/db';
 import { createEvent, type EventsEnum } from 'alemonjs';
@@ -6,7 +7,8 @@ import type { AccountGame } from '@src/model/mihoyo/types';
 import { removeSelectedUid } from '@src/model/mihoyo/account';
 import { sendCard, type CardEvent, type CardButton } from './cardReply';
 
-type Request = { game: AccountGame; ids: string[]; index: number; back: string } | { cookie: 'bh2' | 'mhy' | 'stoken'; back: string };
+type Request = { game: AccountGame; ids: string[]; index: number } | { cookie: 'bh2' | 'mhy' | 'stoken'; back: string };
+const accountBack = (r: Request) => ('game' in r ? accountCommands[r.game] : r.back);
 const scope = (e: CardEvent, code: string) =>
   'data:alemonjs-mhy:confirm:' + JSON.stringify([e.Platform, e.BotId ?? e.Target?.BotId, e.UserId, e.GuildId, e.ChannelId, e.name.includes('private'), code]);
 const cookieKey = (user: string, kind: 'bh2' | 'mhy' | 'stoken') =>
@@ -14,9 +16,9 @@ const cookieKey = (user: string, kind: 'bh2' | 'mhy' | 'stoken') =>
 
 export async function askAccount(event: CardEvent & { IsMaster?: boolean }, request: Request) {
   if (!event.UserId) return;
-  const code = randomBytes(10).toString('hex');
+  const code = ('game' in request ? request.game + ':' : '') + randomBytes(10).toString('hex');
   const db = getIoRedis();
-  const back: CardButton[][] = [[['返回', request.back]]];
+  const back: CardButton[][] = [[['返回', accountBack(request)]]];
   let prompt: string;
   let version = '';
 
@@ -38,7 +40,7 @@ export async function askAccount(event: CardEvent & { IsMaster?: boolean }, requ
     const uid = request.ids[request.index - 1];
 
     if (!uid) return sendCard(event, false, back, '请先查看账号列表，再指定解绑序号。');
-    prompt = '确认解绑' + request.back.replace(/^\/|uid$|账号$/gi, '') + '角色？\nUID ' + uid + '\n仅移除本地绑定，不删除游戏角色。';
+    prompt = '确认解绑' + accountGameName(request.game) + '角色？\nUID ' + uid + '\n仅移除本地绑定，不删除游戏角色。';
   }
   await db.setex(scope(event, code), 60, JSON.stringify({ request, version }));
 
@@ -60,9 +62,14 @@ export default async (e: EventsEnum) => {
   const db = getIoRedis();
   const raw = await db.eval("local v=redis.call('get',KEYS[1]); redis.call('del',KEYS[1]); return v", 1, scope(event, code));
 
-  if (typeof raw !== 'string') return sendCard(event, false, [[['账号', '/米游社帮助']]], '确认已失效，请重新发起操作。');
+  if (typeof raw !== 'string') {
+    const game = navigationGames.find(g => code.startsWith(g.id + ':'));
+    const back = game ? accountCommands[game.id] : '/米游社帮助';
+
+    return sendCard(event, false, [[['账号', back]]], '确认已失效，请重新发起操作。');
+  }
   const { request: r, version } = JSON.parse(raw) as { request: Request; version: string };
-  const reply = (s: string) => sendCard(event, false, [[['返回', r.back]]], s);
+  const reply = (s: string) => sendCard(event, false, [[['返回', accountBack(r)]]], s);
 
   if (e.MessageText.includes('取消')) return reply('已取消，未做更改。');
   if ('cookie' in r) {

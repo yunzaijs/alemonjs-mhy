@@ -65,6 +65,7 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
     await app.mount(plugin, {}, 'alemonjs-mhy');
     for (const [mode, text] of [
       ['privateMessage', '/崩坏2帮助'],
+      ['privateMessage', '/崩坏2版本'],
       ['groupMessage', '#BH2账户'],
       ['groupMessage', '#BH2图鉴更新'],
       ['privateMessage', '/崩坏2强制更新'],
@@ -82,7 +83,7 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
       assert.equal(reply.messages.length, 1, text);
       assert.deepEqual(
         reply.messages[0].nodes.map(n => n.type),
-        [text.includes('解绑') ? 'Text' : 'Image', 'BT.group'],
+        [/解绑|绑定|切换|更新|cookie|版本/.test(text) ? 'Text' : 'Image', 'BT.group'],
         text
       );
       if (text.includes('解绑')) {

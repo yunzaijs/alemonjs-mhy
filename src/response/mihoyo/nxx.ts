@@ -7,7 +7,7 @@ import { getUserCookie, getUserUids, addUserUid, switchUserUid } from '@src/mode
 import { fetchSignRoles, SIGN_GAMES } from '@src/model/mihoyo/sign';
 import { lawyerRecord } from '@src/model/mihoyo/nxx';
 import NxxCard, { type NxxData } from '@src/img/views/NxxCard';
-import { sendCard, type CardButton } from './cardReply';
+import { currentAccountSummary, sendCard, type CardButton } from './cardReply';
 
 export default async (e: EventsEnum) => {
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
@@ -30,7 +30,7 @@ export default async (e: EventsEnum) => {
   const target = arg && arg.length > 3 ? arg : ids[Number(arg) - 1];
 
   if (cmd === '解绑') {
-    return askAccount(event, { game: 'nxx', ids, index: ids.indexOf(target) + 1, back: '/未定账号' });
+    return askAccount(event, { game: 'nxx', ids, index: ids.indexOf(target) + 1 });
   }
   const cookie = await getUserCookie(user);
 
@@ -51,6 +51,22 @@ export default async (e: EventsEnum) => {
   }
   const current = await getUserUids(user, 'nxx');
   const selected = current[0];
+
+  if (cmd === '绑定' || cmd === '切换') {
+    if (!selected || selected !== (cmd === '绑定' ? arg : target) || !(await same())) return reply('登录账号或角色已变化，请重新查询。');
+
+    return sendCard(
+      event,
+      false,
+      [
+        [
+          ['账号', '/未定账号'],
+          ['面板', '/未定面板']
+        ]
+      ],
+      '未定事件簿' + cmd + '成功\n\nUID ' + selected
+    );
+  }
   let data: NxxData;
 
   if (['战绩', '名片', '面板', '体力', '思绪'].includes(cmd)) {
@@ -89,7 +105,7 @@ export default async (e: EventsEnum) => {
     if (page > 1) nav.push(['上页', '/未定账号 第' + (page - 1) + '页']);
     if (page < pages) nav.push(['下页', '/未定账号 第' + (page + 1) + '页']);
     actions.unshift(buttons, nav);
-    data = { title: '律师档案' + (pages > 1 ? ' · ' + page + '/' + pages : ''), roles: visible };
+    data = { title: '律师档案' + (pages > 1 ? ' · ' + page + '/' + pages : ''), roles: visible, notice: currentAccountSummary(page, selected) };
   }
 
   return sendCard(

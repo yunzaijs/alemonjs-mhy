@@ -65,7 +65,7 @@ function compact(label: string) {
   const numbered = /^(使用|删除|绑定|切换|选择|第)(\d+)(?:页)?$/.exec(text);
 
   if (numbered && numbered[2].length <= 3) {
-    const verb: Record<string, string> = { 使用: '用', 删除: '删', 绑定: '绑', 切换: '换', 选择: '选', 第: '第' };
+    const verb: Record<string, string> = { 使用: '用', 删除: '删', 绑定: '绑', 切换: '切', 选择: '选', 第: '第' };
 
     return numbered[1] === '第' ? numbered[2] + '页' : verb[numbered[1]] + numbered[2];
   }
