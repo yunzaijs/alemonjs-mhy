@@ -68,10 +68,46 @@ test('聊天文本按语义换行，保留段落、指令参数、链接与长�
 test('崩三帮助保留可辨认的挑战、装备与图鉴按钮', async () => {
   const { guides } = await import('../lib/constants/extraGuides.js');
   const groups = guides.bh3.groups.map(([, ...items]) => items.filter(([, , show]) => show !== false));
-  const buttons = buttonLayout([...groups, [['游戏导航', '/米哈游帮助'], ['账号中心', '/米游社帮助']]]).flat();
+  const buttons = buttonLayout([
+    ...groups,
+    [
+      ['游戏导航', '/米哈游帮助'],
+      ['账号中心', '/米游社帮助']
+    ]
+  ]).flat();
   const labels = new Map(buttons.map(([name, cmd]) => [cmd, name]));
   assert.equal(labels.get('/崩三角色 人律'), '装备');
   assert.equal(labels.get('/崩三深渊'), '深渊');
   assert.equal(labels.get('/崩三角色图鉴 人律'), '图鉴');
   assert.ok(buttons.every(([name]) => name.length >= 2));
+});
+
+test('六张配图的按钮保持操作与目标编号，确认和取消不会被截断', () => {
+  for (let active = 1; active <= 6; active++) {
+    const items = Array.from({ length: 6 }, (_, i) => [...(active === i + 1 ? [] : ['使用 ' + (i + 1)]), '删除 ' + (i + 1)])
+      .flat()
+      .map(x => [x, '/' + x]);
+    const rows = buttonLayout([
+      [
+        ['角色面板', '/面板'],
+        ['面板帮助', '/帮助']
+      ],
+      items.slice(0, 3),
+      items.slice(3, 6),
+      items.slice(6, 9),
+      items.slice(9)
+    ]);
+    for (const [label, cmd] of rows.flat().slice(2)) assert.equal(label, (cmd.includes('删除') ? '删' : '用') + cmd.at(-1));
+  }
+  assert.deepEqual(
+    buttonLayout([
+      [
+        ['确认恢复', '/确认'],
+        ['取消', '/取消']
+      ]
+    ])
+      .flat()
+      .map(x => x[0]),
+    ['确认恢复', '取消']
+  );
 });

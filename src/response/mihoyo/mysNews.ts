@@ -1,3 +1,4 @@
+import { newsText as newsFallback } from '@src/img/views/MysNewsCard';
 import { sendCard, gameHelp, gamePrefix, paging, type CardButton } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 import type { MysNewsData } from '@src/img/views/MysNewsCard.js';
@@ -91,7 +92,7 @@ export default async (e: EventsEnum) => {
     };
     const buttons = results.map(({ post }, i): CardButton => [String(i + 1), prefix + '文章' + post.post_id]);
 
-    return sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data }), [buttons.slice(0, 5), buttons.slice(5), ...back]);
+    return sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data }), [buttons.slice(0, 5), buttons.slice(5), ...back], newsFallback(data));
   }
   if (input) {
     const item = await publicArticle(gid, input);
@@ -109,7 +110,7 @@ export default async (e: EventsEnum) => {
       cover: await newsCover(item)
     };
 
-    return sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data }), [[['原文', newsLink(gid, post.post_id)]], ...back]);
+    return sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data }), [[['原文', newsLink(gid, post.post_id)]], ...back], newsFallback(data));
   }
   const posts = await fetchNewsList(gid, type, 10);
   const cmd = prefix + typeName;
@@ -168,5 +169,5 @@ export default async (e: EventsEnum) => {
     rows.push(paging(cmd, { page: requestedPage, pages: posts.length }), navigation);
   }
   rows.push([['公告', prefix + '公告'], ['资讯', prefix + '资讯'], ['活动', prefix + '活动'], extra ? ['帮助', prefix + '帮助'] : gameHelp(game)]);
-  await sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data: cardData }), rows);
+  await sendCard(event, renderComponentIsHtmlToBuffer(MysNewsCard, { data: cardData }), rows, newsFallback(cardData));
 };

@@ -37,7 +37,8 @@ export default async (e: EventsEnum) => {
         '',
         ...(lines.length ? ['当前角色登录状态', ...lines] : ['请私聊发送 /米游社扫码登录'])
       ].join('\n'),
-      image
+      image,
+      data.login === '可用'
     );
   };
 

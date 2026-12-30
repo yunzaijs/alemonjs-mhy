@@ -80,7 +80,7 @@ export default async (e: EventsEnum) => {
           ['教程', '/米游社充值记录帮助']
         ]
       ],
-      '已提交充值记录 CSV 文件。' + omitted
+      '已提交充值记录 CSV 文件。\n请妥善保管个人充值记录。' + omitted
     );
   }
   const importing = text.includes('authkey=');

@@ -2,6 +2,13 @@ import type { CardButton } from './cardReply';
 
 const shortNames = new Map(
   Object.entries({
+    查看缓存: '缓存',
+    社区帮助: '社区',
+    账号帮助: '账号',
+    资料帮助: '资料',
+    查看备份: '备份',
+    查看变化: '变化',
+    备份配装: '配装',
     舰长面板: '面板',
     体力便笺: '体力',
     角色装备: '装备',
@@ -55,6 +62,14 @@ function compact(label: string) {
     .replace(/^(\d+\.\d+)详情$/, '$1')
     .replace(/^切换至(\d+)$/, '切换$1');
 
+  const numbered = /^(使用|删除|绑定|切换|选择|第)(\d+)(?:页)?$/.exec(text);
+
+  if (numbered && numbered[2].length <= 3) {
+    const verb: Record<string, string> = { 使用: '用', 删除: '删', 绑定: '绑', 切换: '换', 选择: '选', 第: '第' };
+
+    return numbered[1] === '第' ? numbered[2] + '页' : verb[numbered[1]] + numbered[2];
+  }
+
   return (
     Array.from(shortNames.get(text) ?? text)
       .slice(0, 4)
@@ -78,6 +93,7 @@ export function buttonLayout(actions: CardButton[][]): CardButton[][] {
   }
   if (items.length > 25) throw new RangeError('按钮超过 25 个，请分页发送');
   const size = items.map(([label]) => Array.from(label).length);
+  const floor = items.map(([label], i) => (/^(确认|取消)|\d|^(?:上|下)(?:一)?(?:页|篇|期)$/.test(label) ? size[i] : 1));
   // 同时考虑 QQ 的五行限制。只有保留全名无法排下时才缩短标签。
   const best = Array.from({ length: 6 }, () => Array<number>(items.length + 1).fill(Infinity));
   const next = Array.from({ length: 6 }, () => Array<number>(items.length));
@@ -89,7 +105,13 @@ export function buttonLayout(actions: CardButton[][]): CardButton[][] {
 
       for (let j = i; j < Math.min(i + 5, items.length); j++) {
         width += size[j];
-        const cost = best[left - 1][j + 1] + (6 - Math.min(width, 8)) ** 2 + Math.max(0, width - 8) * 200 + (ends.has(j + 1) ? 0 : 4);
+        const protectedWidth = floor.slice(i, j + 1).reduce((a, b) => a + b, 0);
+        const cost =
+          Math.max(0, protectedWidth - 8) * 10000 +
+          best[left - 1][j + 1] +
+          (6 - Math.min(width, 8)) ** 2 +
+          Math.max(0, width - 8) * 200 +
+          (ends.has(j + 1) ? 0 : 4);
 
         if (cost < best[left][i]) {
           best[left][i] = cost;
@@ -104,7 +126,12 @@ export function buttonLayout(actions: CardButton[][]): CardButton[][] {
     const end = next[5 - rows.length][i];
     const lengths = size.slice(i, end);
 
-    while (lengths.reduce((a, b) => a + b, 0) > 8) lengths[lengths.indexOf(Math.max(...lengths))]--;
+    while (lengths.reduce((a, b) => a + b, 0) > 8) {
+      const room = lengths.map((n, k) => n - floor[i + k]);
+      const candidates = Math.max(...room) > 0 ? room : lengths;
+
+      lengths[candidates.indexOf(Math.max(...candidates))]--;
+    }
     rows.push(items.slice(i, end).map(([label, data], j) => [Array.from(label).slice(0, lengths[j]).join(''), data]));
     i = end;
   }

@@ -1,6 +1,6 @@
 import { birthdayArt } from '@src/model/mihoyo/artwork';
 import { sendResult } from './resultReply';
-import { sendCard, gameHelp, type CardButton } from './cardReply';
+import { queryFailure, sendCard, gameHelp, type CardButton } from './cardReply';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { getEHk4eToken, getBirthdayStars, claimBirthdayDraw } from '@src/model/mihoyo/birthday';
 import { getUserCookie, getUserMainUid } from '@src/model/mihoyo/account';
@@ -19,13 +19,13 @@ export default async (e: EventsEnum) => {
   const cookieData = await getUserCookie(userId);
 
   if (!cookieData) {
-    return sendCard(event, false, actions, '[留影叙佳期] 请先绑定Cookie');
+    return queryFailure(event, 'gs', e.MessageText, '[留影叙佳期] 请先登录米游社。');
   }
 
   const uid = await getUserMainUid(userId, game);
 
   if (!uid) {
-    return sendCard(event, false, actions, '[留影叙佳期] 请先绑定原神UID');
+    return queryFailure(event, 'gs', e.MessageText, '[留影叙佳期] 请先绑定原神 UID。');
   }
 
   const region = resolveMihoyoRegion(uid, game);
@@ -35,7 +35,7 @@ export default async (e: EventsEnum) => {
   const token = await getEHk4eToken(cookieData.ck, uid, region.server, gameBiz);
 
   if (!token) {
-    return sendCard(event, false, actions, '[留影叙佳期] 获取token失败，请刷新Cookie后重试');
+    return queryFailure(event, 'gs', e.MessageText, '[留影叙佳期] 登录验证失败，请检查登录状态。');
   }
 
   // 获取今日生日角色

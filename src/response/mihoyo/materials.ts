@@ -139,7 +139,7 @@ export default async (e: EventsEnum) => {
   if (action === '缺失') {
     const missing = missingMaterials();
 
-    reports.push('本次启动以来已安装包未命中 ' + missing.length + ' 项', ...missing.slice(0, 12));
+    reports.push('本次启动以来已安装包未命中 ' + missing.length + ' 项' + (missing.length > 12 ? '（仅列前 12 项）' : ''), ...missing.slice(0, 12));
   }
   if (action === '缺失' || bh2 || (!choices.length && reports.length)) return reply(reports.join('\n'), 'result', action, arg);
   if (!choices.length) {
@@ -216,5 +216,5 @@ export default async (e: EventsEnum) => {
     }
   }
   await sending;
-  await reply(results.join('\n'), 'result', action, arg, failed);
+  await reply((choices.length > 1 ? action + '完成 · ' + choices.length + ' 个包\n\n' : '') + results.join('\n\n'), 'result', action, arg, failed);
 };

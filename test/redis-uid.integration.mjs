@@ -42,6 +42,53 @@ test('两个独立 Redis 连接竞争写入同一账号', async t => {
     clients.push(c);
     await c.ping();
   }
+  await t.test('实际 Redis 验证删除确认的时效、凭据变化、取消和重放', async () => {
+    const { createTestApp } = await import('./card-app.mjs');
+    const { createTestEvents } = await import('alemonjs/testing');
+    const { default: plugin } = await import('../lib/index.js');
+    const app = createTestApp({ timeoutMs: 15000 });
+    const events = createTestEvents();
+    const db = clients[0],
+      key = mihoyoKeys.cookieByUser('test-user');
+    globalThis.ioRedis = db;
+    async function send(text, group = false) {
+      await app.clock.advance(1200);
+      const result = await app.dispatch(events[group ? 'groupMessage' : 'privateMessage']({ text }));
+      assert.deepEqual(result.errors, []);
+      return result.messages[0].nodes;
+    }
+    async function ask() {
+      const nodes = await send('/米游社删除cookie');
+      const [cmd, cancel] = nodes[1].value[0].value.map(b => b.options.data);
+      assert.match(cmd, /米游社确认/);
+      const [ticket] = await db.keys('data:alemonjs-mhy:confirm:*');
+      assert.ok((await db.ttl(ticket)) > 0 && (await db.ttl(ticket)) <= 60);
+      return { cmd, cancel, ticket };
+    }
+    try {
+      await app.mount(plugin, {}, 'alemonjs-mhy');
+      await db.set(key, '{"ck":"old"}');
+      const first = await ask();
+      await db.set(key, '{"ck":"new"}');
+      await send(first.cmd);
+      assert.equal(await db.get(key), '{"ck":"new"}');
+      const second = await ask();
+      await send(second.cancel);
+      await send(second.cmd);
+      assert.ok(await db.exists(key));
+      const third = await ask();
+      await send(third.cmd, true);
+      assert.ok(await db.exists(key));
+      await send(third.cmd);
+      assert.equal(await db.exists(key), 0);
+      await db.set(key, '{"ck":"new"}');
+      await send(third.cmd);
+      assert.ok(await db.exists(key));
+      await db.del(key);
+    } finally {
+      await app.dispose();
+    }
+  });
   const run = (i, op) => {
     globalThis.ioRedis = clients[i % 2];
     return op();

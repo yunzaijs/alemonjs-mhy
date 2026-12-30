@@ -2,8 +2,9 @@ import { createEvent, EventsEnum } from 'alemonjs';
 import { resolveGame } from '@src/model/mw';
 import { rulesByGame } from '@src/constants/mihoyo';
 import { getUserUids, switchUserUid, getUserCookie } from '@src/model/mihoyo/account';
-import { switchButtons, sendCard, gameHelp, gamePrefix, type CardButton } from './cardReply';
-import { sendResult } from './resultReply';
+import { accountPage, sendCard, gameHelp, gamePrefix, type CardButton } from './cardReply';
+import { renderComponentIsHtmlToBuffer as render } from 'jsxp';
+import AccountPicker from '@src/img/views/AccountPicker';
 
 export default async (e: EventsEnum) => {
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
@@ -22,13 +23,23 @@ export default async (e: EventsEnum) => {
   const list = pick ? await getUserUids(event.UserId, game) : uids;
 
   if (pick && list[0] !== id) return sendCard(event, false, [[['账号列表', base + 'uid']]], '角色列表已更新，请重新选择。');
-  const switches = switchButtons(base, list);
+  const { page, pages, rows, switches, nav } = accountPage(
+    base,
+    list,
+    Number(text.match(/第(\d+)页$/)?.[1] ?? (pick ? 1 : Math.floor(list.indexOf(id) / 5) + 1)),
+    pick ? undefined : id
+  );
 
-  if (switches.length) actions.unshift(switches);
-  const lines = list.map((uid, i) => i + 1 + ' · ' + uid + (i === 0 ? ' · 当前' : !pick && uid === id ? ' · 已选序号' : ''));
+  actions.unshift(switches, nav);
+  const login = (await getUserCookie(event.UserId)) ? '已绑定 Cookie' : '未绑定 Cookie';
+  const title = pick ? '已切换角色' : '账号列表';
+  const lines = [
+    title + ' · ' + page + '/' + pages,
+    ...rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : r.selected ? ' · 已选序号' : '')),
+    login
+  ];
 
-  lines.push((await getUserCookie(event.UserId)) ? '已绑定 Cookie' : '未绑定 Cookie');
-  if (list.length > 1) lines.push('切换角色请发送 ' + base + '切换uid 序号');
+  if (list.length > 1) lines.push('切换角色请发送\n' + base + '切换uid 序号');
 
-  return sendResult(event, game, pick ? '已切换角色' : '账号列表', lines.join('\n'), actions);
+  return sendCard(event, render(AccountPicker, { data: { title, game, rows, login, page, pages } }), actions, lines.join('\n'));
 };

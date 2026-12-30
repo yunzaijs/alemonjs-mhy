@@ -1,6 +1,6 @@
 import { battlePeriod, battleQuery } from '@src/model/mihoyo/battle';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
-import { sendCard, gameHelp, type CardButton } from './cardReply';
+import { queryFailure, sendCard, gameHelp, type CardButton } from './cardReply';
 /**
  * 幻想真境剧诗
  * 命令: #剧诗 / #幻想真境剧诗
@@ -27,7 +27,7 @@ export default async (e: EventsEnum) => {
     query: { need_detail: true }
   });
 
-  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp('gs')]], `[剧诗] ${result.message}`);
+  if (!result.success) return queryFailure(event, 'gs', e.MessageText.trim(), `[剧诗] ${result.message}`);
 
   const { previous } = battleQuery(e.MessageText ?? '');
   const source = result.data as unknown as RoleCombatData;
@@ -49,5 +49,12 @@ export default async (e: EventsEnum) => {
     [['深境螺旋', '/原神深渊'], ['角色', '/原神角色'], gameHelp('gs')]
   ];
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(RoleCombatCard, { data: cardData }), rows);
+  await sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(RoleCombatCard, { data: cardData }),
+    rows,
+    (cardData.previous ? '上期' : '本期') +
+      ' · 幻想真境剧诗\n' +
+      (run?.stat ? '第 ' + run.stat.max_round_id + ' 幕\n助战 ' + (run.stat.rent_cnt ?? '—') + ' 次 · 金币 ' + (run.stat.coin_num ?? '—') : '暂无记录')
+  );
 };

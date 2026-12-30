@@ -32,7 +32,7 @@ function common(game: keyof typeof gameNames) {
     ),
     training: command(game, game === 'zzz' ? /(?:[SA]级)?(?:角色练度|练度统计|角色统计|练度)/ : /(?:(?:四|五|4|5)星)?(?:角色练度|练度统计|角色统计|练度)/),
     bindUid: command(game, /绑定(?:uid)?[\s+]*(\d+)/),
-    showUid: command(game, /(?:我的)?uid\d{0,2}/),
+    showUid: command(game, /(?:我的)?uid(?:\d{0,2}|\s*第\d{1,3}页)/),
     switchUid: command(game, /切换uid\s*(\d{1,2}|\d{8,10})/),
     delUid: command(game, /(?:删除|解绑)uid[\s+]*(\d{1,2})?/),
     playerIndex: command(game, game === 'zzz' ? /(?:角色|面板|我的角色|代理人|我的代理人|卡片)/ : /(?:角色|我的角色|卡片)/),
@@ -67,7 +67,8 @@ export const srRouteRules = {
   ledger: command('sr', /(?:(?:开启|关闭|查看)月末归档|(?:星琼|开拓月历|札记)\s*([\d一二三四五六七八九十]+月?)?|(?:今年|去年|20\d{2}年)?(?:星琼|札记)统计)/),
   gameSign: command('sr', /签到/)
 } as const;
-export const nxxCommand = /^[!！/#＃]未定(?:事件簿)?(?:(账号|角色|状态|uid|战绩|名片|面板|体力|思绪)|(绑定|切换|解绑)\s*(\d{1,18})?)$/i;
+export const nxxCommand =
+  /^[!！/#＃]未定(?:事件簿)?(?:(账号|角色|状态|uid|战绩|名片|面板|体力|思绪)(?:\s*第(?<page>\d{1,3})页)?|(绑定|切换|解绑)\s*(\d{1,18})?)$/i;
 export const incomeCommand = /^[!！/#＃](?:绝区零|zzz)(?:绳网月报|菲林收入|月报|收支)(?:\s*\d{4}[-/]?(?:0[1-9]|1[0-2]))?$/i;
 export const publishedCalendar =
   /^[!！/#＃](?:星布(?:谷地)?|未定(?:事件簿)?|(?:崩坏[：:]?)?因缘精灵|崩坏(?:学园)?[2二]|崩[2二]|bh2|崩坏3|崩坏三|崩三|崩3|bh3)(?:活动)?日历$/i;
@@ -104,7 +105,7 @@ export const mihoyoRouteRules = {
 } as const;
 export const bh3RouteRules = {
   bindUid: command('bh3', /绑定(?:uid)?[\s+]*(\d+)/),
-  showUid: command('bh3', /(?:当前|(?:当前|我的|查看)?uid\d{0,2})/),
+  showUid: command('bh3', /(?:当前|(?:当前|我的|查看)?uid(?:\d{0,2}|\s*第\d{1,3}页))/),
   delUid: command('bh3', /(?:删除uid|解绑(?:uid)?)[\s+]*(\d{1,2})?/),
   switchUid: command('bh3', /切换(?:uid)?\s*(\d{1,2}|\d{5,12})/),
   archive: command(
@@ -126,7 +127,7 @@ export const bh2Command =
   /^(?:[!！/#＃]?\s*(?:崩坏(?:学园)?[2二]|崩[2二]|bh2|b2|bb)|[¥￥])\s*(帮助|菜单|使用|help|版本|状态|更新日志|图鉴强制更新|强制图鉴更新|图鉴更新|强制更新|更新|删除cookie|cookie|账号|账户|资源|体力|实时便签|角色(?!图鉴)|卡片|战绩|登[录陆]天数|展柜|我的uid|uid|绑定(?:uid)?|切换(?:uid)?|(?:解绑|删除)(?:uid)?|(?:角色|武器)?图鉴(?:详情)?)\s*([^\r\n]*)$/i;
 
 export const planetCommand =
-  /^[!！/#＃]星布(?:谷地)?(?:(帮助|help|状态|uid|名片|卡片|数据|资源|体力|实时便签|居邻|收藏|图鉴进度|刷新)|(绑定|切换|解绑)(?:uid)?\s*(\d{0,12}))$/i;
+  /^[!！/#＃]星布(?:谷地)?(?:(帮助|help|状态|uid|名片|卡片|数据|资源|体力|实时便签|居邻|收藏|图鉴进度|刷新)|(绑定|切换|解绑)(?:uid)?\s*(\d{0,12}))(?:(?<=uid)\s*第(\d{1,3})页)?$/i;
 
 export const subscriptionCommand = new RegExp(
   '^[!！/#＃](?:' +

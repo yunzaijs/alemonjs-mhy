@@ -21,7 +21,7 @@ export const mihoyoGuideIcons = Object.freeze({
 export { RecordFrame as MihoyoRecordFrame } from './img/views/RecordFrame';
 export { characterEntry as mihoyoCharacterEntry } from './model/mihoyo/artworkIndex';
 export { prepareIcons as prepareMihoyoIcons } from './model/mihoyo/artwork';
-export { sendCard as sendMihoyoCard } from './response/mihoyo/cardReply';
+export { sendCard as sendMihoyoCard, sendPreview as sendMihoyoPreview } from './response/mihoyo/cardReply';
 export { queryPlanet } from './model/mihoyo/planet';
 export type { Planet } from './model/mihoyo/planet';
 export { mhyExpose } from './expose';

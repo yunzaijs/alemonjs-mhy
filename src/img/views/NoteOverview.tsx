@@ -107,3 +107,27 @@ export default function NoteOverview({ data }: { data: NoteEntry[] }) {
     </RecordFrame>
   );
 }
+
+export function noteText(entries: NoteEntry[]) {
+  return entries
+    .map(entry => {
+      const s = summarizeNote(entry),
+        d = entry.note;
+      const title = [{ gs: '原神', sr: '星铁', zzz: '绝区零', bh3: '崩坏3' }[entry.game], entry.nickname].filter(Boolean).join(' · ');
+
+      if (s.error || !d) return title + '\n' + (s.error || '暂不可用');
+
+      return [
+        title,
+        s.label + ' ' + s.cur + ' / ' + s.max,
+        s.recover,
+        themes[entry.game][3] + ' ' + s.task,
+        d.game === 'gs' && Number.isFinite(d.current_expedition_num) && '探索派遣 ' + d.current_expedition_num + ' / ' + d.max_expedition_num,
+        d.game === 'gs' && Number.isFinite(d.current_home_coin) && '洞天财瓮 ' + d.current_home_coin + ' / ' + d.max_home_coin,
+        d.game === 'sr' && Number.isFinite(d.current_reserve_stamina) && '储备开拓力 ' + d.current_reserve_stamina
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n\n');
+}

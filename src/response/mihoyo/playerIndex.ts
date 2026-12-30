@@ -1,5 +1,5 @@
 import { prepareIcons } from '@src/model/mihoyo/artwork';
-import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
+import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 /**
  * 账号角色概览
@@ -37,7 +37,7 @@ export default async (e: EventsEnum) => {
     api: 'index'
   });
 
-  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${GAME_NAMES[game]}角色] ${result.message}`);
+  if (!result.success) return queryFailure(event, game, e.MessageText.trim(), `[${GAME_NAMES[game]}角色] ${result.message}`);
 
   const cardData = { ...result.data, game, uid: result.uid ?? '' } as PlayerIndexCardProps['data'];
   const top = featured(cardData);
@@ -56,5 +56,21 @@ export default async (e: EventsEnum) => {
     ]
   ];
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(PlayerIndexCard, { data: cardData }), rows);
+  await sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(PlayerIndexCard, { data: cardData }),
+    rows,
+    [
+      'UID ' + cardData.uid,
+      cardData.game === 'gs'
+        ? '活跃 ' + cardData.stats?.active_day_number + ' 天 · 成就 ' + cardData.stats?.achievement_number + ' · 角色 ' + cardData.stats?.avatar_number
+        : '活跃 ' +
+          cardData.stats?.active_days +
+          ' 天 · 成就 ' +
+          (cardData.game === 'sr' ? cardData.stats?.achievement_num : cardData.stats?.achievement_count) +
+          ' · 角色 ' +
+          cardData.stats?.avatar_num,
+      ...top.map(a => ('name' in a ? a.name : a.name_mi18n) + ' Lv.' + a.level)
+    ].join('\n')
+  );
 };

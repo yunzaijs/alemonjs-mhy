@@ -988,8 +988,9 @@ test('快捷操作与图文卡片覆盖群聊权限、私聊附件回执和导�
   const db = payStore(store);
   globalThis.ioRedis = {
     ...db,
+    del: async k => Number(store.delete(k)),
     set: async (k, v) => store.set(k, v),
-    get: async key => (key.endsWith(':public') ? JSON.stringify({ id: 'abc123', type: 'png', bytes: 'aW1n' }) : db.get(key))
+    get: async key => (key.endsWith(':public') || key.endsWith(':pending') ? JSON.stringify({ id: 'abc123abc123', type: 'png', bytes: 'aW1n' }) : db.get(key))
   };
   t.after(async () => {
     await app.dispose();
@@ -1052,6 +1053,12 @@ test('快捷操作与图文卡片覆盖群聊权限、私聊附件回执和导�
     assert.ok(nodes[0][0].value.includes(master ? '已' : '主人'));
     assert.doesNotMatch(JSON.stringify(nodes), /\/喵喵排名重置/);
   }
+  const prompt = await run('/喵喵排名重置', true, true);
+  assert.match(prompt[0][0].value, /60 秒/);
+  const [confirm, cancel] = prompt[0][1].value[0].value.map(x => x.options.data);
+  assert.match((await run(confirm, true, false))[0][0].value, /主人/);
+  assert.match((await run(cancel, true, true))[0][0].value, /已取消/);
+  assert.match((await run(confirm, true, true))[0][0].value, /失效/);
   for (const text of ['/米游社导出充值记录 2026-12', '/喵喵原神查看原图 胡桃']) {
     const nodes = await run(text);
     assert.deepEqual(
@@ -1061,10 +1068,15 @@ test('快捷操作与图文卡片覆盖群聊权限、私聊附件回执和导�
     );
     assert.match(nodes[1][0].value, /已提交/);
   }
+  const moderation = await run('/喵喵原神审核投稿 胡桃', false, true);
+  assert.match(JSON.stringify(moderation), /通过投稿 胡桃 abc123abc123/);
+  assert.match(JSON.stringify(moderation), /拒绝投稿 胡桃 abc123abc123/);
+  let explicitFailure = false;
   const responses = [];
   await connectQQ(
     app,
     async () => {
+      if (explicitFailure) return {};
       throw new Error('fixture upload rejected');
     },
     async (_, body) => {
@@ -1082,4 +1094,19 @@ test('快捷操作与图文卡片覆盖群聊权限、私聊附件回执和导�
     assert.doesNotMatch(responses[0].content, /已提交/);
     assert.ok(responses[0].keyboard.content.rows.length);
   }
+  await app.clock.advance(1500);
+  responses.length = 0;
+  const uncertain = events.privateMessage({ text: '/喵喵原神审核投稿 胡桃', platform: 'qq-bot' });
+  uncertain.IsMaster = true;
+  assert.deepEqual((await app.dispatch(uncertain)).errors, []);
+  assert.equal(responses.length, 0, '未知回执不重复发送');
+  explicitFailure = true;
+  await app.clock.advance(1500);
+  const review = events.privateMessage({ text: '/喵喵原神审核投稿 胡桃', platform: 'qq-bot' });
+  review.IsMaster = true;
+  assert.deepEqual((await app.dispatch(review)).errors, []);
+  assert.equal(responses.length, 1);
+  assert.match(responses[0].content, /预览未送达/);
+  assert.match(JSON.stringify(responses[0].keyboard), /审核投稿/);
+  assert.doesNotMatch(JSON.stringify(responses[0].keyboard), /通过投稿|拒绝投稿|下架投稿/);
 });

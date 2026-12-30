@@ -1,5 +1,5 @@
 import { prepareIcons } from '@src/model/mihoyo/artwork';
-import { sendCard, gameHelp, type CardButton, paging } from './cardReply';
+import { queryFailure, sendCard, gameHelp, type CardButton, paging } from './cardReply';
 /**
  * 武器查询
  * 命令: #武器 / #五星武器 / #四星武器
@@ -25,7 +25,7 @@ export default async (e: EventsEnum) => {
     body: {}
   });
 
-  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp('gs')]], `[武器] ${result.message}`);
+  if (!result.success) return queryFailure(event, 'gs', e.MessageText.trim(), `[武器] ${result.message}`);
 
   const cardData: WeaponCardData = { uid: result.uid ?? '', avatars: result.data.avatars ?? [], filterText: text };
   const page = weaponPage(cardData);
@@ -40,5 +40,12 @@ export default async (e: EventsEnum) => {
     [['全部', '/原神武器'], ['五星', '/原神五星武器'], ['四星', '/原神四星武器'], ['角色', '/原神角色'], gameHelp('gs')]
   ];
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(WeaponCard, { data: cardData }), rows);
+  await sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(WeaponCard, { data: cardData }),
+    rows,
+    ['武器 · 第 ' + page.page + ' 页', ...page.items.map(({ weapon: w, name }) => w.name + ' Lv.' + w.level + ' 精炼' + w.affix_level + ' · ' + name)].join(
+      '\n'
+    )
+  );
 };

@@ -1,9 +1,9 @@
 import { getIoRedis } from '@alemonjs/db';
 import { pokeChoice, preferenceKey } from '@src/model/mihoyo/preferences';
 import { getUserUids } from '@src/model/mihoyo/account';
-import NoteOverview, { type NoteEntry } from '@src/img/views/NoteOverview.js';
+import NoteOverview, { noteText, type NoteEntry } from '@src/img/views/NoteOverview.js';
 import { getUserCookie, getUserMainUid } from '@src/model/mihoyo/account';
-import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
+import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 /**
  * 体力查询
@@ -64,7 +64,7 @@ export default async (e: EventsEnum, next: () => void) => {
         [
           [
             ['账号状态', '/米游社检查ck'],
-            ['全部签到', '/全部签到'],
+            ['登录教程', '/米游社ck帮助'],
             ['游戏导航', '/米哈游帮助']
           ]
         ],
@@ -88,7 +88,7 @@ export default async (e: EventsEnum, next: () => void) => {
       })
     );
 
-    return sendCard(event, renderComponentIsHtmlToBuffer(NoteOverview, { data }), actions);
+    return sendCard(event, renderComponentIsHtmlToBuffer(NoteOverview, { data }), actions, noteText(data));
   }
   const game = resolveGame(text);
 
@@ -99,7 +99,18 @@ export default async (e: EventsEnum, next: () => void) => {
     const cookie = await getUserCookie(userId);
     const uids = [...new Set((await getUserUids(userId, game)).filter(uid => cookie?.uids?.[game]?.includes(uid)))];
 
-    if (!uids.length) return sendCard(event, false, help, '请先扫码登录并绑定对应角色。');
+    if (!uids.length)
+      return sendCard(
+        event,
+        false,
+        [
+          [
+            ['账号列表', gamePrefix[game] + 'uid'],
+            ['扫码登录', '/米游社扫码登录']
+          ]
+        ],
+        '请先扫码登录并绑定对应角色。'
+      );
     const pages = Math.ceil(uids.length / 4);
     const page = Math.max(1, Math.min(pages, Number(text.match(/第(\d+)页/)?.[1] ?? 1)));
     const visible = uids.slice((page - 1) * 4, page * 4);
@@ -123,7 +134,7 @@ export default async (e: EventsEnum, next: () => void) => {
     nav.push(['刷新', cmd + page + '页']);
     if (page < pages) nav.push(['下页', cmd + (page + 1) + '页']);
 
-    return sendCard(event, renderComponentIsHtmlToBuffer(NoteOverview, { data }), [nav]);
+    return sendCard(event, renderComponentIsHtmlToBuffer(NoteOverview, { data }), [nav], noteText(data));
   }
   const result = await queryMihoyoApi({
     userId,
@@ -132,14 +143,16 @@ export default async (e: EventsEnum, next: () => void) => {
     cached: false
   });
 
-  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${GAME_NAMES[game]}体力] ${result.message}`);
+  if (!result.success) return queryFailure(event, game, e.MessageText.trim(), `[${GAME_NAMES[game]}体力] ${result.message}`);
 
   const noteData = { ...result.data, game, uid: result.uid ?? '' } as DailyNoteData;
   const base = gamePrefix[game];
   const third: CardButton = game === 'sr' ? ['星琼', base + '星琼'] : [game === 'zzz' ? '绳匠档案' : '探索', base + '探索'];
   const rows: CardButton[][] = [[['刷新', base + '体力'], [game === 'zzz' ? '代理人' : '角色', base + '角色'], third, gameHelp(game)]];
 
+  if ((await getUserUids(userId, game)).length > 1)
+    rows.push([['切换账号', base + 'uid'], ...(event.name.includes('private') ? [['多账号', base + '多账号体力'] as CardButton] : [])]);
   if ((await getIoRedis().get(preferenceKey(userId, 'note'))) === '精简')
-    return sendCard(event, renderComponentIsHtmlToBuffer(NoteOverview, { data: [{ game, note: noteData }] }), rows);
-  await sendCard(event, renderComponentIsHtmlToBuffer(DailyNoteCard, { data: noteData }), rows);
+    return sendCard(event, renderComponentIsHtmlToBuffer(NoteOverview, { data: [{ game, note: noteData }] }), rows, noteText([{ game, note: noteData }]));
+  await sendCard(event, renderComponentIsHtmlToBuffer(DailyNoteCard, { data: noteData }), rows, noteText([{ game, note: noteData }]));
 };

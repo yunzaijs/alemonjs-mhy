@@ -82,9 +82,15 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
       assert.equal(reply.messages.length, 1, text);
       assert.deepEqual(
         reply.messages[0].nodes.map(n => n.type),
-        ['Image', 'BT.group'],
+        [text.includes('解绑') ? 'Text' : 'Image', 'BT.group'],
         text
       );
+      if (text.includes('解绑')) {
+        const cmd = reply.messages[0].nodes[1].value[0].value[0].options.data;
+        assert.equal((await getUserUids('test-user', 'bh2')).length, 2);
+        await app.clock.advance(1100);
+        await app.dispatch(events[mode]({ text: cmd }));
+      }
     }
     assert.equal(calls.filter(c => c.url.pathname.endsWith('/index')).length, 3);
     assert.ok(calls.every(c => c.url.hostname.endsWith('.mihoyo.com')));
@@ -188,7 +194,8 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
   };
   globalThis.ioRedis = {
     get: async k => store.get(k),
-    eval: uidEval(store),
+    eval: uidEval(store, hashes),
+    setex: async (k, _, v) => store.set(k, v),
     multi: () => multi,
     hget: async (k, f) => hashes.get(k)?.get(f),
     del: async k => hashes.delete(k)
@@ -205,11 +212,12 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
   const events = createTestEvents();
   const send = async (mode, master, body) => {
     await app.clock.advance(1100);
-    const event = events[mode]({ text: '#BH2' + body });
+    const event = events[mode]({ text: body.startsWith('/') ? body : '#BH2' + body });
     event.IsMaster = master;
     const reply = await app.dispatch(event);
     assert.deepEqual(reply.errors, []);
     assert.equal(reply.messages.length, 1);
+    return reply.messages[0];
   };
   const input = ' ltuid=123;ltoken=fixture;cookie_token=fixture;account_id=123;';
   try {
@@ -225,7 +233,9 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
     assert.equal(await bh2Cookie('test-user', '123456', false), undefined);
     assert.equal(await bh2Cookie('another', '123456', true), undefined);
     assert.equal(await bh2Cookie('test-user', '999999', true), undefined);
-    await send('privateMessage', true, '删除cookie');
+    const ask = await send('privateMessage', true, '删除cookie');
+    assert.ok(hashes.size);
+    await send('privateMessage', true, ask.nodes[1].value[0].value[0].options.data);
     assert.equal(hashes.size, 0);
   } finally {
     await app.dispose();

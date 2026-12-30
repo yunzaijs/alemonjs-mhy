@@ -10,7 +10,7 @@ export interface NxxData {
   notice?: string;
   section?: string;
   items?: NxxMetric[];
-  roles?: { uid: string; name: string; level?: number; selected: boolean }[];
+  roles?: { no?: number; available?: boolean; uid: string; name: string; level?: number; selected: boolean }[];
 }
 export default function NxxCard({ data: d }: { data: NxxData }) {
   return (
@@ -26,14 +26,14 @@ export default function NxxCard({ data: d }: { data: NxxData }) {
           <div className='line' key={r.uid}>
             <div>
               <strong>
-                {i + 1} · {r.name}
+                {r.no ?? i + 1} · {r.name}
               </strong>
               <small>
                 UID {r.uid}
                 {r.level ? ' · Lv.' + r.level : ''}
               </small>
             </div>
-            <b>{r.selected ? '当前角色' : ''}</b>
+            <b>{r.selected ? '当前角色' : r.available ? '可绑定' : ''}</b>
           </div>
         ))}
         {d.items?.map(([k, v], i) => (

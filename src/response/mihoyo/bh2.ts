@@ -1,3 +1,4 @@
+import { askAccount } from './confirmAccount';
 import ResourceReport from '@src/img/views/ResourceReport';
 import { resourceRows } from '@src/model/mihoyo/resourceReport';
 import { takeSensitiveInput } from './sensitiveInput';
@@ -5,14 +6,15 @@ import { sendGuide } from './helpReply';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { bh2Command } from '@src/constants/mihoyo';
-import { getUserUids, addUserUid, switchUserUid, removeSelectedUid } from '@src/model/mihoyo/account';
+import { getUserUids, addUserUid, switchUserUid } from '@src/model/mihoyo/account';
 import { bh2Roles, queryBh2, bh2Lines, bh2Showcase } from '@src/model/mihoyo/bh2';
 import { getBh2Catalog, searchBh2, bh2Detail, bh2Picture } from '@src/model/mihoyo/bh2Catalog';
+import AccountPicker from '@src/img/views/AccountPicker';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import Bh2Grid, { SchoolAccounts, type Bh2Tile } from '@src/img/views/Bh2Grid';
-import { bh2Cookie, configureBh2, clearBh2 } from '@src/model/mihoyo/bh2Login';
+import { bh2Cookie, configureBh2 } from '@src/model/mihoyo/bh2Login';
 import { bh2Status, updateBh2Catalog, checkBh2Plugin } from '@src/model/mihoyo/bh2Update';
-import { sendCard, switchButtons, type CardButton } from './cardReply';
+import { sendCard, accountPage, type CardButton } from './cardReply';
 import { sendResult } from './resultReply';
 
 const menu: CardButton[][] = [
@@ -61,7 +63,7 @@ export default async (e: EventsEnum) => {
       if (event.name !== 'private.message.create') return reply('学园管理', '请私聊配置。若已在群聊发送 Cookie，请立即撤回并重新登录米游社。');
       if (cmd === '删除cookie' && arg) return reply('学园管理', '清除全部专用登录请发送 /崩坏2删除cookie。');
 
-      return reply('专用登录', cmd === 'cookie' ? await configureBh2(user, arg) : await clearBh2(user));
+      return cmd === 'cookie' ? reply('专用登录', await configureBh2(user, arg)) : askAccount(event, { cookie: 'bh2', back: '/崩坏2帮助' });
     }
     if (cmd === '更新日志')
       return reply(
@@ -111,16 +113,16 @@ export default async (e: EventsEnum) => {
   const ids = await getUserUids(user, 'bh2');
 
   if (/^(解绑|删除)/.test(cmd)) {
-    if ((arg && !/^[1-9]\d*$/.test(arg)) || !(await removeSelectedUid(user, 'bh2', ids, arg ? Number(arg) : 1)))
-      return reply('解绑角色', '请用 /崩坏2uid 查看列表，再发送 /崩坏2解绑 序号。');
-
-    return reply('解绑角色', '已移除 UID ' + ids[Number(arg || 1) - 1] + '，米游社登录仍保留。');
+    return askAccount(event, { game: 'bh2', ids, index: arg && /^[1-9]\d*$/.test(arg) ? Number(arg) : !arg && ids.length === 1 ? 1 : 0, back: '/崩坏2uid' });
   }
   const pageMatch = arg.match(/第(\d{1,4})页$/);
   const page = Number(pageMatch?.[1] ?? 1);
   const target = arg.slice(0, pageMatch?.index).trim();
 
-  if ((target && !/^[1-9]\d{4,11}$/.test(target) && !(cmd.startsWith('切换') && /^[1-9]\d?$/.test(target))) || (pageMatch && !['账号', '展柜'].includes(cmd)))
+  if (
+    (target && !/^[1-9]\d{4,11}$/.test(target) && !(cmd.startsWith('切换') && /^[1-9]\d?$/.test(target))) ||
+    (pageMatch && !['账号', '展柜', 'uid', '我的uid'].includes(cmd))
+  )
     return sendGuide(event, 'bh2', master);
   if (cmd.startsWith('绑定')) {
     if (!arg) return reply('绑定角色', '请发送 /崩坏2绑定 UID');
@@ -136,11 +138,23 @@ export default async (e: EventsEnum) => {
 
     return reply('切换角色', '当前 UID ' + id);
   }
-  if (cmd.endsWith('uid'))
-    return reply('已绑定角色', ids.map((id, i) => i + 1 + '　' + id + (i ? '' : ' · 当前')).join('\n') || '暂无绑定，请发送 /崩坏2绑定 UID。', [
-      switchButtons('/崩坏2', ids),
-      ...menu
-    ]);
+  if (cmd.endsWith('uid')) {
+    const picker = accountPage('/崩坏2', ids, page);
+
+    if (ids.length)
+      return sendCard(
+        event,
+        renderComponentIsHtmlToBuffer(AccountPicker, { data: { ...picker, title: '学园角色', game: 'bh2', login: '已绑定 ' + ids.length + ' 个角色' } }),
+        [picker.switches, picker.nav, ...menu],
+        ['学园角色', ...picker.rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : ''))].join('\n')
+      );
+
+    return reply(
+      '已绑定角色',
+      picker.rows.map(r => r.index + ' · ' + r.uid + (r.index === 1 ? ' · 当前' : '')).join('\n') || '暂无绑定，请发送 /崩坏2绑定 UID。',
+      [picker.switches, picker.nav, ...menu]
+    );
+  }
   const uid = target || ids[0];
   const ck = await bh2Cookie(user, uid, master);
 

@@ -1,8 +1,9 @@
+import { askAccount } from './confirmAccount';
 import { recordSection } from '@src/model/mihoyo/nxxMetrics';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import { nxxCommand } from '@src/constants/mihoyo';
-import { getUserCookie, getUserUids, addUserUid, switchUserUid, removeSelectedUid } from '@src/model/mihoyo/account';
+import { getUserCookie, getUserUids, addUserUid, switchUserUid } from '@src/model/mihoyo/account';
 import { fetchSignRoles, SIGN_GAMES } from '@src/model/mihoyo/sign';
 import { lawyerRecord } from '@src/model/mihoyo/nxx';
 import NxxCard, { type NxxData } from '@src/img/views/NxxCard';
@@ -14,8 +15,8 @@ export default async (e: EventsEnum) => {
 
   if (!match) return;
   const user = event.UserId,
-    cmd = match[1] || match[2],
-    arg = match[3];
+    cmd = match[1] || match[3],
+    arg = match[4];
   const actions: CardButton[][] = [
     [
       ['账号', '/未定账号'],
@@ -29,9 +30,7 @@ export default async (e: EventsEnum) => {
   const target = arg && arg.length > 3 ? arg : ids[Number(arg) - 1];
 
   if (cmd === '解绑') {
-    if (!target || !(await removeSelectedUid(user, 'nxx', ids, ids.indexOf(target) + 1))) return reply('请先发送 /未定账号，再用 /未定解绑 加序号或 UID。');
-
-    return reply('已从本地角色列表移除该角色，不影响米游社绑定和签到。');
+    return askAccount(event, { game: 'nxx', ids, index: ids.indexOf(target) + 1, back: '/未定账号' });
   }
   const cookie = await getUserCookie(user);
 
@@ -75,19 +74,38 @@ export default async (e: EventsEnum) => {
 
       return { uid, name: r?.nickname || (r ? '律师' : '不属于当前登录账号'), level: r?.level, selected: uid === selected };
     });
-    const buttons: CardButton[] = [];
+    const all = [
+      ...list.map((r, i) => ({ ...r, no: i + 1, available: false })),
+      ...available.map((r, i) => ({ uid: r.game_uid, name: r.nickname || '律师', level: r.level, no: list.length + i + 1, selected: false, available: true }))
+    ];
+    const pages = Math.max(1, Math.ceil(all.length / 4));
+    const page = Math.max(1, Math.min(pages, Number(match.groups?.page ?? 1)));
+    const visible = all.slice((page - 1) * 4, page * 4);
+    const buttons = visible
+      .filter(r => !r.selected && roles.some(x => x.game_uid === r.uid))
+      .map((r): CardButton => [(r.available ? '绑定' : '切换') + r.no, (r.available ? '/未定绑定 ' : '/未定切换 ') + r.uid]);
+    const nav: CardButton[] = [];
 
-    current.forEach((uid, i) => {
-      if (uid !== selected && roles.some(r => r.game_uid === uid)) buttons.push(['切换 ' + (i + 1), '/未定切换 ' + uid]);
-    });
-    available.forEach((r, i) => buttons.push(['绑定' + (i + 1), '/未定绑定 ' + r.game_uid]));
-    if (buttons.length) actions.unshift(buttons.slice(0, 4));
-    data = {
-      title: '律师档案',
-      roles: list,
-      notice: available.length ? '可绑定角色 · ' + available.map((r, i) => i + 1 + '. ' + (r.nickname || '律师') + ' · ' + r.game_uid).join('\n') : undefined
-    };
+    if (page > 1) nav.push(['上页', '/未定账号 第' + (page - 1) + '页']);
+    if (page < pages) nav.push(['下页', '/未定账号 第' + (page + 1) + '页']);
+    actions.unshift(buttons, nav);
+    data = { title: '律师档案' + (pages > 1 ? ' · ' + page + '/' + pages : ''), roles: visible };
   }
 
-  return sendCard(event, renderComponentIsHtmlToBuffer(NxxCard, { data }), actions);
+  return sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(NxxCard, { data }),
+    actions,
+    [
+      data.title,
+      data.uid,
+      data.server,
+      data.section,
+      ...(data.roles ?? []).map((r, i) => (r.available ? '可绑定 ' : '') + (r.no ?? i + 1) + '. ' + r.name + ' ' + r.uid + (r.selected ? ' · 当前' : '')),
+      ...(data.items ?? []).map(([k, v]) => k + ' ' + v),
+      data.notice
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
 };

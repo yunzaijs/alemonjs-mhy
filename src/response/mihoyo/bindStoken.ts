@@ -1,8 +1,9 @@
+import { askAccount } from './confirmAccount';
 import { takeSensitiveInput } from './sensitiveInput';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { accountReply } from './accountReply';
 import { accountRouteRules } from '@src/constants/mihoyo';
-import { bindStoken, deleteUserStoken, getUserStoken } from '@src/model/mihoyo/stoken';
+import { bindStoken, getUserStoken } from '@src/model/mihoyo/stoken';
 export default async (e: EventsEnum) => {
   const text = accountRouteRules.stokenAccept.test(e.MessageText ?? '') ? takeSensitiveInput(e, 'Stoken') : (e.MessageText ?? '');
   const event = createEvent({ event: e, selects: ['message.create', 'private.message.create'] });
@@ -16,9 +17,7 @@ export default async (e: EventsEnum) => {
     return accountReply(event, stored ? '已绑定 Stoken，凭据内容不显示。' : '未绑定 Stoken。');
   }
   if (accountRouteRules.delStoken.test(text)) {
-    const deleted = await deleteUserStoken(event.UserId);
-
-    return accountReply(event, deleted ? '已删除 Stoken。' : '未绑定 Stoken，无需删除。');
+    return askAccount(event, { cookie: 'stoken', back: '/米游社帮助' });
   }
   const result = await bindStoken(event.UserId, text);
 

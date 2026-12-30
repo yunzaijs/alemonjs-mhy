@@ -131,3 +131,10 @@ export default function MysNewsCard({ data: d }: MysNewsCardProps) {
     </RecordFrame>
   );
 }
+
+export function newsText(d: MysNewsData) {
+  if (d.mode === 'list')
+    return [d.typeName + ' · ' + d.items.length + ' 条', ...d.items.map((x, i) => i + 1 + '. ' + x.subject.replace(/\s+/g, ' ').slice(0, 60))].join('\n');
+
+  return [d.subject, d.author, d.date, d.content.slice(0, 320) + (d.content.length > 320 ? '…' : '')].filter(Boolean).join('\n');
+}

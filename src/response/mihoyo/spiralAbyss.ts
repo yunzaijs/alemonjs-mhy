@@ -2,7 +2,7 @@ import { abyssFloor } from '@src/model/mihoyo/battle';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { resolveGame } from '@src/model/mw';
 import { paginate } from '@src/img/views/shared.js';
-import { paging, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
+import { paging, queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 /**
  * 深渊 / 忘却之庭 / 虚构叙事查询
  * 命令: #深渊 / #上期深渊 / #星铁深渊 / #忘却之庭
@@ -47,8 +47,7 @@ export default async (e: EventsEnum) => {
     query: { schedule_type: scheduleType, ...(game === 'sr' ? { need_all: true } : {}) }
   });
 
-  if (!result.success)
-    return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${fiction ? '虚构叙事' : ABYSS_NAMES[game]}] ${result.message}`);
+  if (!result.success) return queryFailure(event, game, e.MessageText.trim(), `[${fiction ? '虚构叙事' : ABYSS_NAMES[game]}] ${result.message}`);
 
   const selectedFloor = game === 'gs' ? abyssFloor(text) : undefined;
   const cardData = { ...result.data, selectedFloor, game, fiction, previous: isLast, uid: result.uid ?? '' } as SpiralAbyssData;
@@ -79,5 +78,20 @@ export default async (e: EventsEnum) => {
     ]
   ];
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(SpiralAbyssCard, { data: { ...cardData, page: page?.page, pages: page?.pages } }), rows);
+  await sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(SpiralAbyssCard, { data: { ...cardData, page: page?.page, pages: page?.pages } }),
+    rows,
+    (isLast ? '上期' : '本期') +
+      ' · ' +
+      cmd.slice(1) +
+      '\n' +
+      (cardData.game === 'gs'
+        ? '最高 ' +
+          (cardData.max_floor || '—') +
+          ' · 渊星 ' +
+          (cardData.total_star ?? '—') +
+          (selectedFloor ? '\n第 ' + selectedFloor + ' 层 · ' + (cardData.floors?.find(f => f.index === selectedFloor)?.star ?? '—') + ' 星' : '')
+        : '星数 ' + (cardData.star_num ?? cardData.total_stars ?? '—') + ' · 挑战 ' + (cardData.battle_num ?? cardData.total_battles ?? '—') + ' 次')
+  );
 };

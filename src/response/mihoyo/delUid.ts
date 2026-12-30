@@ -1,10 +1,11 @@
+import { askAccount } from './confirmAccount';
 import { sendCard, gamePrefix, gameHelp, type CardButton } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 /**
  * 删除UID
  * 命令: #删除uid / #解绑uid / #原神删除uid / #星铁删除uid / #绝区零删除uid
  */
-import { getUserUids, removeSelectedUid } from '@src/model/mihoyo/account';
+import { getUserUids } from '@src/model/mihoyo/account';
 import type { RecordGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
 
@@ -35,13 +36,6 @@ export default async (e: EventsEnum) => {
   const target = uids[Number(index ?? 1) - 1];
 
   if (!target) return sendCard(event, false, actions, 'UID 序号不存在，当前共 ' + uids.length + ' 个角色。');
-  const ok = await removeSelectedUid(userId, game, uids, index ? Number(index) : undefined);
-  const remaining = await getUserUids(userId, game);
 
-  return sendCard(
-    event,
-    false,
-    actions,
-    ok ? '已解绑 ' + GAME_NAMES[game] + ' UID ' + target + (remaining.length ? '，当前角色 ' + remaining[0] : '') : '解绑失败，请重新查看编号。'
-  );
+  return askAccount(event, { game, ids: uids, index: Number(index ?? 1), back: base + 'uid' });
 };

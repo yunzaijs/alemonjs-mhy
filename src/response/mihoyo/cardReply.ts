@@ -10,8 +10,18 @@ export const gameRows: CardButton[][] = [games.slice(0, 3), games.slice(3)].map(
 export const gamePrefix = { bh3: '/崩三', gs: '/原神', sr: '/星铁', zzz: '/绝区零' };
 export const gameHelp = (game: RecordGame): CardButton => ['帮助', gamePrefix[game] + '帮助'];
 // 按钮固定指向生成卡片时的 UID，列表重排后仍指向同一个角色。
-export function switchButtons(base: string, uids: string[]): CardButton[] {
-  return uids.slice(1, 5).map((uid, i) => ['切换至 ' + (i + 2), base + '切换uid ' + uid]);
+export function accountPage(base: string, list: string[], requested: number, selected?: string) {
+  const pages = Math.max(1, Math.ceil(list.length / 5));
+  const page = Math.max(1, Math.min(pages, requested));
+  const offset = (page - 1) * 5;
+  const rows = list.slice(offset, offset + 5).map((uid, i) => ({ uid, index: offset + i + 1, selected: uid === selected }));
+  const switches = rows.filter(r => r.index !== 1).map(({ index, uid }): CardButton => ['切换' + index, base + '切换uid ' + uid]);
+  const nav: CardButton[] = [];
+
+  if (page > 1) nav.push(['上页', base + 'uid 第' + (page - 1) + '页']);
+  if (page < pages) nav.push(['下页', base + 'uid 第' + (page + 1) + '页']);
+
+  return { page, pages, rows, switches, nav };
 }
 export function paging(command: string, { page, pages }: { page: number; pages: number }): CardButton[] {
   const row: CardButton[] = [];
@@ -26,23 +36,28 @@ export async function sendCard(
   rendered: Promise<Buffer | boolean> | Buffer | boolean,
   actions: CardButton[][],
   fallback = '图片暂时无法加载，请稍后重试。',
-  beforeSend?: () => Promise<boolean>
+  beforeSend?: () => Promise<boolean>,
+  fallbackActions?: CardButton[][]
 ) {
   const [message] = useMessage(event);
   const value = await Promise.resolve(rendered).catch(() => false);
   const qq = event.Platform === 'qq-bot';
-  const rows = buttonLayout(actions);
-  const group = Format.createButtonGroup();
+  const keyboard = (buttons: CardButton[][]) => {
+    const rows = buttonLayout(buttons);
+    const group = Format.createButtonGroup();
 
-  rows.forEach((row, index) => {
-    group.addRow();
-    for (const [label, data] of row) {
-      const type = data.startsWith('https://') ? 'link' : 'command';
+    rows.forEach((row, index) => {
+      group.addRow();
+      for (const [label, data] of row) {
+        const type = data.startsWith('https://') ? 'link' : 'command';
 
-      group.addButton(label, data, { type, autoEnter: type === 'command', style: index === 0 ? 'blue' : 'gray', rawData: {} });
-    }
-  });
+        group.addButton(label, data, { type, autoEnter: type === 'command', style: index === 0 ? 'blue' : 'gray', rawData: {} });
+      }
+    });
 
+    return { group, rows };
+  };
+  const { group, rows } = keyboard(actions);
   let image: Buffer | MediaResource | undefined = Buffer.isBuffer(value) && value.length ? value : undefined;
 
   let separateButtons = false;
@@ -82,5 +97,32 @@ export async function sendCard(
 
     if (media?.stage !== 'prepare' && !rejected && result.message !== '媒体上传失败') return;
   }
-  await send(Format.create().addText(replyText(fallback) || '暂时没有可显示的内容。'));
+  const body = Format.create().addText(replyText(fallback) || '暂时没有可显示的内容。');
+
+  if (fallbackActions) {
+    const safe = keyboard(fallbackActions);
+
+    if (safe.rows.length) body.addButtonGroup(safe.group);
+  }
+  await send(body, !fallbackActions);
+}
+
+/** 仅用于不改变状态的查询。禁止把登录凭据或任意用户输入回填到按钮。 */
+export function queryFailure(event: CardEvent, game: RecordGame, command: string, message: string) {
+  const login = /登录|cookie|凭据|认证过期/i.test(message);
+  const account = /绑定|UID|切换角色/i.test(message);
+  const row: CardButton[] = [];
+
+  if (login) row.push(event.name.includes('private') ? ['扫码登录', '/米游社扫码登录'] : ['登录教程', '/米游社ck帮助']);
+  if (account) row.push(['我的UID', gamePrefix[game] + 'uid']);
+  if (!login && !account && command.length <= 60 && /^[!！/#＃]?[\u4e00-\u9fff\w\s]+$/u.test(command))
+    row.push(['重试', '/' + command.replace(/^[!！/#＃]/, '')]);
+  row.push(gameHelp(game));
+
+  return sendCard(event, false, [row], message.replace(/^\[([^\]]+)\]\s*/, '$1\n'));
+}
+
+// 只有图片投递成功时才展示依赖图片内容的操作。
+export function sendPreview(event: CardEvent, image: Parameters<typeof sendCard>[1], actions: CardButton[][], fallback: string, safe: CardButton[][]) {
+  return sendCard(event, image, actions, fallback, undefined, safe);
 }

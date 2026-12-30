@@ -38,5 +38,5 @@ export default async (e: EventsEnum) => {
 
   if (list[0] !== uid) buttons.unshift([['设为当前角色', base + '切换uid ' + uid]]);
 
-  return sendCard(event, false, buttons, GAME_NAMES[game] + ' UID 已绑定 ' + uid + '，当前角色 ' + list[0]);
+  return sendCard(event, false, buttons, GAME_NAMES[game] + ' UID 已绑定\n' + uid + '\n当前角色 ' + list[0] + '\n绑定 UID 不会自动登录米游社。');
 };

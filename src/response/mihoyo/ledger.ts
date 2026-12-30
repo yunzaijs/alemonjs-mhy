@@ -1,7 +1,7 @@
 import { archivePreference } from '@src/model/mihoyo/monthlyArchive';
 import { rulesByGame } from '@src/constants/mihoyo';
 import { resolveGame } from '@src/model/mw';
-import { sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
+import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 import { resolveLedgerMonth } from '@src/model/mihoyo/ledger';
 /**
  * 札记 / 原石统计 / 星琼统计
@@ -132,7 +132,7 @@ export default async (e: EventsEnum) => {
   }
   const { result } = await readMonth(userId, game, period);
 
-  if (!result.success) return sendCard(event, false, [[['登录教程', '/米游社ck帮助'], gameHelp(game)]], `[${GAME_NAMES[game]}札记] ${result.message}`);
+  if (!result.success) return queryFailure(event, game, e.MessageText.trim(), `[${GAME_NAMES[game]}札记] ${result.message}`);
 
   const cardData = { ...result.data, game, uid: result.uid ?? '' } as LedgerData;
   const cmd = game === 'gs' ? '/原神札记' : '/星铁星琼';
@@ -148,5 +148,16 @@ export default async (e: EventsEnum) => {
     ]
   ];
 
-  await sendCard(event, renderComponentIsHtmlToBuffer(LedgerCard, { data: cardData }), rows);
+  await sendCard(
+    event,
+    renderComponentIsHtmlToBuffer(LedgerCard, { data: cardData }),
+    rows,
+    [
+      cardData.data_month + ' · 收支',
+      cardData.game === 'gs'
+        ? '原石 ' + (cardData.month_data?.current_primogems ?? '—') + '\n摩拉 ' + (cardData.month_data?.current_mora ?? '—')
+        : '星琼 ' + (cardData.month_data?.current_hcoin ?? '—') + '\n通票 ' + (cardData.month_data?.current_rails_pass ?? '—'),
+      ...(cardData.month_data?.group_by ?? []).slice(0, 5).map(x => (x.action_name || x.action) + ' ' + x.num)
+    ].join('\n')
+  );
 };

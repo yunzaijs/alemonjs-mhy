@@ -156,6 +156,16 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       return r.messages[0];
     };
 
+    const confirm = async (text, privateChat = false) => {
+      const first = await dispatch(text, privateChat);
+      const buttons = first.nodes[1].value[0].value.map(b => b.options.data);
+      assert.match(buttons[0], /^\/米游社确认 /);
+      assert.match(buttons[1], /^\/米游社取消 /);
+      await dispatch(buttons[0], privateChat);
+      const replay = await dispatch(buttons[0], privateChat);
+      assert.match(JSON.stringify(replay.nodes), /已失效/);
+    };
+
     await t.test('资源快照与绳网月报经真实路由返回图片及按钮，资源刷新不命中旧缓存', async () => {
       const saved = new Map(store),
         before = globalThis.fetch,
@@ -223,7 +233,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
         assert.equal(requests.at(-1).pathname, '/game_record/card/wapi/getGameRecordCard');
         assert.equal(requests.at(-1).searchParams.get('uid'), '1234567');
         assert.deepEqual(JSON.parse(store.get(key)), ['100000001', '100000002']);
-        await dispatch('/未定解绑 2');
+        await confirm('/未定解绑 2');
         assert.deepEqual(JSON.parse(store.get(key)), ['100000001']);
       } finally {
         globalThis.fetch = before;
@@ -320,12 +330,12 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       await dispatch('/绝区零切换uid 123456789');
       assert.equal(ids('zzz')[0], '123456789');
       await dispatch('/zzz切换uid 9');
-      await dispatch('/zzz删除uid1');
-      await dispatch('/绝区零删除uid1');
+      await confirm('/zzz删除uid1');
+      await confirm('/绝区零删除uid1');
       assert.deepEqual(ids('zzz'), ['100000001']);
       await dispatch('/崩铁绑定uid 1234567890');
       assert.deepEqual(ids('sr'), ['100000001', '1234567890']);
-      await dispatch('/崩坏：星穹铁道删除uid2');
+      await confirm('/崩坏：星穹铁道删除uid2');
       assert.deepEqual(ids('sr'), ['100000001']);
       await dispatch('/原神绑定uid 12345678');
       assert.deepEqual(ids('gs'), ['100000001']);
@@ -516,13 +526,19 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       }
       for (const cmd of ['/米游社解绑ck', '/米游社删除Cookie']) {
         store.set(ck, raw);
-        await dispatch(cmd, true);
+        const ask = await dispatch(cmd, true);
+        assert.equal(store.get(ck), raw);
+        const buttons = ask.nodes[1].value[0].value.map(b => b.options.data);
+        await dispatch(buttons[1], true);
+        await dispatch(buttons[0], true);
+        assert.equal(store.get(ck), raw);
+        await confirm(cmd, true);
         assert.equal(store.has(ck), false);
         await dispatch(cmd, true);
         assert.equal(store.has(ck), false);
         assert.equal(store.get(st), token);
       }
-      await dispatch('/米游社删除stoken', true);
+      await confirm('/米游社删除stoken',true);
       assert.equal(store.has(st), false);
       store.set(ck, saved);
     });
@@ -550,7 +566,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
           await dispatch(targets[1], true);
           await dispatch(targets[0], true);
           assert.deepEqual(JSON.parse(store.get(key)), [ids[1], ids[2], ids[0]]);
-          await dispatch('/' + prefix + '解绑uid 1', true);
+          await confirm('/' + prefix + '解绑uid 1', true);
           const after = JSON.parse(store.get(key));
           assert.deepEqual(after, [ids[2], ids[0]]);
           await dispatch(targets[0], true);
