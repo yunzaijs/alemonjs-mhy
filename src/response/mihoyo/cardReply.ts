@@ -38,10 +38,11 @@ export async function sendCard(
   event: CardEvent,
   rendered: Promise<Buffer | boolean> | Buffer | boolean,
   actions: CardButton[][],
-  fallback = '图片暂时无法加载，请稍后重试。',
+  options: string | { fallback: string; caption?: string } = '图片暂时无法加载，请稍后重试。',
   beforeSend?: () => Promise<boolean>,
   fallbackActions?: CardButton[][]
 ) {
+  const { fallback, caption = '' } = typeof options === 'string' ? { fallback: options } : options;
   const [message] = useMessage(event);
   const value = await Promise.resolve(rendered).catch(() => false);
   const qq = event.Platform === 'qq-bot';
@@ -63,7 +64,7 @@ export async function sendCard(
   const { group, rows } = keyboard(actions);
   let image: Buffer | MediaResource | undefined = Buffer.isBuffer(value) && value.length ? value : undefined;
 
-  let separateButtons = false;
+  let plainOnly = false;
 
   // 扫码卡片必须在上传完成后复核会话，避免发送已被替换的二维码。
   if (qq && beforeSend && image) {
@@ -71,7 +72,7 @@ export async function sendCard(
     // 普通附件凭据不能转成 Markdown 素材，私密二维码也不应进入素材库。
     const capabilities = await media.capabilities().catch(() => null);
 
-    separateButtons = rows.length > 0 && capabilities?.data?.combinations?.image?.buttonGroup === false;
+    plainOnly = rows.length > 0 && capabilities?.data?.combinations?.image?.buttonGroup === false;
     const uploaded = await media.upload({ type: 'image', usage: 'message', data: image.toString('base64') }).catch(() => null);
 
     image = uploaded?.code === ResultCode.Ok ? uploaded.data : undefined;
@@ -85,22 +86,45 @@ export async function sendCard(
   };
 
   if (image) {
-    const results = await send(Format.create().addImage(image), !separateButtons);
+    const picture = () => {
+      const format = Format.create().addImage(image);
+
+      if (caption) format.addText(caption);
+
+      return format;
+    };
+    const plain = () =>
+      picture().addText(
+        '\n' +
+          rows
+            .flat()
+            .map(([, command]) => command)
+            .join('\n')
+      );
+    const results = await send(plainOnly ? plain() : picture(), !plainOnly);
     const result = results?.length === 1 ? results[0] : undefined;
 
-    // 仅在确定消息未投递时回退。超时或未知回执不得重复发送。
-    if (!qq || !result) return;
-    if (result.code === ResultCode.Ok) {
-      if (separateButtons) await send(Format.create().addText('米游社登录操作'));
+    // 超时或未知回执不得重复发送。
+    if (!qq || !result || result.code === ResultCode.Ok) return;
+    const rejected = (item: typeof result) =>
+      item &&
+      (item.media?.stage === 'prepare' ||
+        (item.media && 'rejectedBeforeDelivery' in item.media && item.media.rejectedBeforeDelivery === true) ||
+        item.message === '媒体上传失败');
 
-      return;
+    if (!rejected(result)) return;
+    if (
+      !plainOnly &&
+      rows.length &&
+      ['MESSAGE_COMBINATION_UNSUPPORTED', 'MEDIA_QUOTA_EXCEEDED', 'MEDIA_USAGE_UNSUPPORTED'].includes(result.media?.reason ?? '')
+    ) {
+      const retry = await send(plain(), false);
+      const receipt = retry?.length === 1 ? retry[0] : undefined;
+
+      if (!receipt || receipt.code === ResultCode.Ok || !rejected(receipt)) return;
     }
-    const media = result.media;
-    const rejected = media && 'rejectedBeforeDelivery' in media && media.rejectedBeforeDelivery === true;
-
-    if (media?.stage !== 'prepare' && !rejected && result.message !== '媒体上传失败') return;
   }
-  const body = Format.create().addText(replyText(fallback) || '暂时没有可显示的内容。');
+  const body = Format.create().addText(replyText(caption && !fallback.includes(caption) ? caption + '\n' + fallback : fallback) || '暂时没有可显示的内容。');
 
   if (fallbackActions) {
     const safe = keyboard(fallbackActions);

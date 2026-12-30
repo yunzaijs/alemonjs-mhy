@@ -763,7 +763,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       await dispatch('/米游社取消扫码', true);
       assert.equal(store.has(lock), false);
     });
-    await t.test('QQ 仅支持 Markdown 键盘时，私聊二维码只上传普通附件，按钮另发', async () => {
+    await t.test('QQ 仅支持 Markdown 键盘时，私聊二维码只上传普通附件，操作指令随图发送', async () => {
       duringUpload = undefined;
       fail = false;
       sent.length = 0;
@@ -779,13 +779,13 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
       assert.deepEqual(result.errors, []);
       assert.deepEqual(
         sent.map(body => body.msg_type),
-        [7, 2]
+        [7]
       );
       assert.equal(sent[0].media.file_info, 'fixture-file');
       assert.equal(sent[0].keyboard, undefined);
-      assert.equal(sent[1].markdown.content.trim(), '米游社登录操作');
-      assert.equal(sent[1].keyboard.content.rows[0].buttons[0].action.data, '/米游社扫码状态');
-      assert.ok(!JSON.stringify(sent[1]).includes('fixture-file'));
+      assert.match(sent[0].content, /\/米游社扫码状态/);
+      assert.ok(!sent[0].content.includes('fixture-file'));
+      assert.equal(sent[0].markdown, undefined);
     });
   } finally {
     await app.dispose();
