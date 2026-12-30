@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import pkg from '../../../package.json';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { bh3RouteRules } from '@src/constants/mihoyo';
 import { sendResult } from './resultReply';
@@ -26,8 +26,6 @@ export default async (e: EventsEnum) => {
 
     if (force && !event.IsMaster) return sendCard(event, false, buttons, '仅机器人主人可刷新索引。');
     if (text.includes('插件')) {
-      const pkg = JSON.parse(await readFile(new URL('../../../package.json', import.meta.url), 'utf8'));
-
       return sendCard(
         event,
         false,

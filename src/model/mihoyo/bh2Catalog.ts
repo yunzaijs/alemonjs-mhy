@@ -1,11 +1,12 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { files, externalDirectory, legacyDirectory } from '../files';
+import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { mihoyoConstants } from '@src/constants/mihoyo';
 
+const { join } = posix;
 const root = 'https://raw.githubusercontent.com/l52312516-cell/Honkai-Academy-2-Illustrated-Guide/HEAD/';
 
-export const directory = process.env.BH2_CATALOG_DIR || join(process.cwd(), '.data', 'bh2');
+export const directory = externalDirectory(process.env.BH2_CATALOG_DIR) ?? 'bh2';
 
 export type Entry = {
   equipmentTypeName?: string;
@@ -65,13 +66,18 @@ export function parseCatalog(manifest: { catalogSha256: string; entries: number;
   return entries;
 }
 export async function localDirectory() {
-  const selected = await readFile(join(directory, 'current'), 'utf8').catch(() => '');
+  let base = directory;
 
-  return /^release-[a-zA-Z0-9]+$/.test(selected) ? join(directory, selected) : directory;
+  if (base === 'bh2' && !(await files.exists('bh2/current')) && !(await files.exists('bh2/manifest.json'))) {
+    base = legacyDirectory('.data/bh2') ?? directory;
+  }
+  const selected = await files.text(join(base, 'current')).catch(() => '');
+
+  return /^release-[a-zA-Z0-9]+$/.test(selected) ? join(base, selected) : base;
 }
 export async function readCatalog(dir: string) {
-  const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
-  const entries = parseCatalog(manifest, await readFile(join(dir, 'data', 'catalog.json')));
+  const manifest = JSON.parse(await files.text(join(dir, 'manifest.json')));
+  const entries = parseCatalog(manifest, await files.readFile(join(dir, 'data', 'catalog.json')));
 
   return { manifest, entries };
 }
@@ -220,7 +226,7 @@ export function bh2ImageEntry(item: Entry, entries: Entry[]) {
 export async function bh2Picture(item: Entry) {
   item = bh2ImageEntry(item, cache);
   if (!item.image || !imagePath.test(item.image)) return;
-  const bytes = await readFile(join(currentDir, 'resources', item.image)).catch(() => null);
+  const bytes = await files.readFile(join(currentDir, 'resources', item.image)).catch(() => null);
 
   if (!bytes?.length || bytes.length > 5 * 1024 * 1024) return;
   const mime = item.image.endsWith('.png') ? 'png' : item.image.endsWith('.webp') ? 'webp' : 'jpeg';

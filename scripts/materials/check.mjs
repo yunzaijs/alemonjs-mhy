@@ -83,9 +83,13 @@ for (const game of registered) {
   assert.ok(materialFormat(readFileSync(path), false), path);
 }
 const { hasBh2, auditBh2 } = await import('../../src/model/materials/bh2.ts');
-if (await hasBh2()) {
-  const result = await auditBh2();
-  assert.deepEqual(result.broken, []);
-  assert.deepEqual(result.missing, []);
-  console.log('崩坏2', result.version, '条目', result.total, '原图', result.images, '复用', result.reused);
+try {
+  if (await hasBh2()) {
+    const result = await auditBh2();
+    assert.deepEqual(result.broken, []);
+    assert.deepEqual(result.missing, []);
+    console.log('崩坏2', result.version, '条目', result.total, '原图', result.images, '复用', result.reused);
+  }
+} finally {
+  globalThis.__config?.dispose?.();
 }

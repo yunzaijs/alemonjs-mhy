@@ -1,4 +1,4 @@
-import { artwork, reportMissing } from '../materials/materials.js';
+import { readArtwork, recordArtworkMiss } from '../materials/materials.js';
 import type { ArtGame } from '../materials/artworkKeys.js';
 import { createHash } from 'node:crypto';
 import { artworkDisk } from './artworkDisk.js';
@@ -223,7 +223,7 @@ export async function prepareIcons(items: IconItem[], kind?: Gallery | 'banner' 
       if (kind && Object.hasOwn(materialRoutes, kind) && !item.icon?.startsWith('data:image/')) {
         const [game, type] = materialRoutes[kind];
 
-        if (type === 'artifact' && item.setName && item.pos) value = artwork(game, 'part', item.setName, String(item.pos)) || '';
+        if (type === 'artifact' && item.setName && item.pos) value = (await readArtwork(game, 'part', item.setName, String(item.pos))) || '';
         for (const name of [
           item.id && game !== 'bh3' && game !== 'hyg' && !type.endsWith('Card') ? '#' + item.id : '',
           item.full_name_mi18n,
@@ -231,9 +231,9 @@ export async function prepareIcons(items: IconItem[], kind?: Gallery | 'banner' 
           item.name
         ]) {
           if (value) break;
-          if (name) value = artwork(game, type, name) || '';
+          if (name) value = (await readArtwork(game, type, name)) || '';
         }
-        if (!value) reportMissing('图片', game, type, item.name ?? item.full_name_mi18n ?? item.name_mi18n, item.id);
+        if (!value) await recordArtworkMiss('图片', game, type, item.name ?? item.full_name_mi18n ?? item.name_mi18n, item.id);
       }
       for (const url of value ? [] : sources) {
         value = officialArtwork(url) ? await scaledIcon(url, kind === 'banner' ? 640 : 240, end) : url;

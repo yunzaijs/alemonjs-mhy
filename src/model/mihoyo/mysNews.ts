@@ -1,4 +1,4 @@
-import { artwork } from '../materials/materials.js';
+import { readArtwork } from '../materials/materials.js';
 /**
  * 米游社公告 / 资讯
  * 命令: #公告 / #资讯 / #活动 / #原神公告 / #星铁资讯
@@ -106,7 +106,7 @@ export async function newsDetail(gid: number, item: NewsPost) {
 export async function newsCover(item?: NewsPost) {
   if (!item) return '';
   const game = ({ 1: 'bh3', 2: 'gs', 4: 'nxx', 6: 'sr', 8: 'zzz', 9: 'hna', 10: 'hyg' } as const)[Number(item.post.game_id) as 1 | 2 | 4 | 6 | 8 | 9 | 10];
-  const local = game && artwork(game, 'news', '#' + item.post.post_id);
+  const local = game && (await readArtwork(game, 'news', '#' + item.post.post_id));
 
   if (local) return local;
 

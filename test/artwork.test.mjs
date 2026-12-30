@@ -143,3 +143,5 @@ test('公告正文保留段落，处理双重转义与表情，原文只指向�
   assert.equal(newsLink(9, '12?redirect=bad'), '');
   assert.equal(newsLink(101, '1'), '');
 });
+
+test.after(() => globalThis.__config?.dispose?.());

@@ -27,3 +27,8 @@ declare module '*.md' {
   const url: string;
   export default url;
 }
+
+declare module 'virtual:mhy-help' {
+  const text: string;
+  export default text;
+}

@@ -1,25 +1,30 @@
-import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { files, externalDirectory } from '../files';
+import { posix } from 'node:path';
 import type { GuideIndex } from './types';
 
 const root = 'https://raw.githubusercontent.com/MskTmi/ElysianRealm-Data/HEAD/';
-const directory = process.env.BH3_GUIDE_DIR;
+const external = externalDirectory(process.env.BH3_GUIDE_DIR);
+const directory = external ?? 'bh3';
+let local = false;
 let current: GuideIndex | undefined;
 let expires = 0;
 let pending: Promise<GuideIndex> | undefined;
 
-async function readIndex(): Promise<GuideIndex> {
-  if (directory) return JSON.parse(await readFile(join(directory, 'dist/elysian-realm-index.json'), 'utf8'));
+async function readIndex(): Promise<{ index: GuideIndex; offline: boolean }> {
+  const path = posix.join(directory, 'dist/elysian-realm-index.json');
+
+  if (external || (await files.exists(path))) return { index: JSON.parse(await files.text(path)), offline: true };
   const response = await fetch(root + 'dist/elysian-realm-index.json', { redirect: 'error', signal: AbortSignal.timeout(6000) });
 
   if (!response.ok) throw Error('攻略索引不可用');
 
-  return response.json();
+  return { index: await response.json(), offline: false };
 }
 async function refresh() {
-  const index = await readIndex();
+  const { index, offline } = await readIndex();
 
   if (index.schema_version !== 1 || !index.keywords || !index.resources) throw Error('攻略索引格式错误');
+  local = offline;
   current = index;
   expires = Date.now() + 3600000;
 
@@ -54,7 +59,7 @@ export async function guideStatus(force = false) {
     total: Object.keys(index.resources).length,
     keywords: Object.keys(index.keywords).length,
     recent,
-    source: directory ? '本地' : '在线'
+    source: local ? '本地' : '在线'
   };
 }
 export async function findGuides(name: string) {
@@ -75,12 +80,12 @@ export async function findGuides(name: string) {
 }
 export async function readGuide(url: string) {
   if (!url.startsWith(root) || !/^data\/[\w-]+\.jpg$/.test(url.slice(root.length))) return false;
-  if (directory) {
-    const path = join(directory, url.slice(root.length));
+  if (external || local) {
+    const path = posix.join(directory, url.slice(root.length));
 
-    if ((await stat(path)).size > 8 * 1024 * 1024) return false;
+    if ((await files.stat(path)).size > 8 * 1024 * 1024) return false;
 
-    return readFile(path);
+    return files.readFile(path);
   }
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) });
   const max = 8 * 1024 * 1024;

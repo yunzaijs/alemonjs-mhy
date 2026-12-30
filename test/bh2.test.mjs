@@ -242,3 +242,5 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
     await app.dispose();
   }
 });
+
+test.after(() => globalThis.__config?.dispose?.());

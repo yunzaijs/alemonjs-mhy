@@ -23,6 +23,18 @@ db:
 
 限制 Redis、日志和备份的访问权限。宿主或平台可能保留原始消息，排错时不要索取玩家的登录凭据。
 
+### Redis 连接与持久化
+
+本插件通过 `@alemonjs/db` 的 `getIoRedis()` 复用宿主默认连接。首次初始化决定连接配置。仅添加 `db.instances` 具名实例不会切换本插件的数据源。插件的 Redis 键统一使用 `data:alemonjs-mhy` 前缀。
+
+`@alemonjs/db@0.0.24` 创建的默认连接就绪时，会尝试通过 `CONFIG SET` 设置 RDB 快照和 AOF 写入策略。该设置影响整个 Redis 服务，包括其他逻辑库。若由运维或云服务管理持久化，请在首次连接前将 `db.redis.persistence.enabled` 设为 `false`。这会跳过库的自动配置，保留服务端现有策略。
+
+### 插件文件目录
+
+新安装的素材、图鉴和缓存使用 `@alemonjs/db` 的 FileStore，默认根目录为 `data/files/alemonjs-mhy/`。宿主设置 `db.filesDir` 后，根目录变为该目录下的 `alemonjs-mhy/`。以下相对路径从这个根目录算起。更改宿主配置前请自行迁移已有的 FileStore 数据。
+
+显式配置的外部目录继续按原路径使用。升级不会批量移动或删除旧数据。与喵喵共享素材时，参见[素材目录规则](materials.md#运维与检查)。
+
 ## 检查是否可用
 
 | 验收步骤                    | 预期结果与排查方向                                                                                                              |
@@ -39,13 +51,13 @@ db:
 ## 崩坏学园2 图鉴与管理
 
 - `/崩坏2图鉴更新` 检查并安装[社区图鉴发布包](https://github.com/l52312516-cell/Honkai-Academy-2-Illustrated-Guide/releases/latest)。`/崩坏2图鉴强制更新` 和 `/崩坏2强制图鉴更新` 可重装同版本。通过 GitHub 发布信息核验包大小与 SHA-256，依次尝试两个代理及直连。解压后校验索引和配图路径，成功后切换目录并立即加载，保留旧目录。
-- 资源根目录默认使用机器人工作目录下的 `.data/bh2/`，可配置 `BH2_CATALOG_DIR`。支持手动放置 `manifest.json`、`data/catalog.json` 和 `resources/img/`。自动安装后优先读取 `current` 指向的版本。未安装时按需加载在线精简索引。
+- 图鉴默认写入 `bh2/`。未指定 `BH2_CATALOG_DIR` 且新目录还没有图鉴时，继续读取机器人工作目录下的 `.data/bh2/`。首次成功更新后切换到新目录。支持手动放置 `manifest.json`、`data/catalog.json` 和 `resources/img/`。自动安装后优先读取 `current` 指向的版本。未安装时按需加载在线精简索引。
 - 推荐扫码登录。仅主人私聊可用 `/崩坏2cookie [UID] 完整Cookie`，指定 UID 时先核验角色归属。专用登录仅本人可用，有效期 30 天，按指定 UID、默认专用登录、本人米游社通用登录的顺序选择。私聊 `/崩坏2删除cookie` 清除专用登录。请注意宿主日志可能记录原始消息。
 - `/崩坏2更新日志` 查看本模块变更。`/崩坏2更新` 和 `/崩坏2强制更新` 检查 alemonjs-mhy 的 npm 版本。程序升级由宿主插件管理完成，聊天指令不会覆盖程序或重启机器人。
 
 ## 崩坏3 乐土攻略
 
-乐土默认按需在线取图，索引一小时后在下次查询时刷新。离线部署可在启动前设置 `BH3_GUIDE_DIR` 指向含 `dist/elysian-realm-index.json` 和 `data/` 的目录，例如本仓的 `Miao-Yunzai/plugins/Elysian-Realm-plugin/resources/ElysianRealm-Data`。主人发送 `#更新乐土攻略` 或 `#重装乐土攻略` 可重新读取索引。离线图片由部署方同步，消息指令不会改写插件代码或执行 Git 命令。
+乐土优先读取 FileStore 的 `bh3/dist/elysian-realm-index.json` 和 `bh3/data/`，没有本地索引时按需在线取图。索引一小时后在下次查询时刷新。也可以在启动前设置 `BH3_GUIDE_DIR` 指向含 `dist/elysian-realm-index.json` 和 `data/` 的目录，例如本仓的 `Miao-Yunzai/plugins/Elysian-Realm-plugin/resources/ElysianRealm-Data`。主人发送 `#更新乐土攻略` 或 `#重装乐土攻略` 可重新读取索引。离线图片由部署方同步，消息指令不会改写插件代码或执行 Git 命令。
 
 ## 官方图片与缓存
 
@@ -59,7 +71,7 @@ Mhy 独立运行，不读取 Miao 目录，不在启动时下载图库。优先�
 
 - 图标下载并发上限 4，单次超时 3 秒，单图上限 512 KiB。优先使用官方 CDN 缩略图。生日贺图限 4 MiB，单独获取且不缓存。
 - 内存保留最近的 96 张图标，编码后合计不超过 12 MiB，有效期 30 分钟。
-- 默认磁盘目录为 `data/alemonjs-mhy/artwork`，可通过 `MHY_ARTWORK_DIR` 指定专用路径，设为空字符串可关闭磁盘缓存。只存公开素材与精简目录，不写入 Cookie、UID 或查询结果。
+- 新安装的图片缓存写入 `artwork/`。旧目录 `data/alemonjs-mhy/artwork` 已存在时沿用该目录。可通过 `MHY_ARTWORK_DIR` 指定专用路径，设为空字符串可关闭磁盘缓存。只存公开素材与精简目录，不写入 Cookie、UID 或查询结果。
 - 磁盘上限 100 MiB，按最近访问时间淘汰，保留 30 天。百科目录每天按需更新，更新失败可复用保留期内的旧目录。目录不可写时仍可使用内存缓存。
 
 ### 账号诊断与续期

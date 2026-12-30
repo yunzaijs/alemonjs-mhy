@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { files } from '../files';
+import { posix } from 'node:path';
 import { localDirectory } from '../mihoyo/bh2Catalog';
-import { keys, packs, currentPack, installed, bundled, publishedPack, missingMaterials, type Pack } from './materials';
+import { keys, packs, materialStatus, publishedPack, readMissing, type Pack } from './materials';
 const names = {
   gs: '原神',
   sr: '星穹铁道',
@@ -25,7 +25,7 @@ async function catalog(local: boolean) {
 
   if (!local) return row;
   try {
-    const m = JSON.parse(await readFile(join(await localDirectory(), 'manifest.json'), 'utf8'));
+    const m = JSON.parse(await files.text(posix.join(await localDirectory(), 'manifest.json')));
 
     if (!m.version || !Number.isInteger(m.entries)) throw Error();
 
@@ -34,7 +34,8 @@ async function catalog(local: boolean) {
     return { ...row, status: '异常', warn: true };
   }
 }
-export async function materialMenu(local: boolean) {
+export async function materialMenu(local: boolean, snapshot?: Awaited<ReturnType<typeof materialStatus>>) {
+  const status = snapshot ?? (await materialStatus());
   let ready = 0,
     size = 0;
   const bh2 = await catalog(local);
@@ -45,9 +46,8 @@ export async function materialMenu(local: boolean) {
         : keys
             .filter(k => group(k) === id)
             .map(k => {
-              const active = installed(k);
-              const current = currentPack(k);
-              const available = bundled(k) ?? publishedPack(k);
+              const { ready: active, pack: current, local } = status.get(k)!;
+              const available = local ?? publishedPack(k);
               const info = active ? current : available;
               const update = active && available.version > current.version;
               const broken = !active && current.version > 1;
@@ -71,6 +71,6 @@ export async function materialMenu(local: boolean) {
     return { id, name: names[id], rows };
   });
 
-  return { groups, ready, total: keys.length, size: size.toFixed(1), missing: missingMaterials().length };
+  return { groups, ready, total: keys.length, size: size.toFixed(1), missing: (await readMissing(status)).length };
 }
 export type MaterialMenu = Awaited<ReturnType<typeof materialMenu>>;

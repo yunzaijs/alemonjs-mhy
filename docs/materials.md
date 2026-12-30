@@ -32,11 +32,14 @@
 
 另保留原神头像、星铁头像、星铁图标三个旧包。资讯取每类最近 20 条有图内容，按文章 ID 查找，未命中走网络。未定和因缘精灵没有打包完整卡面或精灵图鉴。崩坏3时序之律者仅有一张官方动态服装展示图，立绘与背景共用。新增装甲先补资料或展示图，再更新清单。
 
-崩坏2从 [Release](https://github.com/l52312516-cell/Honkai-Academy-2-Illustrated-Guide/releases/latest) 安装完整图鉴，默认存放在 `.data/bh2`。两条重复记录按名称、类型和星级匹配。四个旧名按 [芙蕾雅的召唤](https://teos2.fandom.com/zh/wiki/芙蕾雅的召唤)、[普朗克阻击枪](https://teos2.fandom.com/zh/wiki/普朗克阻击枪)、[苏里尔獠牙](https://teos2.fandom.com/zh/wiki/苏里尔獠牙)、[F4N9高爆火焰弹发射器](https://teos2.fandom.com/zh/wiki/F4N9高爆火焰弹发射器) 的基础形态编号映射。上游补图后优先用原条目的图片。
+崩坏2从 [Release](https://github.com/l52312516-cell/Honkai-Academy-2-Illustrated-Guide/releases/latest) 安装完整图鉴，默认存放在 FileStore 的 `bh2/`，未更新前兼容旧目录 `.data/bh2`。两条重复记录按名称、类型和星级匹配。四个旧名按 [芙蕾雅的召唤](https://teos2.fandom.com/zh/wiki/芙蕾雅的召唤)、[普朗克阻击枪](https://teos2.fandom.com/zh/wiki/普朗克阻击枪)、[苏里尔獠牙](https://teos2.fandom.com/zh/wiki/苏里尔獠牙)、[F4N9高爆火焰弹发射器](https://teos2.fandom.com/zh/wiki/F4N9高爆火焰弹发射器) 的基础形态编号映射。上游补图后优先用原条目的图片。
 
 ## 运维与检查
 
-- 共享目录依次读取 `MHY_MATERIAL_DIR`、`MIAO_MATERIAL_DIR`、`data/alemonjs-miao/materials`。离线包位于同级 `bundles/<分支名>`。兼容旧版提交号目录。mhy 的 `githubMirrors` 和 `autoGithubMirrors` 优先，未配置的项沿用 miao。
+- 米游和喵喵通过同一素材服务读取已安装包。新包默认写入 FileStore 的 `materials/`，离线包放在 `bundles/<分支名>/`。默认根目录为 `data/files/alemonjs-mhy/`，可由宿主的 `db.filesDir` 改变。
+- 已在 `data/alemonjs-miao/materials` 安装的包沿用原位置，兼容旧版提交号目录。若旧版 `data/alemonjs-miao/bundles/<分支名>/` 存在，优先使用该外部离线包。检查脚本仍使用项目的离线素材目录。
+- 显式指定 `MHY_MATERIAL_DIR` 或 `MIAO_MATERIAL_DIR` 时，依次优先使用这两个外部路径，离线包位于所选目录的同级 `bundles/<分支名>/`。
+- mhy 的 `githubMirrors` 和 `autoGithubMirrors` 优先，未配置的项沿用 miao。
 - `yarn materials:check` 核对游戏、来源分类、清单、装甲和背景，自动校验已有离线包和本地图鉴。同级 miao 存在时比对旧清单。加 `--files` 要求两仓全部 34 个索引包到齐。miao 的 `yarn artwork:check` 继续核对三游实际渲染需求。
 - 设置 `MATERIAL_CACHE` 为独立缓存目录，运行 `yarn materials:collect` 后执行 `yarn materials:build --check` 对照来源。需要生成离线包时去掉 `--check`，变更只增加对应包版本。`yarn materials:verify` 在独立目录试装并校验全部 mhy 包。
 - CI 在主干和合并请求上检查清单与安装流程，每周及手动触发时另查官方百科、资讯和崩坏2完整发布包。新资讯会使封面快照发生变化。检查不会自动提交或推送。

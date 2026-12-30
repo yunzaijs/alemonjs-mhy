@@ -1,12 +1,9 @@
 import { localDirectory, readCatalog, bh2ImageEntry } from '../mihoyo/bh2Catalog';
-import { readFile, access } from 'node:fs/promises';
-import { join } from 'node:path';
+import { files } from '../files';
+import { posix } from 'node:path';
 import { materialFormat } from './materialFormat';
 export async function hasBh2() {
-  return access(join(await localDirectory(), 'manifest.json')).then(
-    () => true,
-    () => false
-  );
+  return files.exists(posix.join(await localDirectory(), 'manifest.json'));
 }
 export async function auditBh2() {
   const dir = await localDirectory();
@@ -26,7 +23,7 @@ export async function auditBh2() {
     if (!item.image) reused++;
     if (images.has(image)) continue;
     images.add(image);
-    const data = await readFile(join(dir, 'resources', image)).catch(() => null);
+    const data = await files.readFile(posix.join(dir, 'resources', image)).catch(() => null);
 
     if (!data || !materialFormat(data, false)) broken.push(item.name);
   }

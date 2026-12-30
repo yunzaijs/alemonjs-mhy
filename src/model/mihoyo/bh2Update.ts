@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, rename, rm, writeFile, readdir } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { files as storage, compatibility } from '../files';
+import { posix } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { createRequire } from 'node:module';
+import pkg from '../../../package.json';
 import { open, type Entry as ZipEntry } from 'yauzl';
 import { bh2ImageEntry, catalogInfo, directory, getBh2Catalog, imagePath, readCatalog, reloadCatalog } from './bh2Catalog';
 
+const { basename, join } = posix;
 const repo = 'l52312516-cell/Honkai-Academy-2-Illustrated-Guide';
 const file = 'Honkai-Academy-2-Illustrated-Guide.zip';
-const version = createRequire(import.meta.url)('../../../package.json').version;
+const version = pkg.version;
 
 export async function bh2Status() {
   const entries = await getBh2Catalog();
@@ -19,7 +19,7 @@ export async function bh2Status() {
 
   if (local)
     for (const type of ['character', 'weapon']) {
-      for (const name of await readdir(join(currentDir, 'resources/img', type)).catch(() => [])) images.add('img/' + type + '/' + name);
+      for (const name of await storage.readdir(join(currentDir, 'resources/img', type)).catch(() => [])) images.add('img/' + type + '/' + name);
     }
   const missing = entries.filter(e => !images.has(bh2ImageEntry(e, entries).image ?? '')).length;
 
@@ -51,8 +51,8 @@ export async function checkBh2Plugin() {
 async function unpack(path: string, stage: string) {
   const files = new Set<string>();
 
-  await mkdir(join(stage, 'data'));
-  for (const type of ['character', 'weapon']) await mkdir(join(stage, 'resources/img', type), { recursive: true });
+  await storage.mkdir(join(stage, 'data'));
+  for (const type of ['character', 'weapon']) await storage.mkdir(join(stage, 'resources/img', type));
   await new Promise<void>((resolve, reject) => {
     open(path, { lazyEntries: true, strictFileNames: true }, (err, zip) => {
       if (err || !zip) return reject(err);
@@ -75,7 +75,7 @@ async function unpack(path: string, stage: string) {
         files.add(name);
         zip.openReadStream(entry, (error, stream) => {
           if (error) return stop(error);
-          pipeline(stream, createWriteStream(join(stage, name), { flags: 'wx' })).then(() => zip.readEntry(), stop);
+          pipeline(stream, compatibility.writeStream(join(stage, name), true)).then(() => zip.readEntry(), stop);
         });
       });
       zip.readEntry();
@@ -120,7 +120,7 @@ async function download(asset: Asset, path: string) {
           await reader.cancel();
         }
       }
-      await pipeline(chunks(), createWriteStream(path));
+      await pipeline(chunks(), compatibility.writeStream(path));
       if (size === asset.size && 'sha256:' + hash.digest('hex') === asset.digest) return;
     } catch {
       continue;
@@ -166,7 +166,6 @@ export async function updateBh2Catalog(force: boolean) {
   if (busy) return '图鉴更新正在进行中。';
   busy = true;
   let stage = '';
-  let archive = '';
 
   try {
     const release = await latestRelease();
@@ -186,14 +185,14 @@ export async function updateBh2Catalog(force: boolean) {
 
     if (!force && current.local && current.version.localeCompare(revision, 'en', { numeric: true }) >= 0)
       return '本地图鉴 ' + current.version + ' 已是最新版本。';
-    await mkdir(directory, { recursive: true });
-    stage = await mkdtemp(join(directory, 'release-'));
-    archive = join(stage, 'package.zip');
+    stage = await compatibility.stage(directory, 'release-');
+    const archive = join(stage, 'package.zip');
+
     await download(asset, archive);
-    if ((await unpack(archive, stage)) !== revision) throw Error('版本不一致');
-    await rm(archive);
-    await writeFile(join(stage, 'pointer'), basename(stage));
-    await rename(join(stage, 'pointer'), join(directory, 'current'));
+    if ((await unpack(compatibility.archivePath(archive), stage)) !== revision) throw Error('版本不一致');
+    await storage.unlink(archive);
+    await storage.writeFile(join(stage, 'pointer'), basename(stage));
+    await storage.rename(join(stage, 'pointer'), join(directory, 'current'));
     stage = '';
     const entries = await reloadCatalog();
 
@@ -202,6 +201,6 @@ export async function updateBh2Catalog(force: boolean) {
     return '图鉴更新失败，原图鉴已保留。请检查 GitHub 连接、资源包完整性与目录写入权限。';
   } finally {
     busy = false;
-    if (stage) await rm(stage, { recursive: true, force: true }).catch(() => undefined);
+    if (stage) await compatibility.removeStage(stage).catch(() => undefined);
   }
 }

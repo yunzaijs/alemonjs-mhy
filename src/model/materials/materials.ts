@@ -4,9 +4,12 @@ import published from '../../assets/material-manifests.json';
 import { artKey, faceAliases, libraries, library, type Library, type ArtGame } from './artworkKeys.js';
 import { facePattern, iconPattern, materialFormat, parseCatalog, blobPattern } from './materialFormat.js';
 import { createHash } from 'node:crypto';
-import fs, { readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, rename, rm, writeFile, readFile, readdir, copyFile, unlink, rmdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { files, compatibility, externalDirectory, legacyDirectory } from '../files';
+import { posix } from 'node:path';
+
+const { join, dirname } = posix;
+const { mkdir, rename, readFile, writeFile, unlink } = files;
+const { readSync } = compatibility;
 
 const indexed = Object.fromEntries(
   Object.entries(libraries).map(([key, [label, slug]]) => [
@@ -44,8 +47,31 @@ export const packs = {
 };
 export type Pack = keyof typeof packs;
 export const keys = Object.keys(packs) as Pack[];
-const root = process.env.MHY_MATERIAL_DIR ?? process.env.MIAO_MATERIAL_DIR ?? join(process.cwd(), 'data', 'alemonjs-miao', 'materials');
-const bundle = (key: Pack) => join(root, '..', 'bundles', packs[key].branch);
+const custom = externalDirectory(process.env.MHY_MATERIAL_DIR ?? process.env.MIAO_MATERIAL_DIR);
+// 旧版喵喵与米游共享安装目录。已安装的包沿用原位置，新增包默认交给 FileStore。
+const legacy = 'data/alemonjs-miao/materials';
+const locations = new Map<Pack, string>();
+
+function root(key: Pack) {
+  if (custom) return custom;
+  let dir = locations.get(key);
+
+  if (!dir) {
+    const old = legacyDirectory(join(legacy, key + '.json')) || legacyDirectory(join(legacy, packs[key].revision, 'complete'));
+
+    dir = old ? externalDirectory(legacy)! : 'materials';
+    locations.set(key, dir);
+  }
+
+  return dir;
+}
+const bundle = (key: Pack) => {
+  const branch = packs[key].branch;
+
+  if (custom) return externalDirectory(join(custom, '..', 'bundles', branch))!;
+
+  return legacyDirectory(join(legacy, '..', 'bundles', branch)) ?? join('bundles', branch);
+};
 const indexes = new Map<Pack, Record<string, string>>();
 const isLibrary = (key: Pack): key is Library => Object.hasOwn(libraries, key);
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
@@ -53,8 +79,8 @@ const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 export const project = (key: Pack) => (/^(bh3|hyg|hna|nxx|gsCards|gsNews|srNews|zzzNews)/.test(key) ? 'alemonjs-mhy' : 'alemonjs-miao');
 
 type Manifest = { key: Pack; version: number; count: number; digest: string; size: string };
-const pointer = (key: Pack) => join(root, key + '.json');
-const target = (pack: Manifest) => join(root, pack.version === 1 ? packs[pack.key].revision : pack.key + '-' + pack.digest);
+const pointer = (key: Pack) => join(root(key), key + '.json');
+const target = (pack: Manifest) => join(root(pack.key), pack.version === 1 ? packs[pack.key].revision : pack.key + '-' + pack.digest);
 
 function valid(key: Pack, data: Manifest) {
   return (
@@ -76,7 +102,7 @@ function complete(pack: Manifest) {
     return false;
   }
   try {
-    return readFileSync(join(target(pack), 'complete'), 'utf8') === pack.digest;
+    return readSync(join(target(pack), 'complete')).toString() === pack.digest;
   } catch {
     return false;
   }
@@ -88,10 +114,11 @@ function baseline(key: Pack): Manifest {
 }
 const active = new Map<Pack, Manifest>();
 
+// 同步入口供喵喵旧版渲染器和校验脚本调用。插件内部使用下面的异步读取。
 export function currentPack(key: Pack) {
   if (!active.has(key)) {
     try {
-      const pack = JSON.parse(readFileSync(pointer(key), 'utf8'));
+      const pack = JSON.parse(readSync(pointer(key)).toString());
 
       if (valid(key, pack)) {
         active.set(key, pack);
@@ -108,6 +135,48 @@ export function currentPack(key: Pack) {
 }
 export function installed(key: Pack) {
   return complete(currentPack(key));
+}
+
+async function loadPack(key: Pack) {
+  const cached = active.get(key);
+
+  if (cached) return cached;
+  let found = baseline(key);
+
+  try {
+    const info = JSON.parse(await files.text(pointer(key)));
+
+    if (valid(key, info)) found = info;
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  if (!active.has(key)) active.set(key, found);
+
+  return active.get(key)!;
+}
+async function isComplete(pack: Manifest) {
+  return !!pack.digest && (await files.text(join(target(pack), 'complete')).catch(() => '')) === pack.digest;
+}
+async function loadBundle(key: Pack): Promise<Manifest | undefined> {
+  try {
+    const info = JSON.parse(await files.text(join(bundle(key), 'materials.json')));
+
+    if (valid(key, info)) return info;
+  } catch {
+    /* 未提供离线包 */
+  }
+}
+export async function materialStatus() {
+  return new Map(
+    await Promise.all(
+      keys.map(async key => {
+        const pack = await loadPack(key);
+        const [ready, local, pointed] = await Promise.all([isComplete(pack), loadBundle(key), files.exists(pointer(key))]);
+
+        return [key, { pack, ready, local, pointed }] as const;
+      })
+    )
+  );
 }
 
 // 校验清单只信任官方仓库，Git 镜像只负责传输图片。
@@ -165,13 +234,19 @@ export function artwork(game: ArtGame, type: string, name: string, detail = '') 
 
   if (!index) {
     try {
-      index = parseCatalog(readFileSync(join(target(pack), 'catalog.json')));
+      index = parseCatalog(readSync(join(target(pack), 'catalog.json')));
       indexes.set(key, index);
     } catch {
       return;
     }
   }
 
+  const file = lookup(index, game, type, name, detail);
+
+  return file ? imageData(key, file) : undefined;
+}
+
+function lookup(index: Record<string, string>, game: ArtGame, type: string, name: string, detail: string) {
   const raw = String(name).trim();
   const numeric = /^#?(\d+)$/.exec(raw)?.[1];
   const canonical =
@@ -189,8 +264,28 @@ export function artwork(game: ArtGame, type: string, name: string, detail = '') 
       ? index[artKey(game, type, faceAliases[numeric ? '#' + numeric : raw], detail)]
       : undefined);
 
-  if (file) {
-    return imageData(key, file);
+  return file;
+}
+
+export async function readArtwork(game: ArtGame, type: string, name: string, detail = '') {
+  const key = library(game, type);
+
+  if (!name || !isLibrary(key)) return;
+  try {
+    const pack = await loadPack(key);
+
+    if (!pack.digest) return;
+    let index = indexes.get(key);
+
+    if (!index) {
+      index = parseCatalog(await readFile(join(target(pack), 'catalog.json')));
+      if (active.get(key) === pack) indexes.set(key, index);
+    }
+    const path = lookup(index, game, type, name, detail);
+
+    if (path && blobPattern.test(path)) return encodeImage(key, path, await readFile(join(target(pack), path)));
+  } catch {
+    /* 本地素材缺失时由调用方使用在线图片 */
   }
 }
 export function imageData(key: Pack, path: string) {
@@ -198,17 +293,18 @@ export function imageData(key: Pack, path: string) {
     return undefined;
   }
   try {
-    const data = readFileSync(join(target(currentPack(key)), path));
+    const data = readSync(join(target(currentPack(key)), path));
 
-    if (isLibrary(key) && 'files/' + sha(data) !== path) {
-      return;
-    }
-    const type = materialFormat(data, key === 'icons', key.startsWith('bh3Art'));
-
-    return type ? 'data:image/' + type + ';base64,' + data.toString('base64') : undefined;
+    return encodeImage(key, path, data);
   } catch {
     return undefined;
   }
+}
+function encodeImage(key: Pack, path: string, data: Buffer) {
+  if (isLibrary(key) && 'files/' + sha(data) !== path) return;
+  const type = materialFormat(data, key === 'icons', key.startsWith('bh3Art'));
+
+  return type ? 'data:image/' + type + ';base64,' + data.toString('base64') : undefined;
 }
 
 export function resolveIcon(name: string) {
@@ -248,10 +344,17 @@ async function download(pack: Manifest, url: string, dir: string, report?: Repor
     const paths = await filesAt(from, pack.key);
 
     for (const folder of new Set(paths.map(dirname))) {
-      await mkdir(join(output, folder), { recursive: true });
+      await mkdir(join(output, folder));
     }
+    let bytes = 0;
+
     for (const path of paths) {
-      await copyFile(join(from, path), join(output, path), fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL);
+      const source = join(from, path);
+      const info = await files.stat(source);
+
+      bytes += info.size;
+      if (!info.isFile() || bytes > 256 * 1024 * 1024) throw Error('超过容量限制');
+      await writeFile(join(output, path), await readFile(source));
     }
   } else {
     await clone(pack, url, dir, output, report);
@@ -259,7 +362,7 @@ async function download(pack: Manifest, url: string, dir: string, report?: Repor
   await verify(output, pack);
   await writeFile(join(output, 'complete'), pack.digest);
   const dest = target(pack);
-  const backup = join(root, '.previous-' + pack.key + '-' + dir.split('.install-').pop());
+  const backup = join(root(pack.key), '.previous-' + pack.key + '-' + dir.split('.install-').pop());
   let moved = false;
 
   try {
@@ -286,7 +389,7 @@ async function download(pack: Manifest, url: string, dir: string, report?: Repor
       }
       await unlink(join(backup, 'complete')).catch(() => undefined);
       for (const folder of ['files', 'icon/item', 'icon/skill', 'icon', 'face', '']) {
-        await rmdir(join(backup, folder)).catch(() => undefined);
+        await compatibility.removeEmpty(join(backup, folder)).catch(() => undefined);
       }
     } catch {
       globalThis.logger?.warn('[mhy] 已保留旧素材目录', backup);
@@ -297,10 +400,24 @@ function allowed(key: Pack, path: string) {
   return isLibrary(key) ? path === 'catalog.json' || blobPattern.test(path) : (key === 'icons' ? iconPattern : facePattern).test(path);
 }
 async function filesAt(dir: string, key: Pack) {
-  return (await readdir(dir, { recursive: true }))
-    .map(p => p.replaceAll('\\', '/'))
-    .filter(p => allowed(key, p))
-    .sort();
+  const paths: string[] = [];
+  const folders = isLibrary(key) ? ['', 'files'] : key === 'icons' ? ['icon/item', 'icon/skill'] : ['face'];
+
+  for (const folder of folders) {
+    const entries = await files.readdir(join(dir, folder)).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+
+      return [];
+    });
+
+    for (const entry of entries) {
+      const path = join(folder, entry);
+
+      if (allowed(key, path)) paths.push(path);
+    }
+  }
+
+  return paths.sort();
 }
 async function verify(dir: string, pack: Manifest) {
   const paths = await filesAt(dir, pack.key);
@@ -344,14 +461,14 @@ async function verify(dir: string, pack: Manifest) {
   }
 }
 export async function checkMaterials(key: Pack) {
-  const pack = currentPack(key);
+  const pack = await loadPack(key);
 
-  if (pack.version === 1 && fs.existsSync(pointer(key))) throw Error('安装清单异常');
-  if (!pack.digest || (pack.version === 1 && !installed(key))) {
+  if (pack.version === 1 && (await files.exists(pointer(key)))) throw Error('安装清单异常');
+  if (!pack.digest || (pack.version === 1 && !(await isComplete(pack)))) {
     return packs[key].label + '未安装';
   }
   await verify(target(pack), pack);
-  if (!complete(pack)) {
+  if (!(await isComplete(pack))) {
     throw Error('安装标记异常');
   }
 
@@ -360,7 +477,8 @@ export async function checkMaterials(key: Pack) {
 async function clone(pack: Manifest, url: string, dir: string, output: string, report?: ReportTransfer) {
   const git = await import('isomorphic-git');
   const { key } = pack;
-  const options = { fs, dir, cache: {} };
+  // isomorphic-git 的内部 .git 工作区需要原生 fs 适配；校验后的文件通过 FileStore 写入。
+  const options = { ...compatibility.gitWorkspace(dir), cache: {} };
 
   await git.clone({
     ...options,
@@ -383,7 +501,7 @@ async function clone(pack: Manifest, url: string, dir: string, output: string, r
     throw Error('数量不匹配');
   }
   for (const folder of new Set(paths.map(dirname))) {
-    await mkdir(join(output, folder), { recursive: true });
+    await mkdir(join(output, folder));
   }
   let bytes = 0;
 
@@ -394,12 +512,12 @@ async function clone(pack: Manifest, url: string, dir: string, output: string, r
     if (bytes > 256 * 1024 * 1024) {
       throw Error('素材格式或大小异常');
     }
-    await writeFile(join(output, path), blob, { flag: 'wx' });
+    await writeFile(join(output, path), blob);
   }
 }
 export function bundled(key: Pack): Manifest | undefined {
   try {
-    const info = JSON.parse(readFileSync(join(bundle(key), 'materials.json'), 'utf8'));
+    const info = JSON.parse(readSync(join(bundle(key), 'materials.json')).toString());
 
     if (valid(key, info)) {
       return info;
@@ -408,8 +526,8 @@ export function bundled(key: Pack): Manifest | undefined {
 }
 async function install(key: Pack, mirrors: unknown, update: boolean, repair: boolean, options: DownloadOptions) {
   const { label } = packs[key];
-  const previous = currentPack(key);
-  const exists = installed(key);
+  const previous = await loadPack(key);
+  const exists = await isComplete(previous);
 
   if (exists && !update && !repair) {
     return label + '已安装，跳过下载';
@@ -424,7 +542,7 @@ async function install(key: Pack, mirrors: unknown, update: boolean, repair: boo
       /* 只重装损坏的包 */
     }
   }
-  const local = bundled(key);
+  const local = await loadBundle(key);
   let remote = local && (!update || repair) && local.version >= previous.version ? local : await latest(key);
 
   if (!remote) {
@@ -462,14 +580,13 @@ async function install(key: Pack, mirrors: unknown, update: boolean, repair: boo
     }
   }
 
-  await mkdir(root, { recursive: true });
   let reason = '';
 
   for await (const url of downloadSources(sources(mirrors, key), local?.digest === pack.digest, options.automatic !== false)) {
-    const dir = await mkdtemp(join(root, '.install-'));
+    const dir = await compatibility.stage(root(key), '.install-');
 
     try {
-      if (repair || !complete(pack)) {
+      if (repair || !(await isComplete(pack))) {
         await download(pack, url, dir, options.report);
       } else {
         await verify(target(pack), pack);
@@ -492,7 +609,7 @@ async function install(key: Pack, mirrors: unknown, update: boolean, repair: boo
       }
       globalThis.logger?.warn('[mhy] 素材下载失败', key, url ? new URL(url).host : 'local', error);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await compatibility.removeStage(dir);
     }
   }
   throw new Error('所有下载源均失败', { cause: reason });
@@ -579,9 +696,9 @@ export function uninstallMaterials(key: Pack) {
   return task;
 }
 async function removeCurrent(key: Pack) {
-  const pack = currentPack(key);
+  const pack = await loadPack(key);
 
-  if (!pack.digest || (pack.version === 1 && !installed(key))) {
+  if (!pack.digest || (pack.version === 1 && !(await isComplete(pack)))) {
     return packs[key].label + '未安装';
   }
   // 只移除当前指针和通过校验的本插件文件，保留旧目录和未知文件。
@@ -601,17 +718,23 @@ async function removeCurrent(key: Pack) {
   return packs[key].label + '已卸载';
 }
 
-export function materialSelection(action?: string, arg = ''): Pack[] {
+export function materialSelection(action?: string, arg = '', status?: Awaited<ReturnType<typeof materialStatus>>): Pack[] {
   if (!action) {
     return [];
   }
-  const current = keys.filter(k => installed(k) || currentPack(k).version > 1 || fs.existsSync(pointer(k)));
+  const ready = (k: Pack) => (status ? status.get(k)!.ready : installed(k));
+  const current = () =>
+    keys.filter(k =>
+      status
+        ? status.get(k)!.ready || status.get(k)!.pointed || status.get(k)!.pack.version > 1
+        : installed(k) || currentPack(k).version > 1 || compatibility.existsSync(pointer(k))
+    );
 
   if (!arg) {
-    return ['更新', '修复', '检查'].includes(action) ? current : [];
+    return ['更新', '修复', '检查'].includes(action) ? current() : [];
   }
   if (arg === '全部') {
-    return action === '安装' ? keys.filter(isLibrary) : current;
+    return action === '安装' ? keys.filter(isLibrary) : current();
   }
   if (/^(崩坏3|崩坏三|崩三|崩3)高清$/.test(arg)) return keys.filter(k => k.startsWith('bh3Art'));
   arg = arg.replace(/^(崩坏三|崩三|崩3)/, '崩坏3').replace(/^崩坏[：:]?因缘精灵/, '因缘精灵');
@@ -639,9 +762,9 @@ export function materialSelection(action?: string, arg = ''): Pack[] {
 
     return keys.filter(k =>
       isLibrary(k)
-        ? (k.startsWith(game) && (!/Art\d*$|^gsCards$/.test(k) || (action !== '安装' && installed(k)))) ||
+        ? (k.startsWith(game) && (!/Art\d*$|^gsCards$/.test(k) || (action !== '安装' && ready(k)))) ||
           (k === 'common' && ['gs', 'sr', 'zzz'].includes(game) && action === '安装')
-        : action !== '安装' && installed(k) && (k === game || (game === 'sr' && k === 'icons'))
+        : action !== '安装' && ready(k) && (k === game || (game === 'sr' && k === 'icons'))
     );
   }
   const aliases: Record<string, Pack> = { 崩坏3圣痕: 'bh3Equip', 崩坏3武器: 'bh3Equip', 原神圣遗物: 'gsEquip', 星铁遗器: 'srEquip', 绝区零驱动盘: 'zzzEquip' };
@@ -663,6 +786,15 @@ export function reportMissing(feature: string, game: ArtGame, type: string, name
   if (!isLibrary(library(game, type)) || !installed(library(game, type))) {
     return;
   }
+  recordMissing(feature, game, type, name, id);
+}
+export async function recordArtworkMiss(feature: string, game: ArtGame, type: string, name?: string, id?: string | number) {
+  const key = library(game, type);
+  const pack = active.get(key);
+
+  if (isLibrary(key) && pack && (await isComplete(pack))) recordMissing(feature, game, type, name, id);
+}
+function recordMissing(feature: string, game: ArtGame, type: string, name?: string, id?: string | number) {
   const safe = String(name ?? '').trim();
   const code = /^\d{1,7}$/.test(String(id)) ? String(id) : '';
   const title = safe.length <= 48 && !/[:/\\\r\n@]|\d{8}/.test(safe) ? safe : '';
@@ -691,4 +823,19 @@ export function missingMaterials() {
       return installed(library(game as ArtGame, type)) && !(id && artwork(game as ArtGame, type, '#' + id)) && !artwork(game as ArtGame, type, name);
     })
     .map(k => k.split('|').filter(Boolean).join(' · '));
+}
+
+export async function readMissing(status: Awaited<ReturnType<typeof materialStatus>>) {
+  const rows: string[] = [];
+
+  for (const k of [...misses.keys()].reverse()) {
+    const [, game, type, name, id] = k.split('|');
+    const kind = game as ArtGame;
+
+    if (!status.get(library(kind, type))?.ready) continue;
+    if (id && (await readArtwork(kind, type, '#' + id))) continue;
+    if (!(await readArtwork(kind, type, name))) rows.push(k.split('|').filter(Boolean).join(' · '));
+  }
+
+  return rows;
 }

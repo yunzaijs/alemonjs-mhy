@@ -1,6 +1,6 @@
 import { extraSchemas, projectOutput } from './schemas';
 import type { BirthdayClaim } from './types';
-import { readFileSync } from 'node:fs';
+import commandHelp from 'virtual:mhy-help';
 
 import { ExposeError } from 'alemonjs';
 import { action, object } from './shared';
@@ -48,7 +48,7 @@ function dataAction<I>(
 const payHelp = '在米游社App进入原神客服页面，复制包含authkey的链接，私聊导入后查询充值统计。安卓教程: https://b23.tv/K5qfLad';
 
 export const extraActions = {
-  get_help: dataAction('get_help', '查询完整命令帮助', empty, () => readFileSync(new URL('../../README_COMMAND.md', import.meta.url), 'utf8')),
+  get_help: dataAction('get_help', '查询完整命令帮助', empty, () => commandHelp),
   get_cookie_help: dataAction(
     'get_cookie_help',
     '查询Cookie获取和绑定教程',

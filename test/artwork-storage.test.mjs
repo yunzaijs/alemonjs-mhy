@@ -122,3 +122,5 @@ test('不合格的磁盘条目按键移除，不占缓存空间也不会命中',
   await cache.put('next', Buffer.from('next'));
   assert.equal((await cache.get('good', undefined, b => b.length === 4)).toString(), 'good');
 });
+
+test.after(() => globalThis.__config?.dispose?.());

@@ -1,5 +1,5 @@
 import { extraArt } from '@src/model/materials/bh3Art';
-import { artwork as localArt } from '@src/model/materials/materials';
+import { readArtwork as localArt } from '@src/model/materials/materials';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { bh3RouteRules } from '@src/constants/mihoyo';
 import { archive } from '@src/model/mihoyo/bh3Archive';
@@ -45,7 +45,7 @@ export default async (e: EventsEnum) => {
 
   if (extra && ['角色图', '立绘', '背景图'].includes(command)) {
     const kind = command === '背景图' ? 'background' : 'portrait';
-    const picture = localArt('bh3', 'art' + (extra.id % 8), '#' + extra.id, kind);
+    const picture = await localArt('bh3', 'art' + (extra.id % 8), '#' + extra.id, kind);
 
     return sendCard(
       event,
@@ -96,17 +96,21 @@ export default async (e: EventsEnum) => {
     if (command === '立绘' || command === '背景图' || command === '角色图') {
       const url = command === '背景图' ? armor.background : armor.portrait;
 
-      const img = localArt('bh3', 'art' + (armor.id % 8), '#' + armor.id, command === '背景图' ? 'background' : 'portrait');
+      const img = await localArt('bh3', 'art' + (armor.id % 8), '#' + armor.id, command === '背景图' ? 'background' : 'portrait');
 
       if (img) return sendCard(event, Buffer.from(img.split(',')[1], 'base64'), [...actions, [['查看原图', url]]], name + ' · ' + command);
       if (officialArtwork(url)) return sendCard(event, artwork(url), [...actions, [['查看原图', url]]], name + ' · ' + command + ' ' + url);
     }
   }
 
-  const detail =
-    command === '图鉴详情'
-      ? ['face', 'weapon', 'stigma', 'doll', 'partner', 'monster', 'dorm', 'item', 'signet', 'elysian'].map(type => localArt('bh3', type, input)).find(Boolean)
-      : undefined;
+  let detail;
+
+  if (command === '图鉴详情') {
+    for (const type of ['face', 'weapon', 'stigma', 'doll', 'partner', 'monster', 'dorm', 'item', 'signet', 'elysian']) {
+      detail = await localArt('bh3', type, input);
+      if (detail) break;
+    }
+  }
 
   return sendResult(
     event,
@@ -114,6 +118,6 @@ export default async (e: EventsEnum) => {
     data.title,
     data.lines.join('\n'),
     actions,
-    armor && !command.startsWith('伤害') ? localArt('bh3', 'face', armor.name) || (await birthdayArt(armor.icon)) : detail
+    armor && !command.startsWith('伤害') ? (await localArt('bh3', 'face', armor.name)) || (await birthdayArt(armor.icon)) : detail
   );
 };

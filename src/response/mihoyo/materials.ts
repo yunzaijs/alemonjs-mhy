@@ -8,17 +8,15 @@ import { hasBh2, auditBh2 } from '@src/model/materials/bh2';
 import { updateBh2Catalog } from '@src/model/mihoyo/bh2Update';
 import type { Transfer } from '@src/model/materials/materialMirrors';
 import {
-  currentPack,
+  materialStatus,
   materialFailure,
   publishedPack,
-  installed,
   installMaterials,
   checkMaterials,
   uninstallMaterials,
   materialSelection,
-  bundled,
   project,
-  missingMaterials,
+  readMissing,
   keys,
   packs
 } from '@src/model/materials/materials';
@@ -117,7 +115,8 @@ export default async (e: EventsEnum) => {
   const originalOnly = legacyAll || (legacy && action === '安装' && ['原神', '星铁', '绝区零', 'zzz'].includes(arg));
   const includeCatalog =
     !legacyAll && (bh2 || ((!arg || arg === '全部') && ['检查', '更新', '修复', '缺失'].includes(action) && local) || (arg === '全部' && action === '安装'));
-  const choices = materialSelection(action, arg).filter(k => !originalOnly || project(k) === 'alemonjs-miao');
+  const status = await materialStatus();
+  const choices = materialSelection(action, arg, status).filter(k => !originalOnly || project(k) === 'alemonjs-miao');
   const reports: string[] = [];
 
   if (includeCatalog) {
@@ -139,19 +138,20 @@ export default async (e: EventsEnum) => {
     }
   }
   if (action === '缺失') {
-    const missing = missingMaterials();
+    const missing = await readMissing(status);
 
     reports.push('本次启动以来已安装包未命中 ' + missing.length + ' 项' + (missing.length > 12 ? '（仅列前 12 项）' : ''), ...missing.slice(0, 12));
   }
   if (action === '缺失' || bh2 || (!choices.length && reports.length)) return reply(reports.join('\n'), 'result', action, arg);
   if (!choices.length) {
     const fallback = [
-      '米游素材 · 已安装 ' + keys.filter(installed).length + ' 包',
+      '米游素材 · 已安装 ' + keys.filter(k => status.get(k)!.ready).length + ' 包',
       '崩坏2图鉴 · ' + (local ? '已安装' : '未安装'),
       ...keys.map(key => {
-        const p = installed(key) ? currentPack(key) : (bundled(key) ?? publishedPack(key));
+        const { ready, pack, local } = status.get(key)!;
+        const p = ready ? pack : (local ?? publishedPack(key));
 
-        return packs[key].label + ' · ' + (installed(key) ? '已安装' : '未安装') + (p ? ' v' + p.version + ' · ' + p.size + ' MiB' : '');
+        return packs[key].label + ' · ' + (ready ? '已安装' : '未安装') + (p ? ' v' + p.version + ' · ' + p.size + ' MiB' : '');
       }),
       '',
       '【按需安装】',
@@ -169,7 +169,7 @@ export default async (e: EventsEnum) => {
     ].join('\n');
 
     if (action) return reply(fallback, 'menu');
-    const image = materialMenu(local).then(data => renderComponentIsHtmlToBuffer(MaterialsCard, { data }));
+    const image = materialMenu(local, status).then(data => renderComponentIsHtmlToBuffer(MaterialsCard, { data }));
 
     return sendCard(event, image, menuButtons, fallback);
   }

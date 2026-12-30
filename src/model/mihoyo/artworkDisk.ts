@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, stat, readFile, writeFile, rename, unlink, utimes } from 'node:fs/promises';
-import { join } from 'node:path';
+import { files, compatibility, externalDirectory, legacyDirectory } from '../files';
+import { posix, isAbsolute } from 'node:path';
+const { join } = posix;
+const { readFile, writeFile, rename, unlink, stat } = files;
 
 export const day = 86400000;
 const ttl = 30 * day;
@@ -9,6 +11,7 @@ type Entry = { bytes: number; created: number; used: number };
 
 // 仅管理本插件写入的文件，采用写入时间判定过期，访问时间用于 LRU。
 export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
+  if (isAbsolute(dir)) dir = externalDirectory(dir)!;
   const entries = new Map<string, Entry>();
   let size = 0;
   let ready = false;
@@ -41,15 +44,17 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
   }
   async function init() {
     if (ready) return;
-    await mkdir(dir, { recursive: true });
+    await files.mkdir(dir);
     entries.clear();
     size = 0;
-    for (const f of await readdir(dir, { withFileTypes: true })) {
-      if (!f.isFile() || !/^([a-f0-9]{64}\.art|[a-f0-9-]{36}\.tmp)$/.test(f.name)) continue;
-      const file = join(dir, f.name);
-      const s = await stat(file);
+    for (const f of await files.readdir(dir)) {
+      if (!/^([a-f0-9]{64}\.art|[a-f0-9-]{36}\.tmp)$/.test(f)) continue;
+      const file = join(dir, f);
+      const s = await stat(file).catch(() => undefined);
 
-      if (f.name.endsWith('.tmp')) {
+      if (!s?.isFile()) continue;
+
+      if (f.endsWith('.tmp')) {
         if (Date.now() - s.mtimeMs > day) await unlink(file);
         continue;
       }
@@ -100,7 +105,7 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
           return;
         }
         item.used = accessTime();
-        await utimes(file, item.used / 1000, item.created / 1000);
+        await compatibility.touch(file, item.used / 1000, item.created / 1000);
 
         return data;
       }),
@@ -112,7 +117,7 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
         const tmp = join(dir, randomUUID() + '.tmp');
 
         try {
-          await writeFile(tmp, data, { flag: 'wx', mode: 0o600 });
+          await writeFile(tmp, data);
           await rename(tmp, file);
         } finally {
           await unlink(tmp).catch(() => undefined);
@@ -125,5 +130,9 @@ export function createArtworkDisk(dir: string, capacity = 100 * 1024 * 1024) {
   };
 }
 export const artworkDisk = createArtworkDisk(
-  process.env.MHY_ARTWORK_DIR ?? (process.env.NODE_TEST_CONTEXT ? '' : join(process.cwd(), 'data', 'alemonjs-mhy', 'artwork'))
+  process.env.MHY_ARTWORK_DIR !== undefined
+    ? (externalDirectory(process.env.MHY_ARTWORK_DIR) ?? '')
+    : process.env.NODE_TEST_CONTEXT
+      ? ''
+      : (legacyDirectory('data/alemonjs-mhy/artwork') ?? 'artwork')
 );

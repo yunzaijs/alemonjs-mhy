@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { payStore } from './pay-store.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -77,7 +78,7 @@ test('shared services run through Expose with isolated Redis and HTTP fixtures',
       const value = result.value.data;
       return Object.hasOwn(value, 'value') ? value.value : value;
     }
-    assert.ok((await call('get_help')).includes('#'));
+    assert.equal(await call('get_help'), await readFile(new URL('../README_COMMAND.md', import.meta.url), 'utf8'));
     for (const name of ['get_cookie_help', 'get_stoken_help', 'get_pay_help']) assert.ok((await call(name)).length);
     await call('bind_uid', { game: 'gs', uid: '100000001' });
     await call('bind_uid', { game: 'gs', uid: '100000002' });
