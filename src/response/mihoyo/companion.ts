@@ -1,6 +1,6 @@
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer as render } from 'jsxp';
+import { renderComponentIsHtmlToBuffer as render } from '@src/model/renderCard';
 import { gameCommand, rulesByGame } from '@src/constants/mihoyo';
 import { resolveGame } from '@src/model/mw';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

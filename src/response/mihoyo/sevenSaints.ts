@@ -1,6 +1,6 @@
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import { paginate } from '@src/img/views/shared.js';
 import SevenSaintsCard, { cardLimit, type SevenData, type PlayingCard, type Deck } from '@src/img/views/SevenSaintsCard.js';

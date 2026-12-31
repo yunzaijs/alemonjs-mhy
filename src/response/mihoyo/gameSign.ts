@@ -1,6 +1,6 @@
 import { createEvent, EventsEnum } from 'alemonjs';
 import { sendCard, type CardButton } from './cardReply';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import SignCard from '@src/img/views/SignCard.js';
 import { SIGN_GAMES, performGameSign, resolveSignGameKey } from '@src/model/mihoyo/sign';

@@ -1,4 +1,4 @@
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { prepareIcons } from '@src/model/mihoyo/artwork';
 import CaptainCard, { SuitList } from '@src/img/views/CaptainCard.js';
 import { sendGuide } from './helpReply';

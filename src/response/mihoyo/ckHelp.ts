@@ -5,7 +5,7 @@ import { sendHelp } from './helpReply';
  */
 import CkHelpCard from '@src/img/views/CkHelpCard';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 // ─── 入口 ────────────────────────────────────────────
 

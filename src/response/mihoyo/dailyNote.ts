@@ -13,7 +13,7 @@ import DailyNoteCard, { type DailyNoteData } from '@src/img/views/DailyNoteCard.
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 const GAME_NAMES: Record<MihoyoGame, string> = {
   gs: '原神',

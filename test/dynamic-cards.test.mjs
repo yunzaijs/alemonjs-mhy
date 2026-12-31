@@ -1,4 +1,4 @@
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import './close-renderer.mjs';
 import { uidEval } from './uid-store.mjs';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp, connectQQ } from './card-app.mjs';
 import React from 'react';
 import { RecordFrame, Portrait } from '../lib/img/views/RecordFrame.js';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '../lib/model/renderCard.js';
 import { createResult, ResultCode } from 'alemonjs';
 import QRCode from 'qrcode';
 import plugin from '../lib/index.js';
@@ -133,7 +133,7 @@ test('动态卡片经真实路由返回图片和可用的按钮', async t => {
 
   try {
     await app.mount(plugin, {}, 'alemonjs-mhy');
-    const renders = t.mock.method(Playwright.prototype, 'render');
+    const renders = t.mock.method(BrowserManager.prototype, 'render');
     const statusText = message => {
       assert.deepEqual(
         message.nodes.map(n => n.type),

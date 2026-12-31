@@ -4,7 +4,7 @@ import { sendCard } from './cardReply';
 import PayLogCard from '@src/img/views/PayLogCard';
 import { sendHelp } from './helpReply';
 import { ServiceGuide } from '@src/img/views/ServiceHelp';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { createEvent, EventsEnum, Format, useMessage } from 'alemonjs';
 import { exportPayLog, formatPayData, parsePayLink, readPayLog, updatePayLog } from '@src/model/mihoyo/payLog';
 import type { PayLogData } from '@src/model/mihoyo/payLog';

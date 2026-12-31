@@ -10,7 +10,7 @@ import { getUserUids, addUserUid, switchUserUid } from '@src/model/mihoyo/accoun
 import { bh2Roles, queryBh2, bh2Lines, bh2Showcase } from '@src/model/mihoyo/bh2';
 import { getBh2Catalog, searchBh2, bh2Detail, bh2Picture } from '@src/model/mihoyo/bh2Catalog';
 import AccountPicker from '@src/img/views/AccountPicker';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import Bh2Grid, { SchoolAccounts, type Bh2Tile } from '@src/img/views/Bh2Grid';
 import { bh2Cookie, configureBh2 } from '@src/model/mihoyo/bh2Login';
 import { bh2Status, updateBh2Catalog, checkBh2Plugin } from '@src/model/mihoyo/bh2Update';

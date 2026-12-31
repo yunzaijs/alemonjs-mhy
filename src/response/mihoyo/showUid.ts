@@ -3,7 +3,7 @@ import { resolveGame } from '@src/model/mw';
 import { rulesByGame } from '@src/constants/mihoyo';
 import { getUserUids, switchUserUid, getUserCookie } from '@src/model/mihoyo/account';
 import { accountPage, sendCard, gameHelp, gamePrefix, type CardButton } from './cardReply';
-import { renderComponentIsHtmlToBuffer as render } from 'jsxp';
+import { renderComponentIsHtmlToBuffer as render } from '@src/model/renderCard';
 import AccountPicker from '@src/img/views/AccountPicker';
 
 export default async (e: EventsEnum) => {

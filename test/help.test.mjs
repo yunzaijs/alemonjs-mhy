@@ -7,7 +7,7 @@ import { assertCardRoute, assertExternalRoute } from './card-routes.mjs';
 import { pages, documentedCommands, helpExamples, miaoReferences } from './help-examples.mjs';
 import { createTestEvents } from 'alemonjs/testing';
 import { createTestApp, connectQQ } from './card-app.mjs';
-import { Component, Playwright } from 'jsxp';
+import { Component, BrowserManager } from 'jsxp';
 import { createElement } from 'react';
 import plugin from '../lib/index.js';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -32,8 +32,8 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
   const app = createTestApp({ timeoutMs: 20000 });
   const events = createTestEvents();
   const hashes = new Set();
-  // Playwright 对同一页多次截图可能存在像素差异。核对完整 HTML 和每次实际发送的 PNG。
-  const render = t.mock.method(Playwright.prototype, 'render');
+  // BrowserManager 对同一页多次截图可能存在像素差异。核对完整 HTML 和每次实际发送的 WEBP。
+  const render = t.mock.method(BrowserManager.prototype, 'render');
   const renderedHash = async expectedHtmlHash => {
     const calls = render.mock.calls;
     render.mock.resetCalls();
@@ -41,7 +41,7 @@ test('插件入口在群聊和私聊中返回对应的帮助图', async t => {
     assert.equal(digest(calls[0].arguments[0]), expectedHtmlHash);
     const png = await calls[0].result;
     assert.ok(Buffer.isBuffer(png));
-    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    assert.equal(png.subarray(8, 12).toString(), 'WEBP');
     return digest(png);
   };
   try {

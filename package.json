@@ -38,7 +38,7 @@
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
     "isomorphic-git": "^1.37.4",
-    "jsxp": "^1.4.0",
+    "jsxp": "^1.5.1",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.5",

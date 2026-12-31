@@ -4,7 +4,7 @@ import { resolveGame } from '@src/model/mw';
 import type { MysNewsData } from '@src/img/views/MysNewsCard.js';
 import MysNewsCard from '@src/img/views/MysNewsCard.js';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { fetchNewsList, publicArticle, searchArticles, newsCover, newsDetail, newsLink, newsText } from '@src/model/mihoyo/mysNews';
 import type { RecordGame } from '@src/model/mihoyo/types';
 

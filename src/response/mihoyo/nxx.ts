@@ -1,7 +1,7 @@
 import { askAccount } from './confirmAccount';
 import { recordSection } from '@src/model/mihoyo/nxxMetrics';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { nxxCommand } from '@src/constants/mihoyo';
 import { getUserCookie, getUserUids, addUserUid, switchUserUid } from '@src/model/mihoyo/account';
 import { fetchSignRoles, SIGN_GAMES } from '@src/model/mihoyo/sign';

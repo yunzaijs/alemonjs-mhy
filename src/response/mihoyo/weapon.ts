@@ -7,7 +7,7 @@ import { queryFailure, sendCard, gameHelp, type CardButton, paging } from './car
 import WeaponCard, { weaponPage, type WeaponCardData } from '@src/img/views/WeaponCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async (e: EventsEnum) => {
   const event = createEvent({

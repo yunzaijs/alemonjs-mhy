@@ -2,7 +2,7 @@ import { replyText } from '@src/model/replyText';
 import { buttonLayout } from './buttonLayout';
 import MaterialsCard from '@src/img/views/MaterialsCard';
 import { materialMenu } from '@src/model/materials/menu';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { sendCard } from './cardReply';
 import { hasBh2, auditBh2 } from '@src/model/materials/bh2';
 import { updateBh2Catalog } from '@src/model/mihoyo/bh2Update';

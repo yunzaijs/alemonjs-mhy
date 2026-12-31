@@ -3,7 +3,7 @@ import ResourceReport from '@src/img/views/ResourceReport';
 import { sendGuide } from './helpReply';
 import { createEvent, EventsEnum } from 'alemonjs';
 import AccountPicker from '@src/img/views/AccountPicker';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { planetCommand } from '@src/constants/mihoyo';
 import { getUserUids, getUserCookie, addUserUid, switchUserUid } from '@src/model/mihoyo/account';
 import { prepareIcons } from '@src/model/mihoyo/artwork';

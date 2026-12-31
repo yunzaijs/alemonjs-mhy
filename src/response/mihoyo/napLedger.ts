@@ -1,5 +1,5 @@
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { napLedger } from '@src/model/mihoyo/resourceReport';
 import ResourceReport from '@src/img/views/ResourceReport';
 import { sendCard, type CardButton } from './cardReply';

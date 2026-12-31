@@ -1,4 +1,4 @@
-import { officialArtwork } from '@src/model/mihoyo/artwork.js';
+import { officialArtwork, validImage } from '@src/model/mihoyo/artwork.js';
 import React from 'react';
 import { GameScene } from './GameScene.js';
 import HTML from './HTML.js';
@@ -299,7 +299,10 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 // 游戏接口有时仅返回名称，或图片地址为空。此时保留本地徽章。
 function isPortrait(src: string) {
-  return /^data:image\/(png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(src) || officialArtwork(src);
+  // Shotium 不执行页面中的图片错误处理，损坏的内嵌头像不能覆盖底层徽章。
+  const data = /^data:(image\/(?:png|webp|jpeg));base64,([a-z0-9+/]+=*)$/i.exec(src);
+
+  return data ? validImage(data[1].toLowerCase(), Buffer.from(data[2], 'base64')) : officialArtwork(src);
 }
 export function Portrait({ src, fallback, size = 64 }: { src?: string; fallback: string | React.ReactElement; size?: number }) {
   const remote = src && isPortrait(src);

@@ -11,7 +11,7 @@ import SpiralAbyssCard, { highFloors, type SpiralAbyssData } from '@src/img/view
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 const ABYSS_NAMES: Record<MihoyoGame, string> = {
   gs: '深境螺旋',

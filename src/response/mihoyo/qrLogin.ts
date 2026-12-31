@@ -9,7 +9,7 @@ import { ExposeError } from 'alemonjs';
 import { accountRoleLines } from '@src/constants/gameDirectory';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { gameRows, sendCard, type CardEvent, type CardButton } from './cardReply';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = Math.ceil((QR_SESSION_SECONDS * 1000) / POLL_INTERVAL_MS);

@@ -2,7 +2,7 @@ import { resolveGame } from '@src/model/mw';
 import { sendGuide, sendHelp } from './helpReply';
 import MihoyoHelp from '@src/img/views/MihoyoHelp';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async (e: EventsEnum) => {
   const event = createEvent({

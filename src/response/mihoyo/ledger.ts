@@ -12,7 +12,7 @@ import { ledgerHistory, readMonth } from '@src/model/mihoyo/ledgerHistory';
 import { IncomeReport } from '@src/img/views/ServiceReports';
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 const GAME_NAMES: Record<MihoyoGame, string> = {
   gs: '原神',

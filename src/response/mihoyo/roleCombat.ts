@@ -8,7 +8,7 @@ import { queryFailure, sendCard, gameHelp, type CardButton } from './cardReply';
 import RoleCombatCard, { type RoleCombatData } from '@src/img/views/RoleCombatCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';
 import { createEvent, EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 // ─── 入口 ────────────────────────────────────────────
 

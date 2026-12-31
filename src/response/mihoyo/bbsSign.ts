@@ -1,4 +1,4 @@
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { CoinReport } from '@src/img/views/ServiceReports';
 import { createEvent, EventsEnum } from 'alemonjs';
 import { sendCard, type CardButton } from './cardReply';

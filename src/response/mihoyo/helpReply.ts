@@ -1,4 +1,4 @@
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { guides, type GuideGame } from '@src/constants/extraGuides';
 import ExtraHelp from '@src/img/views/ExtraHelp';
 import { gameRows, sendCard, type CardButton as HelpButton, type CardEvent } from './cardReply';

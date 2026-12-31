@@ -13,7 +13,7 @@ let used = 0;
 const missingPng = 'ae5d4d9be2e3ee89c0fc94a326aaefd8412c55d916bef6f7d28c88ebf771af7b';
 const imageMimeTypes = ['image/png', 'image/webp', 'image/jpeg'];
 
-function validImage(type: string, data: Buffer) {
+export function validImage(type: string, data: Buffer) {
   if (data.length < 24) return false;
   if (type === 'image/png') {
     if (
