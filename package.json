@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.29",
+  "version": "0.0.30",
   "description": "米哈游",
   "author": "ningmengchongshui",
   "type": "module",
@@ -72,5 +72,5 @@
     "react-dom": "^19.2.5",
     "yauzl": "^2.10.0"
   },
-  "gitHead": "5f42539641dbc4875e2ff45940f53cbf68e52c6d"
+  "gitHead": "c78e6b48f36f15d87061f642686e0940c67d663c"
 }
