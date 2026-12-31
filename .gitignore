@@ -28,3 +28,8 @@ CLAUDE.md
 
 /Miao-Yunzai
 /.lvy
+
+# Local development
+.DS_Store
+.cache/
+coverage/

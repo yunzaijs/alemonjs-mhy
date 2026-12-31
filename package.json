@@ -1,38 +1,67 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.28",
+  "version": "0.0.29",
   "description": "米哈游",
   "author": "ningmengchongshui",
   "type": "module",
   "main": "./lib/index.js",
+  "files": [
+    "lib",
+    "README_COMMAND.md",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./lib/index.js",
     "./package": "./package.json"
   },
   "scripts": {
-    "app": "node index.js",
     "dev": "npx lvy app.ts",
+    "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",
+    "test": "yarn materials:check && yarn build && node --test --test-concurrency=1 test/*.test.mjs",
+    "eslint": "npm run lint:fix",
+    "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
+    "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
+    "format": "prettier --write .",
+    "check-format": "npm run format:check",
+    "format:check": "prettier --check .",
+    "precommit": "lint-staged",
     "materials:check": "node --import tsx scripts/materials/check.mjs",
     "materials:branches": "node --import tsx scripts/materials/branches.mjs",
     "materials:collect": "node --import tsx scripts/materials/collect.mjs",
     "materials:build": "node --import tsx scripts/materials/build.mjs",
     "materials:verify": "node --import tsx scripts/materials/verify.mjs",
-    "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
-    "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "precommit": "lint-staged",
     "check": "tsc --noEmit && yarn lint && yarn test",
-    "test": "yarn materials:check && yarn build && node --test --test-concurrency=1 test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
     "test:cards": "yarn build && node --test --test-concurrency=1 test/dynamic-cards.test.mjs test/help.test.mjs",
     "test:help": "yarn build && node --test test/help.test.mjs",
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
+  "keywords": [
+    "alemonjs"
+  ],
+  "lint-staged": {
+    "*.{js,ts,tsx}": [
+      "prettier --write",
+      "eslint --fix --max-warnings=0 --no-warn-ignored"
+    ],
+    "*.{json,md,yml,yaml,css,scss,html}": [
+      "prettier --write"
+    ]
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "bugs": "https://github.com/xiuxianjs/alemonjs-mhy/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
+  },
   "dependencies": {
-    "@alemonjs/db": "^0.0.24",
+    "@alemonjs/db": "^0.0.28",
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
     "isomorphic-git": "^1.37.4",
@@ -43,26 +72,5 @@
     "react-dom": "^19.2.5",
     "yauzl": "^2.10.0"
   },
-  "lint-staged": {
-    "*.{js,ts,tsx}": [
-      "prettier --write",
-      "eslint --fix --max-warnings=0 --no-warn-ignored"
-    ],
-    "*.{json,md,yml,yaml,css,scss,html}": [
-      "prettier --write"
-    ]
-  },
-  "keywords": [
-    "alemonjs"
-  ],
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org",
-    "access": "public"
-  },
-  "bugs": "https://github.com/xiuxianjs/alemonjs-mhy/issues",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
-  },
-  "gitHead": "4759f676d535cbb149b62be605ced2e8b66a720d"
+  "gitHead": "5f42539641dbc4875e2ff45940f53cbf68e52c6d"
 }
