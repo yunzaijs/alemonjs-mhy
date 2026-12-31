@@ -5,48 +5,44 @@
   "author": "ningmengchongshui",
   "type": "module",
   "main": "./lib/index.js",
+  "files": [
+    "lib",
+    "README_COMMAND.md",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./lib/index.js",
     "./package": "./package.json"
   },
   "scripts": {
-    "app": "node index.js",
     "dev": "npx lvy app.ts",
+    "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",
     "build": "lvy build",
+    "test": "yarn materials:check && yarn build && node --test --test-concurrency=1 test/*.test.mjs",
+    "eslint": "npm run lint:fix",
+    "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
+    "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
+    "format": "prettier --write .",
+    "check-format": "npm run format:check",
+    "format:check": "prettier --check .",
+    "prepare": "husky",
+    "precommit": "lint-staged",
     "materials:check": "node --import tsx scripts/materials/check.mjs",
     "materials:branches": "node --import tsx scripts/materials/branches.mjs",
     "materials:collect": "node --import tsx scripts/materials/collect.mjs",
     "materials:build": "node --import tsx scripts/materials/build.mjs",
     "materials:verify": "node --import tsx scripts/materials/verify.mjs",
-    "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
-    "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "prepare": "husky",
-    "precommit": "lint-staged",
     "check": "tsc --noEmit && yarn lint && yarn test",
-    "test": "yarn materials:check && yarn build && node --test --test-concurrency=1 test/*.test.mjs",
     "test:paired": "yarn build && node --test test/paired.integration.mjs",
     "test:redis": "yarn build && node --test test/redis-uid.integration.mjs",
     "test:cards": "yarn build && node --test --test-concurrency=1 test/dynamic-cards.test.mjs test/help.test.mjs",
     "test:help": "yarn build && node --test test/help.test.mjs",
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
-  "dependencies": {
-    "@alemonjs/db": "^0.0.24",
-    "classnames": "^2.5.1",
-    "entities": "^4.2.0",
-    "isomorphic-git": "^1.37.4",
-    "jsxp": "^1.5.1",
-    "md5": "^2.3.0",
-    "qrcode": "^1.5.4",
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5",
-    "yauzl": "^2.10.0"
-  },
   "devDependencies": {
-    "@alemonjs/qq-bot": "^2.1.63",
+    "@alemonjs/qq-bot": "^2.1.64",
     "@eslint/js": "^9.14.0",
     "@types/koa-bodyparser": "^4.3.13",
     "@types/koa-router": "^7.4.10",
@@ -54,8 +50,7 @@
     "@types/uuid": "^10.0.0",
     "@types/ws": "8.18.1",
     "@types/yauzl": "^2.9.1",
-    "tsx": "^4.23.12",
-    "alemonjs": "^2.1.148",
+    "alemonjs": "^2.1.150",
     "cssnano": "^7.0.6",
     "eslint": "^9.14.0",
     "eslint-config-prettier": "^9.1.0",
@@ -72,9 +67,13 @@
     "prettier": "^3.5.3",
     "sass": "^1.83.0",
     "tailwindcss": "^3",
+    "tsx": "^4.23.12",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.19.1"
   },
+  "keywords": [
+    "alemonjs"
+  ],
   "lint-staged": {
     "*.{js,ts,tsx}": [
       "prettier --write",
@@ -84,10 +83,6 @@
       "prettier --write"
     ]
   },
-  "packageManager": "yarn@1.22.22",
-  "keywords": [
-    "alemonjs"
-  ],
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
@@ -96,5 +91,18 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
+  },
+  "packageManager": "yarn@1.22.22",
+  "dependencies": {
+    "@alemonjs/db": "^0.0.28",
+    "classnames": "^2.5.1",
+    "entities": "^4.2.0",
+    "isomorphic-git": "^1.37.4",
+    "jsxp": "^1.5.1",
+    "md5": "^2.3.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "yauzl": "^2.10.0"
   }
 }
