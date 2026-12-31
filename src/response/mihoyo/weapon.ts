@@ -2,7 +2,7 @@ import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { queryFailure, sendCard, gameHelp, type CardButton, paging } from './cardReply';
 /**
  * 武器查询
- * 命令: #武器 / #五星武器 / #四星武器
+ * 命令: /武器 / /五星武器 / /四星武器
  */
 import WeaponCard, { weaponPage, type WeaponCardData } from '@src/img/views/WeaponCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

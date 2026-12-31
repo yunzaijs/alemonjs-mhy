@@ -2,7 +2,7 @@ import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from '.
 import { resolveGame } from '@src/model/mw';
 /**
  * 探索 / 宝箱 / 成就 查询
- * 命令: #探索 / #宝箱 / #成就 / #尘歌壶
+ * 命令: /探索 / /宝箱 / /成就 / /尘歌壶
  */
 import RoleExploreCard, { type RoleExploreData } from '@src/img/views/RoleExploreCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

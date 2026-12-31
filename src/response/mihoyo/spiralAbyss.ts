@@ -5,7 +5,7 @@ import { paginate } from '@src/img/views/shared.js';
 import { paging, queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from './cardReply';
 /**
  * 深渊 / 忘却之庭 / 虚构叙事查询
- * 命令: #深渊 / #上期深渊 / #星铁深渊 / #忘却之庭
+ * 命令: /深渊 / /上期深渊 / /星铁深渊 / /忘却之庭
  */
 import SpiralAbyssCard, { highFloors, type SpiralAbyssData } from '@src/img/views/SpiralAbyssCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

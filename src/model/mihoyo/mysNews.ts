@@ -1,7 +1,7 @@
 import { readArtwork } from '../materials/materials.js';
 /**
  * 米游社公告 / 资讯
- * 命令: #公告 / #资讯 / #活动 / #原神公告 / #星铁资讯
+ * 命令: /公告 / /资讯 / /活动 / /原神公告 / /星铁资讯
  */
 import { officialArtwork, prepareIcons } from './artwork';
 import { decodeHTMLStrict } from 'entities';

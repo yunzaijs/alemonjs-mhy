@@ -14,8 +14,8 @@ export default async (e: EventsEnum) => {
   const name = before + after;
   const buttons: CardButton[][] = [
     [
-      ['人律', '#人律乐土攻略'],
-      ['爱莉希雅', '#爱莉希雅乐土攻略'],
+      ['人律', '/人律乐土攻略'],
+      ['爱莉希雅', '/爱莉希雅乐土攻略'],
       ['崩三帮助', '/崩三帮助']
     ]
   ];
@@ -30,7 +30,7 @@ export default async (e: EventsEnum) => {
         event,
         false,
         buttons,
-        'alemonjs-mhy v' + pkg.version + ' · 乐土攻略随主插件发布。支持指定打法、离线目录与手动刷新。发送 #乐土攻略版本 查看数据更新。'
+        'alemonjs-mhy v' + pkg.version + ' · 乐土攻略随主插件发布。支持指定打法、离线目录与手动刷新。发送 /乐土攻略版本 查看数据更新。'
       );
     }
     if (force || /版本|日志/.test(text)) {
@@ -47,7 +47,7 @@ export default async (e: EventsEnum) => {
       );
     }
 
-    return sendCard(event, false, buttons, '发送 #人律乐土攻略，末尾加序号翻页。指定打法可发 #人律乐土星环流攻略。发送 #乐土攻略版本 查看最近更新。');
+    return sendCard(event, false, buttons, '发送 /人律乐土攻略，末尾加序号翻页。指定打法可发 /人律乐土星环流攻略。发送 /乐土攻略版本 查看最近更新。');
   }
   const guides = await findGuides(name).catch(() => null);
 

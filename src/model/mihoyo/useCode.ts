@@ -1,6 +1,6 @@
 /**
  * 兑换码使用
- * 命令: #兑换码使用XXXX / #原神兑换码使用XXXX / #cdk-uXXXX
+ * 命令: /兑换码使用XXXX / /原神兑换码使用XXXX / /cdk-uXXXX
  */
 import { getUserCookie, getUserMainUid } from '@src/model/mihoyo/account';
 import { resolveMihoyoRegion } from '@src/model/mihoyo/region';

@@ -1,6 +1,6 @@
 /**
  * 兑换码查询
- * 命令: #兑换码 / #原神兑换码 / #星铁兑换码 / #绝区零兑换码
+ * 命令: /兑换码 / /原神兑换码 / /星铁兑换码 / /绝区零兑换码
  */
 import type { MihoyoGame } from '@src/model/mihoyo/types';
 

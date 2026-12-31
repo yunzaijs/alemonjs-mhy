@@ -38,12 +38,7 @@ export default async (e: EventsEnum) => {
   const result = await performBbsSign(event.UserId, section, task);
 
   if (!result.success)
-    return sendCard(
-      event,
-      false,
-      /登录|绑定|cookie|stoken/i.test(result.message) ? [[['登录教程', '/米游社ck帮助']], ...actions] : actions,
-      result.message.replace('#扫码登录', '/米游社扫码登录')
-    );
+    return sendCard(event, false, /登录|绑定|cookie|stoken/i.test(result.message) ? [[['登录教程', '/米游社ck帮助']], ...actions] : actions, result.message);
 
   if (section || result.message.split('\n').filter(Boolean).length <= 2) return sendCard(event, false, actions, result.message);
 

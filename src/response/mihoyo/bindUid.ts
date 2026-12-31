@@ -3,7 +3,7 @@ import { rulesByGame } from '@src/constants/mihoyo';
 import { resolveGame } from '@src/model/mw';
 /**
  * 绑定UID 响应处理
- * 命令: #绑定uid123456789 / #原神绑定uid / #星铁绑定uid / #绝区零绑定uid
+ * 命令: /绑定uid123456789 / /原神绑定uid / /星铁绑定uid / /绝区零绑定uid
  */
 import { addUserUid, getUserUids, validGameUid } from '@src/model/mihoyo/account';
 import { accountGameName } from '@src/constants/gameDirectory';

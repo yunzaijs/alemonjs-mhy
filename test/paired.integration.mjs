@@ -195,7 +195,7 @@ test('个人查询与社区指令分别只有一个处理器', () => {
   assert.deepEqual(matched('https://webstatic.mihoyo.com/hk4e/event/e20190909gacha/index.html?authkey=test'), [1]);
   for (const [owner, commands] of owners.entries())
     for (const command of commands)
-      for (const prefix of '/#＃!！') {
+      for (const prefix of '/') {
         const text = prefix + command;
         assert.deepEqual(matched(text), [owner], text);
       }

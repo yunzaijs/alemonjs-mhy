@@ -40,14 +40,14 @@ export default async (e: EventsEnum) => {
 
   const text = e.MessageText ?? '';
   const published = /日历$/.test(text) && !text.includes('搜索文章');
-  const game = published && /^[!！/#＃](?:崩坏3|崩坏三|崩三|崩3|bh3)/i.test(text) ? 'bh3' : resolveGame(text);
-  const extra = /^[!！/#＃](?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)
+  const game = published && /^[/](?:崩坏3|崩坏三|崩三|崩3|bh3)/i.test(text) ? 'bh3' : resolveGame(text);
+  const extra = /^[/](?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)
     ? { name: '崩坏学园2', gid: 3, prefix: '/崩坏2' }
-    : /^[!！/#＃]未定/.test(text)
+    : /^[/]未定/.test(text)
       ? { name: '未定事件簿', gid: 4, prefix: '/未定' }
-      : /^[!！/#＃]星布/.test(text)
+      : /^[/]星布/.test(text)
         ? { name: '星布谷地', gid: 10, prefix: '/星布' }
-        : /^[!！/#＃](?:崩坏[：:]?)?因缘精灵/.test(text)
+        : /^[/](?:崩坏[：:]?)?因缘精灵/.test(text)
           ? { name: '崩坏：因缘精灵', gid: 9, prefix: '/因缘精灵' }
           : undefined;
   const gameName = extra?.name ?? GAME_NAMES[game];

@@ -2,7 +2,7 @@ import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { queryFailure, sendCard, gameHelp, type CardButton, paging } from './cardReply';
 /**
  * 邦布查询（绝区零）
- * 命令: #邦布
+ * 命令: /邦布
  */
 import BuddyCard, { buddyPage, type BuddyCardData } from '@src/img/views/BuddyCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

@@ -3,7 +3,7 @@ import { accountReply } from './accountReply';
 import { accountRouteRules, bh3RouteRules } from '@src/constants/mihoyo';
 /**
  * 绑定Cookie 响应处理
- * 命令: #绑定cookie / 私聊直接发送cookie
+ * 命令: /绑定cookie / 私聊直接发送cookie
  */
 import { bindUserCookie } from '@src/model/mihoyo/account';
 import { isCookieLike } from '@src/model/mihoyo/cookie';

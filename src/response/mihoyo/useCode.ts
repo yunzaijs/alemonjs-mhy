@@ -5,7 +5,7 @@ import { resolveGame } from '@src/model/mw';
 import { redeemCode } from '@src/model/mihoyo/useCode';
 /**
  * 兑换码使用
- * 命令: #兑换码使用XXXX / #原神兑换码使用XXXX / #cdk-uXXXX
+ * 命令: /兑换码使用XXXX / /原神兑换码使用XXXX / /cdk-uXXXX
  */
 import { getUserCookie, getUserMainUid } from '@src/model/mihoyo/account';
 import type { MihoyoGame } from '@src/model/mihoyo/types';

@@ -12,12 +12,12 @@ import { uidEval } from './uid-store.mjs';
 
 test('崩三别名、空记录、零体力与装甲翻页', () => {
   for (const name of ['崩坏3', '崩坏三', '崩3', '崩三', 'BH3', 'bbb']) {
-    assert.equal(resolveGame('#' + name + '角色'), 'bh3');
-    assert.equal(resolveSignGameKey('#' + name + '签到'), 'bh3');
+    assert.equal(resolveGame('/' + name + '角色'), 'bh3');
+    assert.equal(resolveSignGameKey('/' + name + '签到'), 'bh3');
   }
   assert.equal(resolveGame('/崩坏：星穹铁道面板'), 'sr');
   assert.equal(resolveGame('崩三当前'), 'bh3');
-  assert.equal(bh3RouteRules.record.exec('崩坏3角色 12345678 人律')[3], '人律');
+  assert.equal(bh3RouteRules.record.exec('/崩坏3角色 12345678 人律')[3], '人律');
   assert.match(bh3Page('dailyNote', { current_stamina: 0, max_stamina: 168 }, 1).lines[0], /0 \/ 168/);
   const characters = Array.from({ length: 9 }, (_, i) => ({ character: { avatar: { name: '装甲' + i }, weapon: { name: '武器' } } }));
   assert.match(bh3Page('character', { characters }, 2).lines[0], /装甲8.*武器/);
@@ -124,13 +124,13 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
     };
     assert.equal((await dispatch('/崩三帮助'))[0].type, 'Image');
     assert.equal((await dispatch('/崩三面板'))[0].type, 'Text');
-    assert.equal((await dispatch('#人律乐土攻略2'))[0].type, 'Image');
+    assert.equal((await dispatch('/人律乐土攻略2'))[0].type, 'Image');
     assert.equal(paths.at(-1), 'two.jpg');
-    assert.equal((await dispatch('#人律乐土星环流攻略'))[0].type, 'Image');
+    assert.equal((await dispatch('/人律乐土星环流攻略'))[0].type, 'Image');
     assert.equal(paths.at(-1), 'one.jpg');
-    assert.equal((await dispatch('#乐土攻略版本'))[0].type, 'Image');
+    assert.equal((await dispatch('/乐土攻略版本'))[0].type, 'Image');
     assert.equal((await dispatch('/崩三帮助文本'))[0].type, 'Text');
-    assert.equal((await dispatch('#更新乐土攻略'))[0].type, 'Text');
+    assert.equal((await dispatch('/更新乐土攻略'))[0].type, 'Text');
     for (const text of ['/崩三伤害 人律', '/崩三图鉴卡 人律', '/崩三立绘 人律', '/崩三背景图 人律', '/崩三图鉴 炎律', '/崩三角色图鉴 炎律']) {
       assert.equal((await dispatch(text))[0].type, 'Image', text);
     }
@@ -147,7 +147,7 @@ test('崩三国服绑定、独立 UID、真实路由渲染与公开攻略', asyn
     assert.equal(paths.length, previousCount);
     for (const [command, api] of [
       ['/崩三角色', 'index'],
-      ['#崩坏三体力', 'note'],
+      ['/崩坏三体力', 'note'],
       ['/bbb女武神', 'characters'],
       ['/崩3深渊', 'latestOldAbyssReport'],
       ['/崩三记忆战场', 'battleFieldReport'],

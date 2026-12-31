@@ -3,7 +3,7 @@ import { sendCard, gamePrefix, gameHelp, type CardButton } from './cardReply';
 import { resolveGame } from '@src/model/mw';
 /**
  * 删除UID
- * 命令: #删除uid / #解绑uid / #原神删除uid / #星铁删除uid / #绝区零删除uid
+ * 命令: /删除uid / /解绑uid / /原神删除uid / /星铁删除uid / /绝区零删除uid
  */
 import { getUserUids } from '@src/model/mihoyo/account';
 import { accountGameName } from '@src/constants/gameDirectory';

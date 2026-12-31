@@ -8,14 +8,14 @@ test('全部签到含绝区零和星布谷地，单独签到唯一命中且区�
     ['/绝区零签到', 'zzz'],
     ['/星布谷地签到', 'hyg'],
     ['/星布签到', 'hyg'],
-    ['#hyg签到', 'hyg'],
+    ['/hyg签到', 'hyg'],
     ['/崩坏学园2签到', 'bh2'],
     ['/崩坏2签到', 'bh2'],
-    ['#崩二签到', 'bh2'],
+    ['/崩二签到', 'bh2'],
     ['/bh2签到', 'bh2'],
     ['/未定事件簿签到', 'nxx'],
     ['/未定签到', 'nxx'],
-    ['#nxx签到', 'nxx']
+    ['/nxx签到', 'nxx']
   ]) {
     assert.equal(resolveSignGameKey(cmd), key);
     assert.equal(router.current[0].children.filter(r => r.regular.test(cmd)).length, 1, cmd);

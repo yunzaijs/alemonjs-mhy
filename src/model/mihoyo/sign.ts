@@ -421,10 +421,10 @@ export const performGameSign = async (userId: string, gameKey?: string): Promise
 // ─── 游戏名称到签到 key 的映射 ──────────────────────
 
 export const resolveSignGameKey = (text: string): 'gs' | 'sr' | 'zzz' | 'bh3' | 'hyg' | 'bh2' | 'nxx' | undefined => {
-  if (/^[!！/#＃]?(?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)) return 'bh2';
-  if (/^[!！/#＃]?(?:未定|nxx)/i.test(text)) return 'nxx';
-  if (/^[!！/#＃]?(?:星布(?:谷地)?|hyg)/i.test(text)) return 'hyg';
-  if (/^[!！/#＃]?(?:绝区零|zzz)/i.test(text)) return 'zzz';
+  if (/^[/]?(?:崩坏(?:学园)?[2二]|崩[2二]|bh2)/i.test(text)) return 'bh2';
+  if (/^[/]?(?:未定|nxx)/i.test(text)) return 'nxx';
+  if (/^[/]?(?:星布(?:谷地)?|hyg)/i.test(text)) return 'hyg';
+  if (/^[/]?(?:绝区零|zzz)/i.test(text)) return 'zzz';
   if (text.includes('原神')) {
     return 'gs';
   }
@@ -433,7 +433,7 @@ export const resolveSignGameKey = (text: string): 'gs' | 'sr' | 'zzz' | 'bh3' | 
     return 'sr';
   }
 
-  if (/^[!！/#＃](?:bh3|bbb)/i.test(text) || text.includes('崩坏三') || text.includes('崩坏3') || text.includes('崩三') || text.includes('崩3')) {
+  if (/^[/](?:bh3|bbb)/i.test(text) || text.includes('崩坏三') || text.includes('崩坏3') || text.includes('崩三') || text.includes('崩3')) {
     return 'bh3';
   }
 
@@ -491,7 +491,7 @@ async function readMissions(userId: string) {
   const stokenData = await getUserStoken(userId);
 
   if (!stokenData) {
-    return { success: false as const, message: '尚未绑定stoken，请先通过 #扫码登录 或发送stoken进行绑定' };
+    return { success: false as const, message: '尚未绑定stoken，请先通过 /米游社扫码登录 或发送stoken进行绑定' };
   }
 
   const stCookie = buildStokenCookie(stokenData);

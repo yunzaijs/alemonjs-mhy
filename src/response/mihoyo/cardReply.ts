@@ -142,8 +142,7 @@ export function queryFailure(event: CardEvent, game: RecordGame, command: string
 
   if (login) row.push(event.name.includes('private') ? ['扫码登录', '/米游社扫码登录'] : ['登录教程', '/米游社ck帮助']);
   if (account) row.push(['我的UID', gamePrefix[game] + 'uid']);
-  if (!login && !account && command.length <= 60 && /^[!！/#＃]?[\u4e00-\u9fff\w\s]+$/u.test(command))
-    row.push(['重试', '/' + command.replace(/^[!！/#＃]/, '')]);
+  if (!login && !account && command.length <= 60 && /^[/]?[\u4e00-\u9fff\w\s]+$/u.test(command)) row.push(['重试', '/' + command.replace(/^[/]/, '')]);
   row.push(gameHelp(game));
 
   return sendCard(event, false, [row], message.replace(/^\[([^\]]+)\]\s*/, '$1\n'));

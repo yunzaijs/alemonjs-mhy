@@ -14,7 +14,7 @@ import { uidEval } from './uid-store.mjs';
 const role = { game_biz: 'bh2_cn', game_uid: '123456', nickname: '测试', region: 'prod_gf_cn', level: 80 };
 const stats = { active_day_number: 300, post_rate: 0.235, handbook_count: 0, achievement: { gold: 1, silver: 0 }, play_time: 90000 };
 test('崩坏2别名、角色图鉴和跨游戏边界', () => {
-  for (const prefix of ['/崩坏学园2', '#崩坏2', '＃崩二', '！BH2', 'bh2', '¥', '￥', '#bb', '#b2']) {
+  for (const prefix of ['/崩坏学园2', '/崩坏2', '/崩二', '/BH2', '/bh2', '/bb', '/b2']) {
     assert.equal(bh2Command.exec(prefix + '角色图鉴 琪亚娜')[1], '角色图鉴');
     assert.equal(bh2Command.exec(prefix + '账号 123456')[2], '123456');
   }
@@ -66,13 +66,13 @@ test('仅崩坏2的账号可登录，按当前 Cookie 核验 UID 和区服，群
     for (const [mode, text] of [
       ['privateMessage', '/崩坏2帮助'],
       ['privateMessage', '/崩坏2版本'],
-      ['groupMessage', '#BH2账户'],
-      ['groupMessage', '#BH2图鉴更新'],
+      ['groupMessage', '/BH2账户'],
+      ['groupMessage', '/BH2图鉴更新'],
       ['privateMessage', '/崩坏2强制更新'],
       ['privateMessage', '/崩坏2cookie 123456 invalid'],
       ['groupMessage', '/崩坏2菜单'],
-      ['groupMessage', '#BH2展柜'],
-      ['groupMessage', '¥登录天数'],
+      ['groupMessage', '/BH2展柜'],
+      ['groupMessage', '/崩坏2登录天数'],
       ['privateMessage', '/崩坏2绑定 234567'],
       ['privateMessage', '/崩坏2切换 234567'],
       ['privateMessage', '/崩坏2解绑 2']
@@ -142,7 +142,7 @@ test('兼容菜单、账户、登陆、图鉴更新等别名，不受角色前�
     'cookie',
     '删除cookie'
   ]) {
-    assert.equal(bh2Command.exec('# BH2 ' + cmd)?.[1], cmd);
+    assert.equal(bh2Command.exec('/ BH2 ' + cmd)?.[1], cmd);
   }
 });
 
@@ -213,7 +213,7 @@ test('主人专用 Cookie 仅限主人私聊，核验 UID 后保存，删除不�
   const events = createTestEvents();
   const send = async (mode, master, body) => {
     await app.clock.advance(1100);
-    const event = events[mode]({ text: body.startsWith('/') ? body : '#BH2' + body });
+    const event = events[mode]({ text: body.startsWith('/') ? body : '/BH2' + body });
     event.IsMaster = master;
     const reply = await app.dispatch(event);
     assert.deepEqual(reply.errors, []);

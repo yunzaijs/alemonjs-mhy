@@ -3,7 +3,7 @@ import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from '.
 import { resolveGame } from '@src/model/mw';
 /**
  * 账号角色概览
- * 命令: #角色 / #原神角色 / #星铁角色 / #绝区零角色
+ * 命令: /角色 / /原神角色 / /星铁角色 / /绝区零角色
  */
 import PlayerIndexCard, { featured, type PlayerIndexCardProps } from '@src/img/views/PlayerIndexCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

@@ -7,7 +7,7 @@ import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from '.
 import { resolveGame } from '@src/model/mw';
 /**
  * 体力查询
- * 命令: #体力 / #原神体力 / #星铁体力 / #绝区零体力 / #树脂 / #查询体力
+ * 命令: /体力 / /原神体力 / /星铁体力 / /绝区零体力 / /树脂 / /查询体力
  */
 import DailyNoteCard, { type DailyNoteData } from '@src/img/views/DailyNoteCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

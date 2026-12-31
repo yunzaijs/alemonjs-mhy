@@ -1,11 +1,12 @@
+import router from '../lib/response/router.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordSection } from '../lib/model/mihoyo/nxxMetrics.js';
 import { lawyerRecord } from '../lib/model/mihoyo/nxx.js';
 import { assertCardRoute } from './card-routes.mjs';
 
-test('未定面板、体力和思绪支持完整游戏名和五种前缀', () => {
-  for (const prefix of '/#＃!！')
+test('未定面板、体力和思绪支持完整游戏名和斜杠前缀', () => {
+  for (const prefix of '/')
     for (const game of ['未定', '未定事件簿'])
       for (const op of ['面板', '体力', '思绪', '战绩']) {
         assertCardRoute(prefix + game + op, '律师档案');
@@ -37,4 +38,10 @@ test('仅展示当前区服律师的公开指标，保留零值，不把消耗�
   assert.match(recordSection('思绪', await read()).notice, /未公开/);
   list.pop();
   assert.deepEqual((await read()).items, []);
+});
+
+test('只接受半角斜杠开头的崩坏3角色指令', () => {
+  const matches = text => router.current[0].children.some(route => route.regular?.test(text));
+  assert.ok(matches('/崩坏3角色'));
+  for (const prefix of ['#', '＃', '!', '！', '／', '+', '*', '¥', '￥', '']) assert.equal(matches(prefix + '崩坏3角色'), false, prefix);
 });

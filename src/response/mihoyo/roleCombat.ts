@@ -3,7 +3,7 @@ import { prepareIcons } from '@src/model/mihoyo/artwork';
 import { queryFailure, sendCard, gameHelp, type CardButton } from './cardReply';
 /**
  * 幻想真境剧诗
- * 命令: #剧诗 / #幻想真境剧诗
+ * 命令: /剧诗 / /幻想真境剧诗
  */
 import RoleCombatCard, { type RoleCombatData } from '@src/img/views/RoleCombatCard.js';
 import { queryMihoyoApi } from '@src/model/mihoyo/query';

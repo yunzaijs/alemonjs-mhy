@@ -5,7 +5,7 @@ import { queryFailure, sendCard, gameHelp, type CardButton, gamePrefix } from '.
 import { resolveLedgerMonth } from '@src/model/mihoyo/ledger';
 /**
  * 札记 / 原石统计 / 星琼统计
- * 命令: #札记 / #原石 / #星琼 / #原石6月
+ * 命令: /札记 / /原石 / /星琼 / /原石6月
  */
 import LedgerCard, { type LedgerData } from '@src/img/views/LedgerCard.js';
 import { ledgerHistory, readMonth } from '@src/model/mihoyo/ledgerHistory';
