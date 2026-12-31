@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.27",
+  "version": "0.0.28",
   "description": "米哈游",
   "author": "ningmengchongshui",
   "type": "module",
@@ -32,11 +32,11 @@
     "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
   "dependencies": {
-    "@alemonjs/db": "^0.0.21",
+    "@alemonjs/db": "^0.0.24",
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
     "isomorphic-git": "^1.37.4",
-    "jsxp": "^1.4.0",
+    "jsxp": "^1.5.1",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.5",
@@ -64,5 +64,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-mhy.git"
   },
-  "gitHead": "d97c8467b6b7201aebaa61c80942cd7ba044ce49"
+  "gitHead": "4759f676d535cbb149b62be605ced2e8b66a720d"
 }
