@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-mhy",
-  "version": "0.0.30",
+  "version": "0.0.31",
   "description": "米哈游",
   "author": "ningmengchongshui",
   "type": "module",
@@ -16,6 +16,7 @@
     "./package": "./package.json"
   },
   "scripts": {
+    "release": "npx --yes --package=alemonjs@2.1.154 alemonc publish --no-tag",
     "dev": "npx lvy app.ts",
     "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",
@@ -65,12 +66,12 @@
     "classnames": "^2.5.1",
     "entities": "^4.2.0",
     "isomorphic-git": "^1.37.4",
-    "jsxp": "^1.5.1",
+    "jsxp": "^1.6.0",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "yauzl": "^2.10.0"
   },
-  "gitHead": "c78e6b48f36f15d87061f642686e0940c67d663c"
+  "gitHead": "281f7422ef5fc8d27885436b43d8a5d12c84ca9e"
 }
